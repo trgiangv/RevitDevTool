@@ -65,7 +65,7 @@ public sealed class HostPackagingOwnershipTests
         var project = File.ReadAllText(Path.Combine(FindRepoRoot(), "source", "DevTools.NUnit.Runtime", "DevTools.NUnit.Runtime.csproj"));
 
         Assert.Contains("<ILRepackInternalize>true</ILRepackInternalize>", project, StringComparison.Ordinal);
-        Assert.Contains("<RepackBinariesKeep>nunit.framework.dll;nunit.framework.legacy.dll;", project, StringComparison.Ordinal);
+        Assert.Contains("<RepackBinariesShared>nunit.framework.dll;nunit.framework.legacy.dll;", project, StringComparison.Ordinal);
         Assert.Contains("Include=\"System.Reflection.Metadata\" Condition=\"'$(TargetFramework)' == 'net48'\"", project, StringComparison.Ordinal);
     }
 

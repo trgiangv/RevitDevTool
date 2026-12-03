@@ -623,7 +623,7 @@ public sealed class AdapterArchitectureTests
         Assert.Contains("<PackageReference Include=\"ILRepack\"", ilRepackTargets, StringComparison.Ordinal);
         Assert.Contains("ILRepackable", csproj, StringComparison.Ordinal);
         Assert.Contains("ILRepackInternalize", csproj, StringComparison.Ordinal);
-        Assert.Contains("RepackBinariesKeep", csproj, StringComparison.Ordinal);
+        Assert.Contains("RepackBinariesShared", csproj, StringComparison.Ordinal);
         Assert.Contains("DevTools.Testing.Abstractions.dll", csproj, StringComparison.Ordinal);
         Assert.DoesNotContain("'$(TargetFramework)' == 'net48'", csproj, StringComparison.Ordinal);
         Assert.Contains("'$(TargetFramework)' != ''", csproj, StringComparison.Ordinal);

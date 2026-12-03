@@ -54,7 +54,7 @@
         <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
         <ILRepackable Condition="'$(TargetFramework)' != ''">true</ILRepackable>
         <ILRepackInternalize Condition="'$(TargetFramework)' != ''">true</ILRepackInternalize>
-        <RepackBinariesKeep Condition="'$(TargetFramework)' != ''">DevTools.Testing.Abstractions.dll</RepackBinariesKeep>
+        <RepackBinariesShared Condition="'$(TargetFramework)' != ''">DevTools.Testing.Abstractions.dll</RepackBinariesShared>
         <!-- Testhost assets, not adapter code: the nuspec flows them to the consumer. -->
         <RepackBinariesExcludes Condition="'$(TargetFramework)' != ''">Microsoft.Testing.Platform.dll;Microsoft.Testing.Extensions.MSBuild.dll</RepackBinariesExcludes>
     </PropertyGroup>

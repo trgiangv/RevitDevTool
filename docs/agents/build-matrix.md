@@ -117,11 +117,13 @@ A direct `dotnet build` on a `UseRevit` / `UseAutoCad` project still deploys, an
 
 ILRepack lives in `props/ILRepack.targets` (imported for every project). Opt in
 with `ILRepackable=true` and list loose DLLs in `RepackBinariesExcludes`. The
-driver adds the `ILRepack` PackageReference when that flag is true. Policy for
+driver adds the `ILRepack` PackageReference when that flag is true. DLLs whose
+types must win a `/union` collision go first through `RepackBinariesPriority`, and a
+net48 build fails with `RPL001` when the merged output does not load. Policy for
 `/union`, Polyfill, and isolated ALC:
 [0019](../decisions/0019-ilrepack-and-polyfill-isolated-alc.md).
 `DevTools.TestAdapter` opts in the same way (`ILRepackable` on every TFM,
-`RepackBinariesKeep` for `DevTools.Testing.Abstractions.dll`); consumers of
+`RepackBinariesShared` for `DevTools.Testing.Abstractions.dll`); consumers of
 `RevitDevTool.TestAdapter` do not.
 
 Scintilla natives stay under `runtimes/win-x64/native/` and
