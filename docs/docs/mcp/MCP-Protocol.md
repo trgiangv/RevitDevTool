@@ -83,6 +83,7 @@ The list does not change when you register toolsets. Host and toolset capabiliti
 | `execute_csharp_code` | Run C# code in the host context |
 | `execute_python_code` | Run Python code in the host context |
 | `open_document` | Open a document in the host |
+| `close_document` | Close the active document in the host; `save` defaults to false |
 | `navigate_history` | Move backward or forward through supported model changes |
 | `view_screenshot` | Capture the current host view for visual inspection |
 

@@ -168,6 +168,7 @@ public static class McpSpecKeys
         public const string ExecuteCSharp = "execute_csharp_code";
         public const string ExecutePython = "execute_python_code";
         public const string OpenDocument = "open_document";
+        public const string CloseDocument = "close_document";
         public const string RunCommand = "run_command";
         public const string AddTools = "add_tools";
         public const string NavigateHistory = "navigate_history";

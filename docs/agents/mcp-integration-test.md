@@ -6,7 +6,7 @@ host is available.
 
 The Daemon tool list is `list_processes`, `launch_host`, `read_file_info`, and
 `code_mode`; the gateway answers `list_machines`. Host tools and resources are
-reached from a `code_mode` program. Contract authority: `docs/product/mcp.md`;
+reached from a `code_mode` program. Document round trip: `open_document`, then `close_document` (`save` defaults to false and discards changes). Contract authority: `docs/product/mcp.md`;
 patterns: [MCP/workflows.md](../architecture/MCP/workflows.md).
 
 ## Calling the host from code_mode
