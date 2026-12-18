@@ -239,7 +239,7 @@ public sealed class OutputRunTests
         }
 
         public OutputSessionFactory CreateFactory(ILogger? logger = null) =>
-            new(TestFrameworkId.MSTest, logger ?? NullLogger.Instance);
+            new(TestFrameworkId.MSTest, logger ?? NullLogger.Instance, []);
 
         public TestingRuntimeSessionManager CreateManager(ILogger? logger = null) =>
             new(new TestingGenerationStore(Generations), new OutputGeneration(TestFrameworkId.MSTest), CreateFactory(logger));
