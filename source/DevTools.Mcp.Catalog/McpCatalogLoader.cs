@@ -12,10 +12,17 @@ public sealed class McpCatalogLoader(IEnumerable<IRegistryProvider> providers, I
     private readonly IReadOnlyList<IRegistryProvider> _providers = providers.ToList();
     private readonly HashSet<string> _knownToolIds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _knownResourceIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _loading = new();
 
     public RegistryCatalog LoadCatalog(
         IReadOnlyCollection<string> dotnetPaths,
         IReadOnlyCollection<string> pythonPaths)
+    {
+        lock (_loading)
+            return Load(dotnetPaths, pythonPaths);
+    }
+
+    private RegistryCatalog Load(IReadOnlyCollection<string> dotnetPaths, IReadOnlyCollection<string> pythonPaths)
     {
         ConfigureProviderPaths(dotnetPaths, pythonPaths);
         var toolMap = new Dictionary<string, RegisteredTool>(StringComparer.OrdinalIgnoreCase);

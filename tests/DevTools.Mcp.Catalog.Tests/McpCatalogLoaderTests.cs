@@ -58,6 +58,19 @@ public sealed class McpCatalogLoaderTests
         Assert.AreEqual(ExecutionMode.Dotnet, catalog.Tools[0].Binding.SourceKind);
     }
 
+    [TestMethod]
+    public void LoadCatalog_ParallelLoadsKeepEveryTool()
+    {
+        var tools = Enumerable.Range(0, 500).Select(index => Tool($"tool_{index}")).ToArray();
+        var loader = new McpCatalogLoader([new StubProvider("many", ExecutionMode.Dotnet, tools)], new CapturingLogger<McpCatalogLoader>());
+
+        var counts = Enumerable.Range(0, 16).AsParallel().WithDegreeOfParallelism(8)
+            .Select(_ => loader.LoadCatalog([], []).Tools.Count)
+            .ToArray();
+
+        Assert.IsTrue(counts.All(count => count == 500));
+    }
+
     private static RegistryCatalog CreateCatalog(params RegisteredTool[] tools) => new()
     {
         Tools = tools,
