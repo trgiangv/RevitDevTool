@@ -1,12 +1,10 @@
-using DevTools.Testing.Abstractions.Contracts;
-
 namespace DevTools.Testing.Transport;
 
 /// <summary>
 /// Adapter-side budgets around the TestRunner child process.
 /// Host-facing timeouts are MSBuild properties on the consumer test project
 /// (<c>PerTestTimeout</c>, <c>LaunchTimeout</c>) and arrive here as
-/// <see cref="TestHostOptions"/>. The constants below are local I/O slack
+/// <c>TestHostOptions</c>. The constants below are local I/O slack
 /// and are not csproj options.
 /// </summary>
 public static class TestHostTiming
@@ -21,9 +19,8 @@ public static class TestHostTiming
     public const int HostPipeConnectTimeoutSeconds = 30;
 
     /// <summary>
-    /// Extra seconds on adapter <c>WaitForExit</c> after
-    /// <c>LaunchTimeout + PerTestTimeout × test count</c>. The TestRunner may still be
-    /// flushing JSON after the in-host pipe request has already timed out.
+    /// Extra seconds on the adapter's wait for the TestRunner. The TestRunner may still be
+    /// flushing JSON after its own host wait has already ended.
     /// </summary>
     public const int RunnerProcessTimeoutSlackSeconds = 30;
 
@@ -38,25 +35,12 @@ public static class TestHostTiming
     public const int ExitedProcessOutputDrainMilliseconds = 30_000;
 
     /// <summary>
-    /// Adapter <c>WaitForExit</c> budget for the TestRunner process.
-    /// <paramref name="runTimeoutSeconds"/> is the scaled run wait
-    /// (<c>PerTestTimeout × test count</c>). Always includes launch timeout:
-    /// <c>ForceLaunch=true</c> starts a host, and <c>ForceLaunch=false</c> still
-    /// cold-starts when no matching pipe exists.
+    /// The longest the adapter waits for the TestRunner without a line on its stdout.
+    /// Always includes launch timeout: <c>ForceLaunch=true</c> starts a host, and
+    /// <c>ForceLaunch=false</c> still cold-starts when no matching pipe exists.
     /// </summary>
     public static int ComputeAdapterRunnerProcessTimeoutSeconds(
         int launchTimeoutSeconds,
-        int runTimeoutSeconds) =>
-        launchTimeoutSeconds + runTimeoutSeconds + RunnerProcessTimeoutSlackSeconds;
-
-    /// <summary>
-    /// Csproj/INI <c>PerTestTimeout</c> is per test, matching pytest
-    /// <c>per_test_timeout</c>. The pipe wait for one run is this times the
-    /// number of tests in that run.
-    /// </summary>
-    public static int ScalePerTestTimeoutSeconds(int perTestTimeoutSeconds, int testCount)
-    {
-        var cases = testCount < 1 ? 1 : testCount;
-        return checked(perTestTimeoutSeconds * cases);
-    }
+        int perTestTimeoutSeconds) =>
+        launchTimeoutSeconds + perTestTimeoutSeconds + RunnerProcessTimeoutSlackSeconds;
 }

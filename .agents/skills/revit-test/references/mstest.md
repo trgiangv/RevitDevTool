@@ -7,7 +7,7 @@ Project setup: [project-setup.md](project-setup.md). Shared rules:
 [test-patterns.md](test-patterns.md). Filters: [mtp-filter.md](mtp-filter.md).
 
 ```xml
-<Project Sdk="MSTest.Sdk/4.5.2">
+<Project Sdk="MSTest.Sdk/4.5.3">
   <PropertyGroup>
     <TestingFramework>mstest</TestingFramework>
   </PropertyGroup>

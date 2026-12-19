@@ -36,11 +36,10 @@ public static class DiscoveryRefs
     }
 
     /// <summary>
-    /// Framework targeting packs are omitted here as well as in the MSBuild
-    /// writer so an older package that still listed those paths stays safe.
-    /// SDK restore may extract them under the NuGet cache
-    /// (<c>microsoft.netcore.app.ref</c>) instead of <c>dotnet\packs</c>.
-    /// Isolated discovery must not load those metadata-only assemblies.
+    /// Framework targeting packs hold metadata-only reference assemblies, which
+    /// isolated discovery must not load. SDK restore may extract them under the
+    /// NuGet cache (<c>microsoft.netcore.app.ref</c>) as well as <c>dotnet\packs</c>,
+    /// so both places match.
     /// </summary>
     public static bool IsTargetingPack(string path)
     {

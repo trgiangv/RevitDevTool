@@ -204,7 +204,7 @@ public sealed class DevToolsPipeServer(
             try
             {
                 if (!requestCt.IsCancellationRequested)
-                    await entry.Connection.WriteAsync(response, requestCt).ConfigureAwait(false);
+                    await WriteResponseAsync(entry.Connection, msg.Id, response, requestCt).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -222,6 +222,28 @@ public sealed class DevToolsPipeServer(
                 entry.DisposeRequestCts();
         }
     }
+
+    private async Task WriteResponseAsync(
+        BridgePipeConnection connection,
+        string requestId,
+        BridgeMessage response,
+        CancellationToken ct)
+    {
+        try
+        {
+            await connection.WriteAsync(response, ct).ConfigureAwait(false);
+        }
+        catch (BridgeFrameTooLargeException ex)
+        {
+            logger.ZLogWarning($"Failed to send response: {ex.Message}");
+            await connection.WriteAsync(
+                    BridgeMessage.Error(requestId, IpcErrorCodes.InternalError, OversizeResponseMessage),
+                    ct)
+                .ConfigureAwait(false);
+        }
+    }
+
+    internal const string OversizeResponseMessage = "The response is larger than the pipe limit of 16 MB.";
 
     private async Task<BridgeMessage> HandleRequestAsync(BridgeMessage request, CancellationToken ct)
     {

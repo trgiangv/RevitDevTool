@@ -7,24 +7,22 @@ namespace DevTools.NUnit.Runtime;
 
 public sealed class NUnitRuntimeSession : CancellableRuntimeSession
 {
-    private const int StopPollMilliseconds = 50;
 
     private readonly Assembly _testAssembly;
     private readonly NUnitLocationProvider _locationProvider;
     private readonly NUnitTestAssemblyRunner _runner;
-    private readonly bool _runOnCallingThread;
+
     private bool _loaded;
 
     public NUnitRuntimeSession(
         Assembly testAssembly,
         string assemblyPath,
-        string generationId,
-        bool runOnCallingThread = false)
+        string generationId)
         : base("NUnit", assemblyPath, generationId)
     {
         ArgumentNullException.ThrowIfNull(testAssembly);
         _testAssembly = testAssembly;
-        _runOnCallingThread = runOnCallingThread;
+
         _locationProvider = new NUnitLocationProvider(AssemblyPath);
         _runner = new NUnitTestAssemblyRunner(new NUnitAssemblyBuilder());
     }
@@ -57,18 +55,11 @@ public sealed class NUnitRuntimeSession : CancellableRuntimeSession
         if (cancellationToken.IsCancellationRequested)
             return CreateCancelledResponse(request);
 
-        // Stop at once when the token fires: with the main-thread dispatcher RunAsync blocks
-        // until the run ends, so the request has to be armed before it. StopRun is a no-op
-        // while no run is live, hence the poll below for the worker dispatcher.
+        // The main-thread dispatcher runs the whole run inside RunAsync on this thread,
+        // so the stop request is armed before it starts.
         using var stopOnCancel = cancellationToken.Register(TryStopRun);
-        using var foreignContext = _runOnCallingThread ? new ForeignContextScope() : null;
+        using var foreignContext = new ForeignContextScope();
         _runner.RunAsync(listener, filter);
-
-        while (!_runner.WaitForCompletion(StopPollMilliseconds))
-        {
-            if (cancellationToken.IsCancellationRequested)
-                TryStopRun();
-        }
 
         var result = _runner.Result;
         var frameworkCases = result is null
@@ -106,7 +97,7 @@ public sealed class NUnitRuntimeSession : CancellableRuntimeSession
         if (_loaded)
             return;
 
-        var settings = NUnitRuntimeSettings.Create(Path.GetDirectoryName(AssemblyPath)!, _runOnCallingThread);
+        var settings = NUnitRuntimeSettings.Create(Path.GetDirectoryName(AssemblyPath)!);
         _runner.Load(_testAssembly, settings);
         _loaded = true;
     }

@@ -15,7 +15,7 @@ namespace DevTools.Testing.Host.Runtime;
 /// Activates the framework runtime named by the manifest in the user's output, on the
 /// user's closure. Bind failures during activation or a run become the one-sentence stop.
 /// With <paramref name="shareFramework"/>, the framework is one host-wide copy shared with the
-/// session, and the session runs on the calling thread. The session binds
+/// session. The session binds
 /// <paramref name="hostAssemblies"/> to the host's loaded copies, never to copies in the output.
 /// </summary>
 internal sealed class OutputSessionFactory(
@@ -37,9 +37,7 @@ internal sealed class OutputSessionFactory(
             generation,
             CreatePlan(generation, shared, hostAssemblies, logger),
             manifest.Entry,
-            testAssembly => shared is null
-                ? [testAssembly, generation.ShadowAssemblyPath, generation.GenerationId]
-                : [testAssembly, generation.ShadowAssemblyPath, generation.GenerationId, true],
+            testAssembly => [testAssembly, generation.ShadowAssemblyPath, generation.GenerationId],
             failure =>
             {
                 var sentence = RuntimeBindFailure.TryExplain(failure, manifest, found, adapterVersion);

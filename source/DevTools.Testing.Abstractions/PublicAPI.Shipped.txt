@@ -4,20 +4,20 @@ const DevTools.Testing.Abstractions.Config.TestConfig.FileName = "testconfig.jso
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.ForceLaunch = "forceLaunch" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.FrameworkId = "frameworkId" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.HostName = "hostName" -> string!
+const DevTools.Testing.Abstractions.Config.TestConfig.Keys.HostPid = "hostPid" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.HostVersion = "hostVersion" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.LaunchTimeoutSeconds = "launchTimeoutSeconds" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.PerTestTimeoutSeconds = "perTestTimeoutSeconds" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.RunnerPath = "runnerPath" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.SectionName = "devtools" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Attachment = "attachment" -> string!
-const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Cancellation = "cancellation" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Case = "case" -> string!
-const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Diagnostic = "diagnostic" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Output = "output" -> string!
+const DevTools.Testing.Abstractions.Contracts.TestEventKinds.Started = "started" -> string!
+const DevTools.Testing.Abstractions.Contracts.TestingErrorCodes.Busy = "testing/busy" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestingErrorCodes.InvalidRequest = "testing/invalid_request" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestingErrorCodes.ProtocolIncompatible = "testing/protocol_incompatible" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestingErrorCodes.ProviderFailed = "testing/provider_failed" -> string!
-const DevTools.Testing.Abstractions.Contracts.TestingErrorCodes.SessionPoisoned = "testing/session_poisoned" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestOutcomes.Cancelled = "Cancelled" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestOutcomes.Error = "Error" -> string!
 const DevTools.Testing.Abstractions.Contracts.TestOutcomes.Failed = "Failed" -> string!
@@ -45,12 +45,6 @@ DevTools.Testing.Abstractions.Contracts.TestAttachment.Equals(DevTools.Testing.A
 DevTools.Testing.Abstractions.Contracts.TestAttachment.Path.get -> string!
 DevTools.Testing.Abstractions.Contracts.TestAttachment.Path.init -> void
 DevTools.Testing.Abstractions.Contracts.TestAttachment.TestAttachment(string! Path, string? Description, string? ContentType = null) -> void
-DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestCancellationState.Acknowledged = 2 -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestCancellationState.Completed = 3 -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestCancellationState.None = 0 -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestCancellationState.Poisoned = 4 -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestCancellationState.Requested = 1 -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
 DevTools.Testing.Abstractions.Contracts.TestCaseResult
 DevTools.Testing.Abstractions.Contracts.TestCaseResult.<Clone>$() -> DevTools.Testing.Abstractions.Contracts.TestCaseResult!
 DevTools.Testing.Abstractions.Contracts.TestCaseResult.Attachments.get -> System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestAttachment!>!
@@ -115,11 +109,9 @@ DevTools.Testing.Abstractions.Contracts.TestEvent
 DevTools.Testing.Abstractions.Contracts.TestEvent.<Clone>$() -> DevTools.Testing.Abstractions.Contracts.TestEvent!
 DevTools.Testing.Abstractions.Contracts.TestEvent.Attachment.get -> DevTools.Testing.Abstractions.Contracts.TestAttachment?
 DevTools.Testing.Abstractions.Contracts.TestEvent.Attachment.init -> void
-DevTools.Testing.Abstractions.Contracts.TestEvent.CancellationState.get -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestEvent.CancellationState.init -> void
 DevTools.Testing.Abstractions.Contracts.TestEvent.Case.get -> DevTools.Testing.Abstractions.Contracts.TestCaseResult?
 DevTools.Testing.Abstractions.Contracts.TestEvent.Case.init -> void
-DevTools.Testing.Abstractions.Contracts.TestEvent.Deconstruct(out System.Guid RunId, out string! Kind, out DevTools.Testing.Abstractions.Contracts.TestCaseResult? Case, out string? Message, out DevTools.Testing.Abstractions.Contracts.TestAttachment? Attachment, out DevTools.Testing.Abstractions.Contracts.TestCancellationState CancellationState) -> void
+DevTools.Testing.Abstractions.Contracts.TestEvent.Deconstruct(out System.Guid RunId, out string! Kind, out DevTools.Testing.Abstractions.Contracts.TestCaseResult? Case, out string? Message, out DevTools.Testing.Abstractions.Contracts.TestAttachment? Attachment) -> void
 DevTools.Testing.Abstractions.Contracts.TestEvent.Equals(DevTools.Testing.Abstractions.Contracts.TestEvent? other) -> bool
 DevTools.Testing.Abstractions.Contracts.TestEvent.Kind.get -> string!
 DevTools.Testing.Abstractions.Contracts.TestEvent.Kind.init -> void
@@ -127,7 +119,7 @@ DevTools.Testing.Abstractions.Contracts.TestEvent.Message.get -> string?
 DevTools.Testing.Abstractions.Contracts.TestEvent.Message.init -> void
 DevTools.Testing.Abstractions.Contracts.TestEvent.RunId.get -> System.Guid
 DevTools.Testing.Abstractions.Contracts.TestEvent.RunId.init -> void
-DevTools.Testing.Abstractions.Contracts.TestEvent.TestEvent(System.Guid RunId, string! Kind, DevTools.Testing.Abstractions.Contracts.TestCaseResult? Case, string? Message, DevTools.Testing.Abstractions.Contracts.TestAttachment? Attachment, DevTools.Testing.Abstractions.Contracts.TestCancellationState CancellationState) -> void
+DevTools.Testing.Abstractions.Contracts.TestEvent.TestEvent(System.Guid RunId, string! Kind, DevTools.Testing.Abstractions.Contracts.TestCaseResult? Case, string? Message, DevTools.Testing.Abstractions.Contracts.TestAttachment? Attachment) -> void
 DevTools.Testing.Abstractions.Contracts.TestEventKinds
 DevTools.Testing.Abstractions.Contracts.TestFrameworkId
 DevTools.Testing.Abstractions.Contracts.TestFrameworkId.MSTest = 2 -> DevTools.Testing.Abstractions.Contracts.TestFrameworkId
@@ -137,22 +129,21 @@ DevTools.Testing.Abstractions.Contracts.TestHostOptions
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.<Clone>$() -> DevTools.Testing.Abstractions.Contracts.TestHostOptions!
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.DebugParentPid.get -> int?
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.DebugParentPid.init -> void
-DevTools.Testing.Abstractions.Contracts.TestHostOptions.Deconstruct(out string! HostName, out string! HostVersion, out bool ForceLaunch, out int PerTestTimeoutSeconds, out int LaunchTimeoutSeconds, out int? DebugParentPid, out int RequestTimeoutSeconds) -> void
-DevTools.Testing.Abstractions.Contracts.TestHostOptions.EffectiveRequestTimeoutSeconds.get -> int
+DevTools.Testing.Abstractions.Contracts.TestHostOptions.Deconstruct(out string! HostName, out string! HostVersion, out bool ForceLaunch, out int PerTestTimeoutSeconds, out int LaunchTimeoutSeconds, out int? DebugParentPid, out int? HostPid) -> void
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.Equals(DevTools.Testing.Abstractions.Contracts.TestHostOptions? other) -> bool
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.ForceLaunch.get -> bool
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.ForceLaunch.init -> void
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostName.get -> string!
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostName.init -> void
+DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostPid.get -> int?
+DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostPid.init -> void
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostVersion.get -> string!
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.HostVersion.init -> void
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.LaunchTimeoutSeconds.get -> int
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.LaunchTimeoutSeconds.init -> void
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.PerTestTimeoutSeconds.get -> int
 DevTools.Testing.Abstractions.Contracts.TestHostOptions.PerTestTimeoutSeconds.init -> void
-DevTools.Testing.Abstractions.Contracts.TestHostOptions.RequestTimeoutSeconds.get -> int
-DevTools.Testing.Abstractions.Contracts.TestHostOptions.RequestTimeoutSeconds.init -> void
-DevTools.Testing.Abstractions.Contracts.TestHostOptions.TestHostOptions(string! HostName, string! HostVersion, bool ForceLaunch, int PerTestTimeoutSeconds, int LaunchTimeoutSeconds, int? DebugParentPid = null, int RequestTimeoutSeconds = 0) -> void
+DevTools.Testing.Abstractions.Contracts.TestHostOptions.TestHostOptions(string! HostName, string! HostVersion, bool ForceLaunch, int PerTestTimeoutSeconds, int LaunchTimeoutSeconds, int? DebugParentPid = null, int? HostPid = null) -> void
 DevTools.Testing.Abstractions.Contracts.TestingErrorCodes
 DevTools.Testing.Abstractions.Contracts.TestOutcomes
 DevTools.Testing.Abstractions.Contracts.TestRunRequest
@@ -169,9 +160,9 @@ DevTools.Testing.Abstractions.Contracts.TestRunRequest.Selection.init -> void
 DevTools.Testing.Abstractions.Contracts.TestRunRequest.TestRunRequest(System.Guid RunId, DevTools.Testing.Abstractions.Contracts.TestFrameworkId FrameworkId, DevTools.Testing.Abstractions.Contracts.TestAssemblyReference! Assembly, DevTools.Testing.Abstractions.Contracts.TestSelection! Selection) -> void
 DevTools.Testing.Abstractions.Contracts.TestRunResponse
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.<Clone>$() -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
-DevTools.Testing.Abstractions.Contracts.TestRunResponse.CancellationState.get -> DevTools.Testing.Abstractions.Contracts.TestCancellationState
-DevTools.Testing.Abstractions.Contracts.TestRunResponse.CancellationState.init -> void
-DevTools.Testing.Abstractions.Contracts.TestRunResponse.Deconstruct(out System.Guid RunId, out DevTools.Testing.Abstractions.Contracts.TestFrameworkId FrameworkId, out string? GenerationId, out System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestCaseResult!>! Results, out DevTools.Testing.Abstractions.Contracts.TestCancellationState CancellationState, out string? DiagnosticCode, out string? DiagnosticMessage) -> void
+DevTools.Testing.Abstractions.Contracts.TestRunResponse.Cancelled.get -> bool
+DevTools.Testing.Abstractions.Contracts.TestRunResponse.Cancelled.init -> void
+DevTools.Testing.Abstractions.Contracts.TestRunResponse.Deconstruct(out System.Guid RunId, out DevTools.Testing.Abstractions.Contracts.TestFrameworkId FrameworkId, out string? GenerationId, out System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestCaseResult!>! Results, out bool Cancelled, out string? DiagnosticCode, out string? DiagnosticMessage) -> void
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.DiagnosticCode.get -> string?
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.DiagnosticCode.init -> void
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.DiagnosticMessage.get -> string?
@@ -185,7 +176,7 @@ DevTools.Testing.Abstractions.Contracts.TestRunResponse.Results.get -> System.Co
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.Results.init -> void
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.RunId.get -> System.Guid
 DevTools.Testing.Abstractions.Contracts.TestRunResponse.RunId.init -> void
-DevTools.Testing.Abstractions.Contracts.TestRunResponse.TestRunResponse(System.Guid RunId, DevTools.Testing.Abstractions.Contracts.TestFrameworkId FrameworkId, string? GenerationId, System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestCaseResult!>! Results, DevTools.Testing.Abstractions.Contracts.TestCancellationState CancellationState, string? DiagnosticCode, string? DiagnosticMessage) -> void
+DevTools.Testing.Abstractions.Contracts.TestRunResponse.TestRunResponse(System.Guid RunId, DevTools.Testing.Abstractions.Contracts.TestFrameworkId FrameworkId, string? GenerationId, System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestCaseResult!>! Results, bool Cancelled, string? DiagnosticCode, string? DiagnosticMessage) -> void
 DevTools.Testing.Abstractions.Contracts.TestSelection
 DevTools.Testing.Abstractions.Contracts.TestSelection.<Clone>$() -> DevTools.Testing.Abstractions.Contracts.TestSelection!
 DevTools.Testing.Abstractions.Contracts.TestSelection.Equals(DevTools.Testing.Abstractions.Contracts.TestSelection? other) -> bool
@@ -235,12 +226,10 @@ DevTools.Testing.Abstractions.Loading.DiscoveryAssemblyLoad
 DevTools.Testing.Abstractions.Loading.DiscoveryAssemblyLoad.Assembly.get -> System.Reflection.Assembly!
 DevTools.Testing.Abstractions.Loading.DiscoveryAssemblyLoad.Dispose() -> void
 DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider
-DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.Cancel(System.Guid runId) -> bool
 DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.FrameworkId.get -> DevTools.Testing.Abstractions.Contracts.TestFrameworkId
 DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.Run(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.AssemblyPath.get -> string!
-DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.Cancel(System.Guid runId) -> void
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CancellableRuntimeSession(string! frameworkName, string! assemblyPath, string! generationId) -> void
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CreateCancelledResponse(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CreateCompletedResponse(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, System.Collections.Generic.IReadOnlyList<DevTools.Testing.Abstractions.Contracts.TestCaseResult!>! results, bool cancelled) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
@@ -253,7 +242,6 @@ DevTools.Testing.Abstractions.Runtime.InternalMembers
 DevTools.Testing.Abstractions.Runtime.ITestEventSink
 DevTools.Testing.Abstractions.Runtime.ITestEventSink.Publish(DevTools.Testing.Abstractions.Contracts.TestEvent! testingEvent) -> void
 DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession
-DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.Cancel(System.Guid runId) -> void
 DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.GenerationId.get -> string!
 DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.Run(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
 DevTools.Testing.Abstractions.Runtime.TestingProcessHold

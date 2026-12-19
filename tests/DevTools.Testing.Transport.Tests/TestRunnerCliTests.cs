@@ -47,7 +47,7 @@ public sealed class TestRunnerCliTests
                 TestFrameworkId.NUnit,
                 new TestAssemblyReference(@"C:\tests\Sample.dll"),
                 TestSelection.FromTestIds(["opaque-id"])),
-            new TestHostOptions("Revit", "2025", false, 60, 180, RequestTimeoutSeconds: 180));
+            new TestHostOptions("Revit", "2025", false, 60, 180));
         var invocation = JsonSerializer.Deserialize(json, TestingJsonContext.Default.TestRunExecute);
 
         Assert.IsNotNull(invocation);
@@ -55,8 +55,7 @@ public sealed class TestRunnerCliTests
         Assert.AreEqual(TestSelectionKind.TestIds, invocation.Run.Selection.Kind);
         Assert.AreSequenceEqual(["opaque-id"], invocation.Run.Selection.TestIds);
         Assert.AreEqual(60, invocation.Host.PerTestTimeoutSeconds);
-        Assert.AreEqual(180, invocation.Host.RequestTimeoutSeconds);
-        Assert.AreEqual(180, invocation.Host.EffectiveRequestTimeoutSeconds);
+        Assert.DoesNotContain("request_timeout", json, StringComparison.Ordinal);
     }
 
     [TestMethod]

@@ -79,7 +79,7 @@ public sealed class MarshaledTestRequestHandlerTests
         {
             LastRunId = request.RunId;
             return new TestRunResponse(request.RunId, FrameworkId, "generation", [],
-                TestCancellationState.None, null, null);
+                false, null, null);
         }
 
         public bool Cancel(Guid runId) => false;

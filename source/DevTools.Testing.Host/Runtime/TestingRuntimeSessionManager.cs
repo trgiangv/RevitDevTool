@@ -34,12 +34,10 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
     private readonly SemaphoreSlim _operationLock = new(1, 1);
     private readonly Lock _stateLock = new();
     private readonly Dictionary<string, ManagedSession> _sessions = new(StringComparer.Ordinal);
-    private readonly Dictionary<Guid, ManagedSession> _activeRuns = new();
+    private readonly CancellationTokenSource _lifetime = new();
     private readonly List<TestingGenerationRetirementDiagnostic> _retainedDiagnostics = [];
     private TestingGenerationRetirementDiagnostic? _pendingRetirementDiagnostic;
     private bool _disposed;
-
-    internal Action? AfterDisposedCheckBeforeRegistration { get; set; }
 
     public string? CurrentGenerationId { get; private set; }
     public bool IsOperationActive => _operationLock.CurrentCount == 0;
@@ -53,18 +51,23 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(eventSink);
-        _operationLock.Wait(cancellationToken);
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        _operationLock.Wait(run.Token);
         try
         {
-            var session = AcquireAndRegister(request.Assembly.Path, request.RunId);
+            var session = Acquire(request.Assembly.Path);
             TestRunResponse response;
             try
             {
-                response = session.Session.Run(request, eventSink, cancellationToken);
+                response = session.Session.Run(request, eventSink, run.Token);
+            }
+            catch (Exception ex) when (IsSessionFailure(ex, run.Token))
+            {
+                RetireFailed(session);
+                throw;
             }
             finally
             {
-                lock (_stateLock) _activeRuns.Remove(request.RunId);
                 RetireObsolete();
             }
 
@@ -76,25 +79,7 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
         }
     }
 
-    public bool Cancel(Guid runId)
-    {
-        ManagedSession? session;
-        lock (_stateLock) _activeRuns.TryGetValue(runId, out session);
-        if (session is null)
-            return false;
-
-        try
-        {
-            session.Session.Cancel(runId);
-            return true;
-        }
-        catch (ObjectDisposedException)
-        {
-            return false;
-        }
-    }
-
-    private ManagedSession AcquireAndRegister(string assemblyPath, Guid runId)
+    private ManagedSession Acquire(string assemblyPath)
     {
         var manifest = _generations.Build(_policy, assemblyPath);
         lock (_stateLock)
@@ -113,8 +98,6 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
             }
 
             SetCurrent(session);
-            AfterDisposedCheckBeforeRegistration?.Invoke();
-            _activeRuns[runId] = session;
             return session;
         }
     }
@@ -125,11 +108,36 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
         CurrentGenerationId = current.Manifest.GenerationId;
     }
 
+    private static bool IsSessionFailure(Exception exception, CancellationToken cancellationToken) =>
+        exception is not (ArgumentException or TestingRuntimeIncompatibleException)
+        && !(exception is OperationCanceledException && cancellationToken.IsCancellationRequested);
+
+    private void RetireFailed(ManagedSession failed)
+    {
+        lock (_stateLock)
+        {
+            if (!_sessions.Remove(failed.Manifest.GenerationId))
+                return;
+
+            if (failed.IsCurrent)
+                CurrentGenerationId = null;
+        }
+
+        try
+        {
+            Retire(failed);
+        }
+        catch (Exception)
+        {
+            // ignore
+        }
+    }
+
     private void RetireObsolete()
     {
         List<ManagedSession> obsolete;
         lock (_stateLock)
-            obsolete = _sessions.Values.Where(session => !session.IsCurrent && !_activeRuns.Values.Contains(session)).ToList();
+            obsolete = _sessions.Values.Where(session => !session.IsCurrent).ToList();
 
         foreach (var session in obsolete)
         {
@@ -140,19 +148,15 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
 
     public void Dispose()
     {
-        List<ActiveRun> activeRuns;
         lock (_stateLock)
         {
             if (_disposed) return;
             _disposed = true;
-            activeRuns = _activeRuns
-                .Select(item => new ActiveRun(item.Key, item.Value))
-                .ToList();
         }
 
-        foreach (var activeRun in activeRuns)
-            activeRun.Session.Session.Cancel(activeRun.RunId);
-
+        // A run in progress holds the operation lock; cancelling its token ends it
+        // before the sessions are retired.
+        _lifetime.Cancel();
         _operationLock.Wait();
         try
         {
@@ -161,7 +165,6 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
             {
                 sessions = _sessions.Values.ToList();
                 _sessions.Clear();
-                _activeRuns.Clear();
                 CurrentGenerationId = null;
             }
 
@@ -209,9 +212,4 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
             : response with { DiagnosticCode = diagnostic.Code, DiagnosticMessage = diagnostic.Message };
     }
 
-    private sealed class ActiveRun(Guid runId, ManagedSession session)
-    {
-        internal Guid RunId { get; } = runId;
-        internal ManagedSession Session { get; } = session;
-    }
 }

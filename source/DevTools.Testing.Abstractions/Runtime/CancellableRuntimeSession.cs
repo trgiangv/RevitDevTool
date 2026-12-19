@@ -4,19 +4,15 @@ namespace DevTools.Testing.Abstractions.Runtime;
 
 /// <summary>
 /// Shared run lifecycle for engine-driven runtime sessions (NUnit, TUnit, MSTest):
-/// one run at a time, a linked cancellation token per run, a cancel that
-/// arrives before its run starts, assembly-path validation and the common
-/// response and event shapes. Subclasses implement only <see cref="Execute"/>.
+/// one run at a time, assembly-path validation and the common response and event
+/// shapes. The run token is the request token: the pipe disconnect cancels it.
+/// Subclasses implement only <see cref="Execute"/>.
 /// </summary>
 public abstract class CancellableRuntimeSession : ITestingRuntimeSession
 {
     private readonly string _frameworkName;
     private readonly Lock _executionGate = new();
-    private readonly Lock _runControl = new();
-    private CancellationTokenSource? _runCts;
-    private Guid _activeRunId;
-    private Guid _pendingCancelRunId;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     protected CancellableRuntimeSession(string frameworkName, string assemblyPath, string generationId)
     {
@@ -32,7 +28,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
 
     protected string AssemblyPath { get; }
 
-    /// <summary>Runs under the session gate with a per-run token linked to cancel and dispose.</summary>
+    /// <summary>Runs under the session gate with the request token.</summary>
     public TestRunResponse Run(
         TestRunRequest request,
         ITestEventSink eventSink,
@@ -43,43 +39,15 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
             ObjectDisposedException.ThrowIf(_disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
             ValidateAssembly(request.Assembly.Path);
-
-            var linked = BeginRun(request.RunId, cancellationToken);
-            try
-            {
-                return Execute(request, eventSink, linked.Token);
-            }
-            finally
-            {
-                EndRun(request.RunId, linked);
-            }
+            return Execute(request, eventSink, cancellationToken);
         }
     }
-    /// <summary>Runs the request. The token is already linked to cancel and dispose.</summary>
+
+    /// <summary>Runs the request. The token is the request token.</summary>
     protected abstract TestRunResponse Execute(
         TestRunRequest request,
         ITestEventSink eventSink,
         CancellationToken cancellationToken);
-
-    public void Cancel(Guid runId)
-    {
-        lock (_runControl)
-        {
-            if (_disposed)
-                return;
-
-            if (_activeRunId != Guid.Empty && _activeRunId != runId)
-                return;
-
-            if (_activeRunId == Guid.Empty)
-            {
-                _pendingCancelRunId = runId;
-                return;
-            }
-
-            _runCts?.Cancel();
-        }
-    }
 
     public void Dispose()
     {
@@ -89,21 +57,8 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
 
     protected virtual void Dispose(bool disposing)
     {
-        if (!disposing)
-            return;
-
-        lock (_runControl)
-        {
-            if (_disposed)
-                return;
-
+        if (disposing)
             _disposed = true;
-            _runCts?.Cancel();
-            _runCts?.Dispose();
-            _runCts = null;
-            _activeRunId = Guid.Empty;
-            _pendingCancelRunId = Guid.Empty;
-        }
     }
 
     protected TestRunResponse CreateCancelledResponse(TestRunRequest request) =>
@@ -112,7 +67,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
             request.FrameworkId,
             GenerationId,
             [],
-            TestCancellationState.Completed,
+            true,
             null,
             null);
 
@@ -122,7 +77,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
             request.FrameworkId,
             GenerationId,
             [],
-            TestCancellationState.None,
+            false,
             null,
             null);
 
@@ -132,7 +87,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
             request.FrameworkId,
             GenerationId,
             [],
-            TestCancellationState.None,
+            false,
             TestingErrorCodes.InvalidRequest,
             message);
 
@@ -145,7 +100,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
             request.FrameworkId,
             GenerationId,
             results,
-            cancelled ? TestCancellationState.Completed : TestCancellationState.None,
+            cancelled,
             null,
             null);
 
@@ -163,8 +118,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
                     TestEventKinds.Output,
                     null,
                     result.Output,
-                    null,
-                    TestCancellationState.None));
+                    null));
             }
 
             eventSink.Publish(new TestEvent(
@@ -172,40 +126,7 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
                 TestEventKinds.Case,
                 result,
                 null,
-                null,
-                TestCancellationState.None));
-        }
-    }
-
-    private CancellationTokenSource BeginRun(Guid runId, CancellationToken cancellationToken)
-    {
-        lock (_runControl)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            _runCts = linked;
-            _activeRunId = runId;
-
-            if (_pendingCancelRunId != runId)
-                return linked;
-
-            _pendingCancelRunId = Guid.Empty;
-            linked.Cancel();
-            return linked;
-        }
-    }
-
-    private void EndRun(Guid runId, CancellationTokenSource linked)
-    {
-        lock (_runControl)
-        {
-            linked.Dispose();
-            if (_runCts == linked)
-                _runCts = null;
-            if (_activeRunId == runId)
-                _activeRunId = Guid.Empty;
-            if (_pendingCancelRunId == runId)
-                _pendingCancelRunId = Guid.Empty;
+                null));
         }
     }
 

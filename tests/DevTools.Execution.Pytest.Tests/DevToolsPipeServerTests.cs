@@ -83,6 +83,26 @@ public sealed class DevToolsPipeServerTests
     }
 
     [TestMethod]
+    public async Task Oversize_response_returns_an_error()
+    {
+        using var cts = CreateTimeoutCts(TestContext.CancellationToken);
+        var hostInfo = CreateUniqueHostInfo();
+        var pipeName = HostPipeName.FormatTest(hostInfo.Host.ToString(), hostInfo.VersionNumber, Environment.ProcessId);
+        using var server = CreateServer(hostInfo, new OversizeHandler());
+
+        await server.StartAsync(cts.Token);
+        using var client = await ConnectClientAsync(pipeName, cts.Token);
+
+        var response = await SendRequestAsync(client, BridgeMessage.Request("7", OversizeHandler.Method), cts.Token);
+
+        Assert.IsTrue(response.IsError);
+        Assert.AreEqual("7", response.Id);
+        Assert.AreEqual("The response is larger than the pipe limit of 16 MB.", response.ErrorMessage);
+
+        await server.StopAsync(cts.Token);
+    }
+
+    [TestMethod]
     public async Task Dispose_after_start_always_completes()
     {
         using var cts = CreateTimeoutCts(TestContext.CancellationToken);
@@ -141,6 +161,18 @@ public sealed class DevToolsPipeServerTests
 
         await connection.WriteAsync(request, ct).ConfigureAwait(false);
         return await tcs.Task.WaitAsync(TimeSpan.FromSeconds(10), ct).ConfigureAwait(false);
+    }
+
+    private sealed class OversizeHandler : IBridgeRequestHandler
+    {
+        public const string Method = "tests/oversize";
+
+        public IReadOnlyCollection<string> SupportedMethods { get; } = [Method];
+
+        public Task<BridgeMessage> HandleAsync(string requestId, string method, JsonElement? @params, CancellationToken ct = default) =>
+            Task.FromResult(BridgeMessage.Response(
+                requestId,
+                JsonSerializer.SerializeToElement(new string('x', BridgePipeConnection.MaxFrameBytes + 1))));
     }
 
     private sealed class StubHostAppInfo(string version) : IHostAppInfo

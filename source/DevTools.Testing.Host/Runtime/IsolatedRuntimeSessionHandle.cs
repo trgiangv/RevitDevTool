@@ -56,8 +56,6 @@ internal sealed class IsolatedRuntimeSessionHandle : ITestingRuntimeSession, ITe
         }
     }
 
-    public void Cancel(Guid runId) => Inner.Cancel(runId);
-
     public void Dispose()
     {
         if (_inner is null)

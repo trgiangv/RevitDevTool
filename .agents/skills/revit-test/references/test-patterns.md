@@ -12,7 +12,7 @@ from the MTP package. WPF `Dispatcher.Invoke` is not a Revit or AutoCAD API cont
 ## Paths — default to source
 
 In-host test assemblies are often stream-loaded, so path APIs behave
-differently from a normal `dotnet test` project on disk.
+differently from a normal test project on disk.
 
 | API | Framework | Use for assets and outputs |
 |-----|-----------|----------------------------|
@@ -45,7 +45,7 @@ engine: [nunit.md](nunit.md#smoke), [tunit.md](tunit.md#smoke).
 
 ## Output
 
-MTP-mode `dotnet test` needs `--output Detailed` to print passed-test
-`Standard output` (Console, Trace, Pass message); the default `Normal` expands
-failures only. The adapter already routes Console, Trace, and Debug, so no extra
+`dotnet run` prints passed-test `Standard output` (Console, Trace, Pass message)
+because the package passes `--output Detailed`; a direct exe start needs
+`--output Detailed` itself, and the default `Normal` expands failures only. The adapter already routes Console, Trace, and Debug, so no extra
 Trace listener is needed for the host pane.

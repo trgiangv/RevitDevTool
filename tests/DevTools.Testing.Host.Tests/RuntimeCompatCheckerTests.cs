@@ -56,66 +56,31 @@ public sealed class RuntimeCompatCheckerTests
     }
 
     [TestMethod]
-    public void Other_major_names_the_adapter_for_that_major()
-    {
-        using var output = new OutputDirectory();
-        output.WriteManifest();
-        var found = new Version(Built.Major + 1, 0, 0, 0);
-        output.WriteFramework(found);
-
-        Assert.AreEqual(
-            $"NUnit {found.ToString(3)} is not supported by RevitDevTool.TestAdapter {output.AdapterVersion} (built for NUnit {Built.Major}.x). Update RevitDevTool.TestAdapter to a version for NUnit {found.Major}.",
-            Check(output));
-    }
-
-    [TestMethod]
-    public void Below_the_floor_names_the_floor()
-    {
-        using var output = new OutputDirectory();
-        output.WriteManifest();
-        var found = new Version(Built.Major, Built.Minor - 1, 0, 0);
-        output.WriteFramework(found);
-
-        Assert.AreEqual(
-            $"NUnit {found.ToString(3)} is older than the {Built.ToString(3)} that RevitDevTool.TestAdapter {output.AdapterVersion} was built against. Update NUnit to {Built.ToString(3)} or later.",
-            Check(output));
-    }
-
-    [TestMethod]
-    public void Comparison_and_display_keep_a_non_zero_fourth_part()
-    {
-        using var output = new OutputDirectory();
-        var floor = new Version(Built.Major, Built.Minor, Built.Build, 2);
-        var found = new Version(Built.Major, Built.Minor, Built.Build, 1);
-        output.WriteManifest(version: floor.ToString());
-        output.WriteFramework(found);
-
-        Assert.AreEqual(
-            $"NUnit {found} is older than the {floor} that RevitDevTool.TestAdapter {output.AdapterVersion} was built against. Update NUnit to {floor} or later.",
-            Check(output));
-    }
-
-    [TestMethod]
-    public void Floor_and_newer_in_the_major_pass()
+    public void Other_major_and_below_the_manifest_version_pass()
     {
         using var output = new OutputDirectory();
         output.WriteManifest();
 
-        output.WriteFramework(Built);
-        Assert.AreEqual(Built.ToString(3), RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
-
-        output.WriteFramework(new Version(Built.Major, Built.Minor + 1, 0, 0));
-        Assert.AreEqual(Built.ToString(3), RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
+        foreach (var found in new[] { new Version(Built.Major + 1, 0, 0, 0), new Version(Built.Major, Built.Minor - 1, 0, 0), new Version(Built.Major - 1, 0, 0, 0) })
+        {
+            output.WriteFramework(found);
+            Assert.AreEqual(Built.ToString(3), RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
+        }
     }
 
     [TestMethod]
-    public void Four_part_manifest_floor_still_passes()
+    public void Prerelease_below_the_manifest_version_passes()
     {
         using var output = new OutputDirectory();
-        output.WriteManifest(version: Built.ToString());
-        output.WriteFramework(Built);
+        output.WriteManifest(version: new Version(Built.Major, 0, 0).ToString());
+        output.WriteFramework(new Version(Built.Major, 0, 0, 0), $"{Built.Major}.0.0-beta.1");
 
-        Assert.AreEqual(Built.ToString(), RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
+        Assert.AreEqual(
+            $"{Built.Major}.0.0-beta.1",
+            RuntimeCompatChecker.ReadFrameworkVersion(output.ReadManifest(), output.Path));
+        Assert.AreEqual(
+            new Version(Built.Major, 0, 0).ToString(),
+            RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
     }
 
     [TestMethod]
@@ -126,24 +91,8 @@ public sealed class RuntimeCompatCheckerTests
         var product = new Version(Built.Major, Built.Minor, 2);
         output.WriteFramework(new Version(Built.Major, 0, 0, 0), $"{product}+abc123");
 
-        Assert.AreEqual(product.ToString(), RuntimeCompatChecker.ReadFrameworkVersion(output.ReadManifest(), output.Path).ToString());
-        Assert.AreEqual(Built.ToString(3), RuntimeCompatChecker.Check(TestFrameworkId.NUnit, output.Path).Version);
+        Assert.AreEqual(product.ToString(), RuntimeCompatChecker.ReadFrameworkVersion(output.ReadManifest(), output.Path));
     }
-
-    [TestMethod]
-    public void Prerelease_is_below_its_release_floor()
-    {
-        using var output = new OutputDirectory();
-        var floor = new Version(Built.Major, 0, 0);
-        var prerelease = $"{floor}-beta.1";
-        output.WriteManifest(version: floor.ToString());
-        output.WriteFramework(new Version(Built.Major, 0, 0, 0), prerelease);
-
-        Assert.AreEqual(
-            $"NUnit {prerelease} is older than the {floor} that RevitDevTool.TestAdapter {output.AdapterVersion} was built against. Update NUnit to {floor} or later.",
-            Check(output));
-    }
-
     [TestMethod]
     public void Missing_framework_names_the_package()
     {
@@ -165,7 +114,7 @@ public sealed class RuntimeCompatCheckerTests
             RuntimeBindFailure.TryExplain(
                 new MissingMethodException("Method not found: 'Void NUnit.Framework.Internal.Foo.Bar()'."),
                 Manifest("NUnit", "nunit.framework"),
-                FrameworkVersion.From(found),
+                found.ToString(3),
                 "1.2.3"));
     }
 
@@ -242,7 +191,7 @@ public sealed class RuntimeCompatCheckerTests
     }
 
     private static string? Explain(Exception failure, string framework, string assembly) =>
-        RuntimeBindFailure.TryExplain(failure, Manifest(framework, assembly), FrameworkVersion.Parse("1.0.0"), "1.2.3");
+        RuntimeBindFailure.TryExplain(failure, Manifest(framework, assembly), "1.0.0", "1.2.3");
 
     private static RuntimeManifest Manifest(string framework, string assembly) =>
         new(framework, "Entry.Type", TestingProtocol.RuntimeRange, assembly, Built.ToString(3));

@@ -25,7 +25,7 @@ public sealed class RunnerCommandsTests : RunnerTests
                 TestSelection.All));
         var json = JsonSerializer.Serialize(execute, TestingJsonContext.Default.TestRunExecute);
         var commands = new RunnerCommands(
-            new TestCoordinator(hosts),
+            hosts,
             new ThrowingDebugger(),
             new BufferedRunInput(new StringReader(json)));
 
@@ -49,7 +49,7 @@ public sealed class RunnerCommandsTests : RunnerTests
                 TestSelection.All));
         var json = JsonSerializer.Serialize(execute, TestingJsonContext.Default.TestRunExecute);
         var commands = new RunnerCommands(
-            new TestCoordinator(hosts),
+            hosts,
             new ThrowingDebugger(),
             new BufferedRunInput(new StringReader(json)));
         var stderr = new StringWriter();
@@ -104,6 +104,35 @@ public sealed class RunnerCommandsTests : RunnerTests
         {
             Directory.Delete(output, recursive: true);
         }
+    }
+
+    [TestMethod]
+    [DataRow("", "2026", 60, 180, null, null, false, "Host name is required.")]
+    [DataRow("Revit", "  ", 60, 180, null, null, false, "Host version is required.")]
+    [DataRow("Revit", "2026", 60, 180, 0, null, false, "Debug parent pid requires a positive process id.")]
+    [DataRow("Revit", "2026", 60, 180, null, 0, false, "Host pid requires a positive process id.")]
+    [DataRow("Revit", "2026", 60, 180, null, 3400, true, "Host pid selects a running host and cannot be combined with ForceLaunch.")]
+    [DataRow("Revit", "2026", 0, 180, null, null, false, "Per-test timeout must be positive.")]
+    [DataRow("Revit", "2026", 60, 0, null, null, false, "Launch timeout must be positive.")]
+    public void Invalid_host_options_are_named(
+        string hostName,
+        string hostVersion,
+        int perTest,
+        int launch,
+        int? debugParentPid,
+        int? hostPid,
+        bool forceLaunch,
+        string expected)
+    {
+        var options = new TestHostOptions(hostName, hostVersion, forceLaunch, perTest, launch, debugParentPid, hostPid);
+
+        Assert.AreEqual(expected, RunnerCommands.Invalid(options));
+    }
+
+    [TestMethod]
+    public void Valid_host_options_pass()
+    {
+        Assert.IsNull(RunnerCommands.Invalid(new TestHostOptions("Revit", "2026", false, 60, 180, 42, 3400)));
     }
 
     private sealed class ThrowingTestSession : ITestSession

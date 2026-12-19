@@ -23,8 +23,7 @@ public sealed class ForeignContextTests
             using var session = new NUnitRuntimeSession(
                 FixtureTestHarness.LoadFixtureAssembly(),
                 FixtureTestHarness.FixtureAssemblyPath,
-                FixtureTestHarness.GenerationId,
-                runOnCallingThread: true);
+                FixtureTestHarness.GenerationId);
             response = session.Run(
                 new TestRunRequest(
                     Guid.NewGuid(),

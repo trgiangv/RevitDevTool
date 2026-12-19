@@ -36,20 +36,18 @@ public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler, IBridge
     public Task<BridgeMessage> HandleAsync(string requestId, string method, JsonElement? @params,
         CancellationToken ct = default) =>
         string.Equals(method, TestingProtocol.Run, StringComparison.OrdinalIgnoreCase)
-            ? HandleRunAsync(requestId, method, @params, ct)
+            ? _inner.HandleRunAsync(requestId, @params, QueueOnHost, ct)
             : _inner.HandleAsync(requestId, method, @params, ct);
 
-    private async Task<BridgeMessage> HandleRunAsync(string requestId, string method, JsonElement? @params,
-        CancellationToken ct)
+    /// <summary>
+    /// The pipe-disconnect token reaches the run inside <paramref name="run"/>, never
+    /// <c>ExecuteAsync</c>: cancelling the dispatcher Task while a test is frozen at a
+    /// breakpoint leaves idle work running and parks later <c>testing/run</c> forever.
+    /// </summary>
+    private Task<BridgeMessage> QueueOnHost(Func<BridgeMessage> run)
     {
         ExecutionGuardContext.Mode = ExecutionGuardMode.Suppress;
-        // Do not pass the pipe-disconnect token into ExecuteAsync. Cancelling the
-        // dispatcher Task while the test is frozen at a breakpoint leaves idle
-        // work running with a disposed CTS and parks later testing/run forever.
-
         // ReSharper disable once MethodSupportsCancellation
-        return await _hostContext.ExecuteAsync(
-                () => _inner.HandleAsync(requestId, method, @params, ct).GetAwaiter().GetResult())
-            .ConfigureAwait(false);
+        return _hostContext.ExecuteAsync(run);
     }
 }

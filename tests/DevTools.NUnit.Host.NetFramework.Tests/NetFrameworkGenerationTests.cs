@@ -314,11 +314,7 @@ public sealed class NetFrameworkGenerationTests
         {
             cancellation.Cancel();
             release.Set();
-            if (run is { IsCompleted: false })
-            {
-                session.Cancel(request.RunId);
-                run.Wait(TimeSpan.FromSeconds(15));
-            }
+            run?.Wait(TimeSpan.FromSeconds(15));
 
             Environment.SetEnvironmentVariable(enteredEventVariable, previousEventName);
             Environment.SetEnvironmentVariable(releaseEventVariable, previousReleaseEventName);

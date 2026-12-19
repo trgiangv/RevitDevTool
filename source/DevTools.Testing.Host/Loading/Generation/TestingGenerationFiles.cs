@@ -1,32 +1,14 @@
 using DevTools.AssemblyIsolation;
 using DevTools.Testing.Abstractions.Runtime;
+using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 namespace DevTools.Testing.Host.Loading;
 
 public static class TestingGenerationFiles
 {
     public static bool IsManagedIdentity(string path) =>
-        IsManagedAssembly(path) && !IsSatelliteResourceAssembly(path);
-
-    public static bool TryGetManagedAssemblyIdentity(string path, out string? simpleName)
-    {
-        simpleName = null;
-        var extension = Path.GetExtension(path);
-        if (!extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)
-            && !extension.Equals(".exe", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (!ManagedAssembly.TryGetName(path, out var identity))
-            return false;
-
-        simpleName = identity.Name;
-        return !string.IsNullOrWhiteSpace(simpleName);
-    }
-
-    public static bool IsManagedAssembly(string path) =>
-        TryGetManagedAssemblyIdentity(path, out _);
+        TryReadIdentity(path, out var identity) && !IsSatelliteResourceAssembly(identity);
 
     public static string RequireManagedAssembly(string? assemblyPath)
     {
@@ -36,7 +18,7 @@ public static class TestingGenerationFiles
         var fullPath = Path.GetFullPath(assemblyPath);
         if (!File.Exists(fullPath))
             throw new TestingGenerationBuildException($"Assembly not found: {fullPath}");
-        if (!IsManagedAssembly(fullPath))
+        if (!TryReadIdentity(fullPath, out _))
             throw new TestingGenerationBuildException($"Failed to read assembly metadata: {fullPath}");
 
         return fullPath;
@@ -76,42 +58,57 @@ public static class TestingGenerationFiles
         return path;
     }
 
-    public static bool IsSharedTestingContract(string path)
-    {
-        if (!TryGetManagedAssemblyIdentity(path, out var simpleName))
-            return false;
-
-        return string.Equals(
-            simpleName,
-            typeof(ITestingRuntimeSession).Assembly.GetName().Name,
-            StringComparison.OrdinalIgnoreCase);
-    }
-
-    public static Dictionary<string, (string SourcePath, string RelativePath)> ScanOutputDirectory(string outputDirectory)
+    /// <summary>
+    /// Lists the output's files for a generation, reading each assembly's metadata once:
+    /// the shared testing contract and volatile outputs are left out, and the managed
+    /// identities are returned with the files.
+    /// </summary>
+    public static (IReadOnlyList<(string SourcePath, string RelativePath)> Files, IReadOnlyCollection<string> ManagedRelativePaths) ScanOutputDirectory(string outputDirectory)
     {
         outputDirectory = Path.GetFullPath(outputDirectory);
-        var files = new Dictionary<string, (string SourcePath, string RelativePath)>(StringComparer.OrdinalIgnoreCase);
+        var files = new List<(string SourcePath, string RelativePath)>();
+        var managed = new List<string>();
         foreach (var path in Directory.EnumerateFiles(outputDirectory, "*", SearchOption.AllDirectories))
         {
             var relativePath = GetRelativePath(outputDirectory, path);
-            if (IsVolatileGenerationOutput(relativePath)
-                || IsSharedTestingContract(path))
-            {
+            if (IsVolatileGenerationOutput(relativePath))
                 continue;
+
+            if (TryReadIdentity(path, out var identity))
+            {
+                if (IsSharedTestingContract(identity))
+                    continue;
+                if (!IsSatelliteResourceAssembly(identity))
+                    managed.Add(relativePath);
             }
 
-            files[relativePath] = (path, relativePath);
+            files.Add((path, relativePath));
         }
 
-        return files;
+        files.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.RelativePath, right.RelativePath));
+        return (files, managed);
     }
 
-    private static bool IsSatelliteResourceAssembly(string path)
+    private static bool TryReadIdentity(string path, [NotNullWhen(true)] out AssemblyName? identity)
     {
-        if (!ManagedAssembly.TryGetName(path, out var identity))
+        identity = null;
+        var extension = Path.GetExtension(path);
+        if (!extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)
+            && !extension.Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
+        }
 
-        return identity.Name?.EndsWith(".resources", StringComparison.OrdinalIgnoreCase) == true
-               && !string.IsNullOrWhiteSpace(identity.CultureName);
+        return ManagedAssembly.TryGetName(path, out identity) && !string.IsNullOrWhiteSpace(identity.Name);
     }
+
+    private static bool IsSharedTestingContract(AssemblyName identity) =>
+        string.Equals(
+            identity.Name,
+            typeof(ITestingRuntimeSession).Assembly.GetName().Name,
+            StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsSatelliteResourceAssembly(AssemblyName identity) =>
+        identity.Name?.EndsWith(".resources", StringComparison.OrdinalIgnoreCase) == true
+        && !string.IsNullOrWhiteSpace(identity.CultureName);
 }

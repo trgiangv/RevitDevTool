@@ -82,7 +82,7 @@ internal sealed class NUnitEventListener(
 
     private void Publish(string kind, TestCaseResult? testCase, string? message, TestAttachment? attachment) =>
         eventSink.Publish(new TestEvent(
-            runId, kind, testCase, message, attachment, TestCancellationState.None));
+            runId, kind, testCase, message, attachment));
 
     private sealed class ReferenceEqualityComparer : IEqualityComparer<ITest>
     {

@@ -91,7 +91,7 @@ sequenceDiagram
 
 `TestPipeClient` keeps one completion source per request id. A response
 completes that id. A late or unknown id is dropped. The message format
-(`testing/hello`, `testing/run`, `testing/cancel`, `testing/progress`,
+(`testing/hello`, `testing/run`, `testing/progress`,
 `tests/run`, `ipytests/run`, `instance/info`) stays. The Python plugin is
 another client of the same test pipe.
 

@@ -99,6 +99,6 @@ field nulling, MethodInfo-avoiding source lookup, and the 40-cycle verify.
 | 2025/2026 ALC unload | Switch works; live stays `generation.retained` |
 | 2027 live | Blocked: not installed |
 | AutoCAD smoke | Done (Civil 3D 2026, PID 38048) |
-| `dotnet test` Revit API smoke | Done (earlier pack; filter was still imperfect) |
+| `dotnet run` Revit API smoke | Done (earlier pack; filter was still imperfect) |
 
 P1 (the thin MTP package `DevTools.NUnit`) was unblocked by this result.

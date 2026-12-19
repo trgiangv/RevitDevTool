@@ -62,12 +62,6 @@ public sealed class PackageConsumerTests
                     public void Ok() { }
                 }
                 """);
-            File.WriteAllText(Path.Combine(testhost, "global.json"), """
-                {
-                  "sdk": { "rollForward": "latestMinor" },
-                  "test": { "runner": "Microsoft.Testing.Platform" }
-                }
-                """);
             Run("dotnet", "restore NUnitTesthost.csproj --configfile ../NuGet.Config", testhost, globalPackages);
             Run("dotnet", "build NUnitTesthost.csproj -c Release --no-restore", testhost, globalPackages);
             foreach (var tfm in new[] { "net48", "net8.0-windows" })
@@ -300,12 +294,6 @@ public sealed class PackageConsumerTests
             </Project>
             """);
         File.WriteAllText(Path.Combine(consumer, "DiscoveredTests.cs"), test);
-        File.WriteAllText(Path.Combine(consumer, "global.json"), """
-            {
-              "sdk": { "rollForward": "latestMinor" },
-              "test": { "runner": "Microsoft.Testing.Platform" }
-            }
-            """);
 
         Run("dotnet", $"restore {name}.csproj --configfile ../NuGet.Config", consumer, globalPackages);
         Run("dotnet", $"build {name}.csproj -c Release --no-restore", consumer, globalPackages);
@@ -372,10 +360,9 @@ public sealed class PackageConsumerTests
     }
 
     [TestMethod]
-    public void Unsupported_framework_fails_the_build()
+    public void Framework_below_the_manifest_version_builds_and_missing_TUnit_package_fails()
     {
-        const string lowerTUnit = "1.72.0";
-        const string otherMajorNUnit = "4.3.2";
+        const string lowerNUnit = "4.3.2";
         var root = FindRepositoryRoot();
         var work = Path.Combine(Path.GetTempPath(), "RevitDevTool.TestAdapter.BuildCheck", Guid.NewGuid().ToString("N"));
         var packages = Path.Combine(work, "packages");
@@ -384,19 +371,15 @@ public sealed class PackageConsumerTests
 
         try
         {
-            var (nupkg, adapter) = PackAdapter(root, packages);
+            var (_, adapter) = PackAdapter(root, packages);
             WriteIsolatedNuGetConfig(work, packages);
-
-            var tunitFloor = ReadPackedVersion(nupkg, "TUnit").ToString(3);
-            var nunitFloor = ReadPackedVersion(nupkg, "NUnit");
 
             foreach (var tfm in new[] { "net48", "net10.0-windows" })
             {
                 var suffix = tfm.Replace('.', '_');
-                AssertBuildFails(work, globalPackages, $"LowerTUnit{suffix}", tfm, adapter, "tunit", "TUnit", lowerTUnit,
-                    $"TUnit {lowerTUnit} is older than the {tunitFloor} that RevitDevTool.TestAdapter {adapter} was built against. Update TUnit to {tunitFloor} or later.");
-                AssertBuildFails(work, globalPackages, $"OtherMajorNUnit{suffix}", tfm, adapter, "nunit", "NUnit", otherMajorNUnit,
-                    $"NUnit {otherMajorNUnit} is not supported by RevitDevTool.TestAdapter {adapter} (built for NUnit {nunitFloor.Major}.x). Update RevitDevTool.TestAdapter to a version for NUnit {otherMajorNUnit.Split('.')[0]}.");
+                var lower = $"LowerNUnit{suffix}";
+                WriteConsumer(work, globalPackages, lower, tfm, adapter, "nunit", "NUnit", lowerNUnit);
+                Run("dotnet", $"build {lower}.csproj -c Release --no-restore", Path.Combine(work, lower), globalPackages);
                 AssertBuildFails(work, globalPackages, $"TUnitCoreOnly{suffix}", tfm, adapter, "tunit", "TUnit.Core", TUnitVersion,
                     "RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core.");
             }
@@ -405,13 +388,6 @@ public sealed class PackageConsumerTests
         {
             TryDeleteDirectory(work);
         }
-    }
-
-    private static Version ReadPackedVersion(string nupkg, string framework)
-    {
-        using var package = ZipFile.OpenRead(nupkg);
-        using var reader = new StreamReader(package.GetEntry($"build/runtime/net48/DevTools.{framework}.Runtime.json")!.Open());
-        return Version.Parse(Regex.Match(reader.ReadToEnd(), "\"version\":\\s*\"([^\"]+)\"").Groups[1].Value);
     }
 
     private static void AssertBuildFails(
@@ -425,6 +401,20 @@ public sealed class PackageConsumerTests
         string version,
         string sentence)
     {
+        WriteConsumer(work, globalPackages, name, tfm, adapter, engine, package, version);
+        RunExpectFailure("dotnet", $"build {name}.csproj -c Release --no-restore", Path.Combine(work, name), globalPackages, sentence);
+    }
+
+    private static void WriteConsumer(
+        string work,
+        string globalPackages,
+        string name,
+        string tfm,
+        string adapter,
+        string engine,
+        string package,
+        string version)
+    {
         var consumer = Path.Combine(work, name);
         Directory.CreateDirectory(consumer);
         File.WriteAllText(Path.Combine(consumer, $"{name}.csproj"), $"""
@@ -432,6 +422,7 @@ public sealed class PackageConsumerTests
               <PropertyGroup>
                 <TargetFramework>{tfm}</TargetFramework>
                 <OutputType>Exe</OutputType>
+                <LangVersion>latest</LangVersion>
                 <HostName>Revit</HostName>
                 <HostVersion>2027</HostVersion>
                 {(tfm.StartsWith("net4", StringComparison.Ordinal) ? "<RuntimeIdentifier>win-x64</RuntimeIdentifier>" : "")}
@@ -444,7 +435,6 @@ public sealed class PackageConsumerTests
             </Project>
             """);
         Run("dotnet", $"restore {name}.csproj --configfile ../NuGet.Config", consumer, globalPackages);
-        RunExpectFailure("dotnet", $"build {name}.csproj -c Release --no-restore", consumer, globalPackages, sentence);
     }
 
     [TestMethod]
@@ -476,12 +466,6 @@ public sealed class PackageConsumerTests
                     <PackageReference Include="NUnit" Version="{NUnitVersion}" />
                   </ItemGroup>
                 </Project>
-                """);
-            File.WriteAllText(Path.Combine(consumer, "global.json"), """
-                {
-                  "sdk": { "rollForward": "latestMinor" },
-                  "test": { "runner": "Microsoft.Testing.Platform" }
-                }
                 """);
             Run("dotnet", "restore NoPdb.csproj --configfile ../NuGet.Config", consumer, globalPackages);
             foreach (var pdb in Directory.GetFiles(globalPackages, "DevTools.NUnit.Runtime.pdb", SearchOption.AllDirectories))

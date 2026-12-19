@@ -14,14 +14,13 @@ literal NUnit name regex and usually match nothing, which ends in exit 8.
 ## Commands
 
 ```powershell
-dotnet test --project path/to/Host.Tests.csproj -c <Config> --filter MethodName --output Detailed
-dotnet test --project Host.Tests.csproj -c <Config> -- --filter MethodName --output Detailed
-dotnet test --project Host.Tests.csproj -c <Config> --list-tests
-dotnet test --project Host.Tests.csproj -c <Config> --list-tests json
-dotnet test --project Host.Tests.csproj -c <Config> -- --filter-uid 'Ns.Class.Method("Unit_X")'
+dotnet run --project path/to/Host.Tests.csproj -c <Config> -- --filter MethodName
+dotnet run --project Host.Tests.csproj -c <Config> -- --list-tests
+dotnet run --project Host.Tests.csproj -c <Config> -- --list-tests json
+dotnet run --project Host.Tests.csproj -c <Config> -- --filter-uid 'Ns.Class.Method("Unit_X")'
 ```
 
-Put `--filter` after `--` when the SDK binds it itself. Take the `--filter-uid`
+Put MTP options after `--`. Take the `--filter-uid`
 value from `--list-tests json` (ordinary leaves: `ITest.FullName`;
 `TestName`/`SetName`: `Class.Method("DisplayName")`).
 

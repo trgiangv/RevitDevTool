@@ -1,17 +1,32 @@
 using DevTools.Testing.Host.Loading.Generation;
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
+using System.Diagnostics;
+using System.Globalization;
 
 namespace DevTools.Testing.Host.Loading;
 
-public sealed class TestingGenerationStore(string? generationsRootDirectory = null)
+/// <summary>
+/// Builds generations under a folder owned by this host process. A repeat build of an
+/// unchanged output returns the last manifest from the file stamp alone; otherwise each
+/// file is copied once while its bytes feed the generation hash.
+/// </summary>
+public sealed class TestingGenerationStore : IDisposable
 {
     private const int MaxPublishAttempts = 3;
     private static readonly ConcurrentDictionary<string, Lock> GenerationLocks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _generationsRootDirectory = generationsRootDirectory
-                                                        ?? Path.Combine(Path.GetTempPath(), "DevTools.Testing");
+    private readonly Lock _stampLock = new();
+    private readonly Dictionary<string, StampedManifest> _lastBuilds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _processDirectory;
 
-    // Deterministic test/diagnostic seam; callers must not mutate source or staging content.
+    public TestingGenerationStore(string? generationsRootDirectory = null)
+    {
+        var root = generationsRootDirectory ?? Path.Combine(Path.GetTempPath(), "DevTools.Testing");
+        var processFolder = ProcessFolderName(Environment.ProcessId, CurrentProcessStartTicks());
+        _processDirectory = Path.Combine(root, processFolder);
+        RemoveFoldersOfEndedProcesses(root, processFolder);
+    }
+
+    // Deterministic test/diagnostic seam; callers must not mutate staging content.
     public Action<string>? AfterFileCopied { get; set; }
 
     public TestingGenerationManifest Build(ITestingGenerationPolicy policy, string testAssemblyPath)
@@ -19,66 +34,77 @@ public sealed class TestingGenerationStore(string? generationsRootDirectory = nu
         ArgumentNullException.ThrowIfNull(policy);
         var plan = policy.CreatePlan(testAssemblyPath) ?? throw new TestingGenerationBuildException("Generation policy returned no plan.");
         ValidateSources(plan, testAssemblyPath);
-        string? lastFailure = null;
 
+        var stamp = GenerationStamp.Capture(plan);
+        if (TryGetUnchanged(plan, stamp) is { } unchanged)
+            return unchanged;
+
+        string? lastFailure = null;
         for (var attempt = 0; attempt < MaxPublishAttempts; attempt++)
         {
-            if (TryBuild(policy, plan, out var manifest, out lastFailure))
+            if (TryBuild(policy, plan, stamp, out var manifest, out lastFailure))
+            {
+                lock (_stampLock)
+                    _lastBuilds[Path.GetFullPath(plan.SourceAssemblyPath)] = new StampedManifest(stamp, manifest!);
                 return manifest!;
+            }
+
+            stamp = GenerationStamp.Capture(plan);
         }
 
         throw new TestingGenerationBuildException(
             $"Failed to publish a coherent generation after {MaxPublishAttempts} attempts. Last failure: {lastFailure ?? "unknown"}.");
     }
 
+    public void Dispose()
+    {
+        lock (_stampLock)
+            _lastBuilds.Clear();
+        TryDeleteDirectory(_processDirectory);
+    }
+
+    private TestingGenerationManifest? TryGetUnchanged(TestingGenerationPlan plan, GenerationStamp stamp)
+    {
+        StampedManifest? last;
+        lock (_stampLock)
+            _lastBuilds.TryGetValue(Path.GetFullPath(plan.SourceAssemblyPath), out last);
+
+        return last is not null && last.Stamp.Matches(stamp) && Directory.Exists(last.Manifest.ShadowDirectory)
+            ? last.Manifest
+            : null;
+    }
+
     private bool TryBuild(
         ITestingGenerationPolicy policy,
         TestingGenerationPlan plan,
+        GenerationStamp stamp,
         out TestingGenerationManifest? manifest,
         out string? failure)
     {
         manifest = null;
         failure = null;
-        var staging = Path.Combine(_generationsRootDirectory, ".staging." + Guid.NewGuid().ToString("N"));
+        var staging = Path.Combine(_processDirectory, ".staging." + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {
-            var metadata = plan.Files.Select(file => (File: file, Metadata: SourceMetadata.Capture(file.SourcePath))).ToList();
-            foreach (var item in metadata)
-            {
-                TestingGenerationPublisher.CopyFile(item.File.SourcePath, Path.Combine(staging, item.File.RelativePath));
-                AfterFileCopied?.Invoke(item.File.SourcePath);
-            }
+            var generationId = TestingGenerationPublisher.CopyAndHash(
+                plan.Files.Select(file => (file.RelativePath, file.SourcePath, Path.Combine(staging, file.RelativePath))),
+                AfterFileCopied);
 
-            if (metadata.Any(item => !item.Metadata.Matches(item.File.SourcePath)))
+            if (!stamp.Matches(GenerationStamp.Capture(plan)))
             {
                 failure = "source files changed during copy";
                 return false;
             }
 
-            var contentPaths = plan.Files.Select(file => file.RelativePath).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
-            var generationId = TestingGenerationPublisher.ComputeGenerationId(staging, contentPaths);
-            if (!string.Equals(generationId, TestingGenerationPublisher.ComputeGenerationId(staging, contentPaths), StringComparison.Ordinal))
-            {
-                failure = "staged generation changed before publication";
-                return false;
-            }
-
-            var shadowDirectory = Path.Combine(_generationsRootDirectory, generationId);
-            var generationLock = GenerationLocks.GetOrAdd(generationId, static _ => new Lock());
+            var shadowDirectory = Path.Combine(_processDirectory, generationId);
+            var generationLock = GenerationLocks.GetOrAdd(shadowDirectory, static _ => new Lock());
             lock (generationLock)
             {
                 try
                 {
-                    if (Directory.Exists(shadowDirectory))
-                    {
-                        TestingGenerationPublisher.EnsurePublishedIsValid(shadowDirectory, generationId);
-                    }
-                    else
-                    {
-                        TestingGenerationPublisher.Publish(staging, shadowDirectory, generationId);
-                        TestingGenerationPublisher.EnsurePublishedIsValid(shadowDirectory, generationId);
-                    }
+                    if (!Directory.Exists(shadowDirectory))
+                        TestingGenerationPublisher.Publish(staging, shadowDirectory);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -93,8 +119,7 @@ public sealed class TestingGenerationStore(string? generationsRootDirectory = nu
         }
         finally
         {
-            if (Directory.Exists(staging))
-                Directory.Delete(staging, recursive: true);
+            TryDeleteDirectory(staging);
         }
     }
 
@@ -115,28 +140,150 @@ public sealed class TestingGenerationStore(string? generationsRootDirectory = nu
         }
     }
 
-    private sealed record SourceMetadata(long Length, DateTime LastWriteUtc, string ContentHash)
+    internal static string ProcessFolderName(int processId, long startTicks) =>
+        processId.ToString(CultureInfo.InvariantCulture) + "-" + startTicks.ToString(CultureInfo.InvariantCulture);
+
+    private static long CurrentProcessStartTicks()
     {
-        internal static SourceMetadata Capture(string path)
+        using var process = Process.GetCurrentProcess();
+        return process.StartTime.ToUniversalTime().Ticks;
+    }
+
+    private static void RemoveFoldersOfEndedProcesses(string root, string ownFolder)
+    {
+        if (!Directory.Exists(root))
+            return;
+
+        IEnumerable<string> folders;
+        try
         {
-            var info = new FileInfo(path);
-            return new SourceMetadata(info.Length, info.LastWriteTimeUtc, ComputeContentHash(path));
+            folders = Directory.EnumerateDirectories(root).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
         }
 
-        internal bool Matches(string path)
+        foreach (var folder in folders)
         {
-            var info = new FileInfo(path);
-            return info.Exists
-                && info.Length == Length
-                && info.LastWriteTimeUtc == LastWriteUtc
-                && string.Equals(ComputeContentHash(path), ContentHash, StringComparison.Ordinal);
+            var name = Path.GetFileName(folder);
+            if (!string.Equals(name, ownFolder, StringComparison.OrdinalIgnoreCase)
+                && TryParseProcessFolder(name, out var processId, out var startTicks)
+                && !IsRunning(processId, startTicks))
+            {
+                TryDeleteDirectory(folder);
+            }
+        }
+    }
+
+    private static bool TryParseProcessFolder(string name, out int processId, out long startTicks)
+    {
+        processId = 0;
+        startTicks = 0;
+        var separator = name.IndexOf('-');
+        return separator > 0
+               && int.TryParse(name.Substring(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out processId)
+               && long.TryParse(name.Substring(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out startTicks);
+    }
+
+    private static bool IsRunning(int processId, long startTicks)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.StartTime.ToUniversalTime().Ticks == startTicks;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+            return;
+
+        try
+        {
+            Directory.Delete(path, recursive: true);
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // ignore
         }
 
-        private static string ComputeContentHash(string path)
+        foreach (var file in SafeEnumerateFiles(path))
         {
-            using var hash = SHA256.Create();
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return Convert.ToBase64String(hash.ComputeHash(stream));
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // ignore
+            }
         }
+
+        try
+        {
+            Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // ignore
+        }
+    }
+
+    private static IEnumerable<string> SafeEnumerateFiles(string path)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    private sealed record StampedManifest(GenerationStamp Stamp, TestingGenerationManifest Manifest);
+
+    private sealed record StampEntry(string RelativePath, long Length, DateTime LastWriteUtc);
+
+    /// <summary>Relative path, length and last write time of every plan file; no content read.</summary>
+    private sealed class GenerationStamp
+    {
+        private readonly string _runtime;
+        private readonly List<StampEntry> _entries;
+
+        private GenerationStamp(string runtime, List<StampEntry> entries)
+        {
+            _runtime = runtime;
+            _entries = entries;
+        }
+
+        internal static GenerationStamp Capture(TestingGenerationPlan plan) =>
+            new(
+                plan.FrameworkId + "|" + plan.RuntimeAssemblyRelativePath,
+                plan.Files
+                    .Select(file =>
+                    {
+                        var info = new FileInfo(file.SourcePath);
+                        return info.Exists
+                            ? new StampEntry(file.RelativePath, info.Length, info.LastWriteTimeUtc)
+                            : new StampEntry(file.RelativePath, -1, DateTime.MinValue);
+                    })
+                    .OrderBy(entry => entry.RelativePath, StringComparer.OrdinalIgnoreCase)
+                    .ToList());
+
+        internal bool Matches(GenerationStamp other) =>
+            string.Equals(_runtime, other._runtime, StringComparison.Ordinal)
+            && _entries.SequenceEqual(other._entries);
     }
 }

@@ -385,13 +385,13 @@ public static class Program
         var path = FindFixture("Cancel", "DevTools.MSTest.CancelProbe");
         var assembly = LoadFixture(path);
         using var session = new MSTestRuntimeSession(assembly, path, "cancel");
-        var runId = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource();
         var request = new TestRunRequest(
-            runId,
+            Guid.NewGuid(),
             TestFrameworkId.NUnit,
             new TestAssemblyReference(path),
             TestSelection.All);
-        var run = Task.Run(() => session.Run(request, new Sink(), CancellationToken.None));
+        var run = Task.Run(() => session.Run(request, new Sink(), cancellation.Token));
         var started = SpinWait.SpinUntil(
             () => Equals(ReadStarted(assembly), 1),
             TimeSpan.FromSeconds(20));
@@ -402,7 +402,7 @@ public static class Program
                 + " " + (run.IsFaulted ? run.Exception?.GetBaseException().Message : string.Empty));
         }
 
-        session.Cancel(runId);
+        cancellation.Cancel();
         if (!run.Wait(TimeSpan.FromSeconds(10)))
             return Fail("cancel did not return within 10s finished=" + GetField(assembly, "Finished"));
         if (run.IsFaulted)

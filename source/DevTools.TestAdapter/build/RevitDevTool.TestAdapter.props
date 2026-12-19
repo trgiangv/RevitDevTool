@@ -3,9 +3,8 @@
     <TestAdapterPropsImported>true</TestAdapterPropsImported>
     <IsTestingPlatformApplication Condition="'$(IsTestingPlatformApplication)' == ''">true</IsTestingPlatformApplication>
     <EnableMicrosoftTestingPlatform Condition="'$(EnableMicrosoftTestingPlatform)' == ''">true</EnableMicrosoftTestingPlatform>
-    <TestingPlatformDotnetTestSupport Condition="'$(TestingPlatformDotnetTestSupport)' == ''">true</TestingPlatformDotnetTestSupport>
     <GenerateTestingPlatformEntryPoint Condition="'$(GenerateTestingPlatformEntryPoint)' == ''">true</GenerateTestingPlatformEntryPoint>
-    <!-- So direct exe runs show passed-test stdout without extra CLI flags. -->
+    <!-- So dotnet run shows passed-test stdout without extra CLI flags. A direct exe start does not read it. -->
     <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --output Detailed --show-stdout All --show-stderr All --show-test-results all</TestingPlatformCommandLineArguments>
     <!-- Suppress assembly version conflict noise from the net48 MTP/NUnit graph. -->
     <NoWarn>$(NoWarn);MSB3277</NoWarn>

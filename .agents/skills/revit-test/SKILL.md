@@ -4,7 +4,7 @@ description: >
   Configure, write, and run NUnit, TUnit, or MSTest tests inside Revit, AutoCAD,
   Civil 3D, or a family document with RevitDevTool.TestAdapter (Microsoft Testing
   Platform). Use in a repo that references that package: project setup
-  (HostName, HostVersion, ForceLaunch, --pid), dotnet test filters and [Explicit] tests,
+  (HostName, HostVersion, ForceLaunch, --pid), dotnet run filters and [Explicit] tests,
   or MTP exit code 8 and zero tests discovered.
 ---
 
@@ -20,7 +20,7 @@ on the machine (it provides the host add-in), and the .NET 10 runtime or later
 (the package's `DevTools.TestRunner` is framework-dependent).
 
 ```text
-dotnet test → MTP testhost (discover locally, no host)
+dotnet run → MTP testhost (discover locally, no host)
            → DevTools.TestRunner → host pipe → NUnit | TUnit | MSTest in host
 ```
 
@@ -31,8 +31,6 @@ Test bodies run in the host, never in the MTP process.
 The consumer project has:
 
 - a `PackageReference` to `RevitDevTool.TestAdapter`;
-- a nearest `global.json` (from the directory where you run `dotnet test`) with
-  `"test": { "runner": "Microsoft.Testing.Platform" }`.
 
 It is the only test adapter in the project; `NUnit3TestAdapter`,
 `ricaun.RevitTest.TestAdapter`, and `Microsoft.Testing.Extensions.VSTestBridge`
@@ -42,7 +40,8 @@ conflict with it.
 
 NUnit is the default. TUnit: `TestingFramework=tunit` plus the `TUnit` package.
 MSTest: `Sdk="MSTest.Sdk"` plus `TestingFramework=mstest`. Any framework version
-at or above the adapter's baseline in the same major runs.
+runs. No framework version rule applies; if a member the runtime uses changed, the
+run stops with one sentence naming the version found.
 
 ```xml
 <PropertyGroup>
@@ -61,19 +60,19 @@ at or above the adapter's baseline in the same major runs.
 </ItemGroup>
 ```
 
-All properties, the `global.json` to copy and where it goes, conflicts, and the
-runner: [project-setup.md](references/project-setup.md).
+All properties, conflicts, and the runner: [project-setup.md](references/project-setup.md).
 
 ## Run
 
-Run `dotnet test` from a directory covered by the intended `global.json`. The
-adapter starts or reuses the host; you do not start `Revit.exe` or `acad.exe`.
+Run `dotnet run --project`. The adapter starts or reuses the host; you do not
+start `Revit.exe` or `acad.exe`. Host test projects run one after another: a second
+runner that meets a busy host fails. A consumer may still use `dotnet test` by adding
+`"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`.
 
 ```powershell
-dotnet test --project path/to/Host.Tests.csproj -c <Config> --filter MethodName --output Detailed
-dotnet test --project Host.Tests.csproj -c <Config> -- --filter MethodName --output Detailed
-dotnet test --project Host.Tests.csproj -c <Config> --list-tests
-dotnet test --project Host.Tests.csproj -c <Config> -- --pid 12345 --filter MethodName
+dotnet run --project path/to/Host.Tests.csproj -c <Config> -- --filter MethodName
+dotnet run --project Host.Tests.csproj -c <Config> -- --list-tests
+dotnet run --project Host.Tests.csproj -c <Config> -- --pid 12345 --filter MethodName
 ```
 
 | Behavior | Detail |
@@ -81,7 +80,7 @@ dotnet test --project Host.Tests.csproj -c <Config> -- --pid 12345 --filter Meth
 | Discovery | `--list-tests` and Test Explorer refresh start no host |
 | Run | Starts or reuses a host (`ForceLaunch=false` still launches if none match). With several matching hosts open it reuses the oldest process |
 | `--pid <n>` | Runs in that host process only and never launches. Fails with one sentence when `<n>` is not a running host of `HostName` and `HostVersion`, or when `ForceLaunch=true`. `HostPid` in the csproj or `hostPid` in `testconfig.json` does the same |
-| Passed stdout | `--output Detailed` shows Console, Trace, and `Assert.Pass` on passes; the default `Normal` expands failures only |
+| Passed stdout | `dotnet run` shows Console, Trace, and `Assert.Pass` on passes (the package passes `--output Detailed`); a direct exe start needs `--output Detailed` |
 | `--filter` | Method-name regex (NUnit `<name re="1">`); VSTest `FullyQualifiedName~` matches nothing |
 | `[Explicit]` | Selected only when `--filter` matches the method name |
 
@@ -107,13 +106,13 @@ shadow.
 | Symptom | Fix |
 |---------|-----|
 | `--filter FullyQualifiedName~…` or `Name=` matches nothing | Use `--filter MethodName` |
-| No passed stdout under `dotnet test` | Add `--output Detailed` |
+| No passed stdout from a direct exe start | Add `--output Detailed`, or use `dotnet run` |
 | `[Explicit]` never runs | Select it with `--filter MethodName` |
 | A filtered `[Explicit]` test shows `skipped` and "Zero tests ran", exit 0 | It ran and ended `Assert.Inconclusive` (MTP counts that as skipped); read its message. A script must check for `succeeded: 1`, not the exit code |
 | Run lands in the wrong of several open hosts | Pass `--pid <host process id>` |
-| Exit 8, zero tests | Wrong filter syntax, or the cwd `global.json` still selects VSTest |
+| Exit 8, zero tests | Wrong filter syntax |
 | `"did not find the TestRunner at '…'"` | Restore the RevitDevTool.TestAdapter package again |
-| `"needs the .NET 10 runtime or later"` | Install the .NET 10 runtime or later on the `dotnet test` machine |
+| `"needs the .NET 10 runtime or later"` | Install the .NET 10 runtime or later on the `dotnet run` machine |
 | Timeout | Raise `PerTestTimeout` (60 s is for smoke tests) |
 | Stale host state (net48) | Restart the host process |
 

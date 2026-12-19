@@ -23,9 +23,57 @@ public sealed class TestingGenerationStoreTests
         ]);
 
         var first = workspace.Store.Build(new FixedPolicy(plan), assembly);
-        var second = workspace.Store.Build(new FixedPolicy(plan with { Files = plan.Files.Reverse().ToList() }), assembly);
+        var second = new TestingGenerationStore(workspace.GenerationsRoot)
+            .Build(new FixedPolicy(plan with { Files = plan.Files.Reverse().ToList() }), assembly);
 
         Assert.AreEqual(first.GenerationId, second.GenerationId);
+    }
+
+    [TestMethod]
+    public void Unchanged_output_reads_no_content()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
+        var first = workspace.Store.Build(policy, assembly);
+        var copies = 0;
+        workspace.Store.AfterFileCopied = _ => copies++;
+
+        var second = workspace.Store.Build(policy, assembly);
+
+        Assert.AreSame(first, second);
+        Assert.AreEqual(0, copies);
+    }
+
+    [TestMethod]
+    public void Changed_output_publishes_new_generation()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var text = workspace.Write("content/readme.txt", "v1");
+        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll"), (text, @"content\readme.txt")]));
+        var first = workspace.Store.Build(policy, assembly);
+
+        File.WriteAllText(text, "v22");
+        var second = workspace.Store.Build(policy, assembly);
+
+        Assert.AreNotEqual(first.GenerationId, second.GenerationId);
+        Assert.AreEqual("v22", File.ReadAllText(Path.Combine(second.ShadowDirectory, "content", "readme.txt")));
+    }
+
+    [TestMethod]
+    public void Missing_shadow_is_rebuilt()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
+        var first = workspace.Store.Build(policy, assembly);
+        Directory.Delete(first.ShadowDirectory, recursive: true);
+
+        var second = workspace.Store.Build(policy, assembly);
+
+        Assert.AreEqual(first.GenerationId, second.GenerationId);
+        Assert.IsTrue(File.Exists(second.ShadowAssemblyPath));
     }
 
     [TestMethod]
@@ -55,64 +103,7 @@ public sealed class TestingGenerationStoreTests
     }
 
     [TestMethod]
-    public void Build_retries_when_a_same_length_source_change_preserves_its_timestamp()
-    {
-        using var workspace = new GenerationWorkspace();
-        var assembly = workspace.CopyManaged("sample.dll");
-        var changing = workspace.Write("content/changing.txt", "before");
-        var originalTimestamp = File.GetLastWriteTimeUtc(changing);
-        var plan = workspace.Plan(assembly, [
-            (assembly, "sample.dll"),
-            (changing, @"content\changing.txt"),
-        ]);
-        var changed = false;
-        workspace.Store.AfterFileCopied = source =>
-        {
-            if (!changed && string.Equals(source, changing, StringComparison.OrdinalIgnoreCase))
-            {
-                File.WriteAllText(changing, "after!");
-                File.SetLastWriteTimeUtc(changing, originalTimestamp);
-                changed = true;
-            }
-        };
-
-        var manifest = workspace.Store.Build(new FixedPolicy(plan), assembly);
-
-        Assert.IsTrue(changed);
-        Assert.AreEqual("after!", File.ReadAllText(Path.Combine(manifest.ShadowDirectory, "content", "changing.txt")));
-    }
-
-    [TestMethod]
-    public void Build_rejects_a_corrupt_published_generation()
-    {
-        using var workspace = new GenerationWorkspace();
-        var assembly = workspace.CopyManaged("sample.dll");
-        var plan = workspace.Plan(assembly, [(assembly, "sample.dll")]);
-        var policy = new FixedPolicy(plan);
-        var published = workspace.Store.Build(policy, assembly);
-        File.AppendAllText(published.ShadowAssemblyPath, "corrupt");
-
-        Assert.ThrowsExactly<TestingGenerationCorruptionException>(() => workspace.Store.Build(policy, assembly));
-    }
-
-    [TestMethod]
-    public void Build_rejects_an_incomplete_existing_generation_directory()
-    {
-        using var workspace = new GenerationWorkspace();
-        var assembly = workspace.CopyManaged("sample.dll");
-        var plan = workspace.Plan(assembly, [(assembly, "sample.dll")]);
-        var generationId = TestingGenerationPublisher.ComputeGenerationId([
-            ("sample.dll", assembly),
-        ]);
-        Directory.CreateDirectory(Path.Combine(workspace.GenerationsRoot, generationId));
-
-        var exception = Assert.ThrowsExactly<TestingGenerationBuildException>(() => workspace.Store.Build(new FixedPolicy(plan), assembly));
-
-        Assert.Contains("complete published generation", exception.Message, StringComparison.Ordinal);
-    }
-
-    [TestMethod]
-    public void Build_publishes_only_complete_generations_when_concurrent_callers_share_content()
+    public void Concurrent_builds_publish_one_generation()
     {
         using var workspace = new GenerationWorkspace();
         var assembly = workspace.CopyManaged("sample.dll");
@@ -128,9 +119,68 @@ public sealed class TestingGenerationStoreTests
             .ToList();
 
         var manifest = Assert.ContainsSingle(manifests.DistinctBy(item => item.GenerationId));
-        Assert.IsTrue(File.Exists(Path.Combine(manifest.ShadowDirectory, ".generation-complete")));
-        Assert.IsFalse(Directory.EnumerateDirectories(workspace.GenerationsRoot)
+        Assert.IsTrue(File.Exists(Path.Combine(manifest.ShadowDirectory, "content", "data.bin")));
+        Assert.IsFalse(Directory.EnumerateDirectories(Path.GetDirectoryName(manifest.ShadowDirectory)!)
             .Any(path => Path.GetFileName(path).StartsWith(".staging.", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public void Generations_live_in_a_process_folder()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var manifest = workspace.Store.Build(new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")])), assembly);
+        var processFolder = Path.GetDirectoryName(manifest.ShadowDirectory)!;
+
+        Assert.AreEqual(workspace.GenerationsRoot, Path.GetDirectoryName(processFolder));
+        StringAssert.StartsWith(Path.GetFileName(processFolder), Environment.ProcessId + "-");
+    }
+
+    [TestMethod]
+    public void Dispose_removes_the_process_folder()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var store = new TestingGenerationStore(workspace.GenerationsRoot);
+        var manifest = store.Build(new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")])), assembly);
+
+        store.Dispose();
+
+        Assert.IsFalse(Directory.Exists(Path.GetDirectoryName(manifest.ShadowDirectory)));
+    }
+
+    [TestMethod]
+    public void Start_removes_only_ended_process_folders()
+    {
+        using var workspace = new GenerationWorkspace();
+        using var other = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c ping -n 30 127.0.0.1 >nul")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+        })!;
+        try
+        {
+            var ended = Folder(int.MaxValue - 3, 1);
+            var reusedId = Folder(Environment.ProcessId, 1);
+            var live = Folder(other.Id, other.StartTime.ToUniversalTime().Ticks);
+            var unrelated = Path.Combine(workspace.GenerationsRoot, "not-a-process");
+            foreach (var folder in new[] { ended, reusedId, live, unrelated })
+                Directory.CreateDirectory(Path.Combine(folder, "gen"));
+
+            _ = new TestingGenerationStore(workspace.GenerationsRoot);
+
+            Assert.IsFalse(Directory.Exists(ended));
+            Assert.IsFalse(Directory.Exists(reusedId));
+            Assert.IsTrue(Directory.Exists(live));
+            Assert.IsTrue(Directory.Exists(unrelated));
+        }
+        finally
+        {
+            other.Kill(entireProcessTree: true);
+        }
+
+        string Folder(int processId, long startTicks) =>
+            Path.Combine(workspace.GenerationsRoot, TestingGenerationStore.ProcessFolderName(processId, startTicks));
     }
 
     [TestMethod]
@@ -142,13 +192,11 @@ public sealed class TestingGenerationStoreTests
         Directory.CreateDirectory(Path.Combine(staging, "nested"));
         Directory.CreateDirectory(Path.Combine(staging, "empty"));
         File.WriteAllText(Path.Combine(staging, "nested", "payload.txt"), "ok");
-        File.WriteAllText(Path.Combine(staging, TestingGenerationPublisher.CompleteMarkerFileName), string.Empty);
 
         TestingGenerationPublisher.CopyDirectory(staging, shadow);
 
         Assert.AreEqual("ok", File.ReadAllText(Path.Combine(shadow, "nested", "payload.txt")));
         Assert.IsTrue(Directory.Exists(Path.Combine(shadow, "empty")));
-        Assert.IsTrue(File.Exists(Path.Combine(shadow, TestingGenerationPublisher.CompleteMarkerFileName)));
     }
 
     [TestMethod]
@@ -160,19 +208,15 @@ public sealed class TestingGenerationStoreTests
         Directory.CreateDirectory(staging);
         var payload = Path.Combine(staging, "payload.txt");
         File.WriteAllText(payload, "ok");
-        var generationId = TestingGenerationPublisher.ComputeGenerationId(
-            staging,
-            TestingGenerationPublisher.ReadContentRelativePaths(staging));
 
         using (var stream = new FileStream(payload, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
         {
-            TestingGenerationPublisher.Publish(staging, shadow, generationId);
+            TestingGenerationPublisher.Publish(staging, shadow);
             GC.KeepAlive(stream);
         }
 
         Assert.IsTrue(Directory.Exists(shadow));
         Assert.AreEqual("ok", File.ReadAllText(Path.Combine(shadow, "payload.txt")));
-        Assert.IsTrue(File.Exists(Path.Combine(shadow, TestingGenerationPublisher.CompleteMarkerFileName)));
     }
 
     [TestMethod]
@@ -218,39 +262,44 @@ public sealed class TestingGenerationStoreTests
     }
 
     [TestMethod]
-    public async Task Runtime_manager_forwards_cancel_to_the_active_neutral_session()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Failed_session_is_retired(bool argumentFailure)
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
+        var factory = new RecordingSessionFactory
+        {
+            RunFailure = argumentFailure ? new ArgumentException("bad filter") : new InvalidOperationException("crashed"),
+        };
+        using var manager = new TestingRuntimeSessionManager(workspace.Store, policy, factory);
+
+        Assert.Throws<Exception>(() => manager.Run(Request(assembly), NullTestEventSink.Instance, TestContext.CancellationToken));
+        factory.RunFailure = null;
+        manager.Run(Request(assembly), NullTestEventSink.Instance, TestContext.CancellationToken);
+
+        Assert.HasCount(argumentFailure ? 1 : 2, factory.Sessions);
+        Assert.AreNotEqual(argumentFailure, factory.Sessions[0].Disposed);
+    }
+
+    [TestMethod]
+    public async Task Run_token_reaches_the_active_session()
     {
         using var workspace = new GenerationWorkspace();
         var assembly = workspace.CopyManaged("sample.dll");
         var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
         var factory = new RecordingSessionFactory(blockRuns: true);
         using var manager = new TestingRuntimeSessionManager(workspace.Store, policy, factory);
-        var request = Request(assembly);
+        using var cancellation = new CancellationTokenSource();
 
-        var run = Task.Run(() => manager.Run(request, NullTestEventSink.Instance), TestContext.CancellationToken);
+        var run = Task.Run(() => manager.Run(Request(assembly), NullTestEventSink.Instance, cancellation.Token), TestContext.CancellationToken);
         Assert.IsTrue(factory.RunStarted.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
-        manager.Cancel(request.RunId);
+        await cancellation.CancelAsync();
         await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
 
         Assert.IsTrue(factory.Sessions.Single().Cancelled);
     }
-
-    [TestMethod]
-    public async Task Cancel_returns_false_when_the_session_is_already_disposed()
-    {
-        using var workspace = new GenerationWorkspace();
-        var assembly = workspace.CopyManaged("sample.dll");
-        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
-        var factory = new RecordingSessionFactory(blockRuns: true, throwOnCancel: true);
-        using var manager = new TestingRuntimeSessionManager(workspace.Store, policy, factory);
-        var request = Request(assembly);
-
-        var run = Task.Run(() => manager.Run(request, NullTestEventSink.Instance), TestContext.CancellationToken);
-        Assert.IsTrue(factory.RunStarted.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
-        Assert.IsFalse(manager.Cancel(request.RunId));
-        await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-    }
-
     [TestMethod]
     public async Task Runtime_manager_dispose_cancels_and_waits_for_an_active_run_before_retiring_its_session()
     {
@@ -268,39 +317,6 @@ public sealed class TestingGenerationStoreTests
         Assert.IsFalse(factory.Sessions.Single().Disposed);
         Assert.IsFalse(disposing.IsCompleted);
 
-        factory.AllowRunToFinish.Set();
-        await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-        await disposing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-
-        Assert.IsTrue(factory.Sessions.Single().Disposed);
-        Assert.AreEqual("generation.retained", Assert.ContainsSingle(manager.RetainedGenerationDiagnostics).Code);
-    }
-
-    [TestMethod]
-    public async Task Runtime_manager_dispose_does_not_miss_a_run_paused_before_active_registration()
-    {
-        using var workspace = new GenerationWorkspace();
-        var assembly = workspace.CopyManaged("sample.dll");
-        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
-        var factory = new RecordingSessionFactory(blockUntilReleasedAfterCancel: true, retainOnDispose: true);
-        var manager = new TestingRuntimeSessionManager(workspace.Store, policy, factory);
-        var request = Request(assembly);
-        using var registrationGateReached = new ManualResetEventSlim();
-        using var allowRegistration = new ManualResetEventSlim();
-        manager.AfterDisposedCheckBeforeRegistration = () =>
-        {
-            registrationGateReached.Set();
-            allowRegistration.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-        };
-
-        var run = Task.Run(() => manager.Run(request, NullTestEventSink.Instance), TestContext.CancellationToken);
-        Assert.IsTrue(registrationGateReached.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
-        var disposing = Task.Run(manager.Dispose, TestContext.CancellationToken);
-        Assert.IsFalse(disposing.IsCompleted);
-
-        allowRegistration.Set();
-        Assert.IsTrue(factory.CancelObserved.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
-        Assert.IsFalse(factory.Sessions.Single().Disposed);
         factory.AllowRunToFinish.Set();
         await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
         await disposing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
@@ -354,22 +370,23 @@ public sealed class TestingGenerationStoreTests
         public void ValidatePublished(TestingGenerationManifest manifest) { }
     }
 
-    private sealed class RecordingSessionFactory(bool blockRuns = false, bool blockUntilReleasedAfterCancel = false, bool retainOnDispose = false, bool throwOnCancel = false) : ITestingRuntimeSessionFactory
+    private sealed class RecordingSessionFactory(bool blockRuns = false, bool blockUntilReleasedAfterCancel = false, bool retainOnDispose = false) : ITestingRuntimeSessionFactory
     {
         public List<RecordingSession> Sessions { get; } = [];
         public ManualResetEventSlim RunStarted { get; } = new();
         public ManualResetEventSlim CancelObserved { get; } = new();
         public ManualResetEventSlim AllowRunToFinish { get; } = new();
+        public Exception? RunFailure { get; set; }
 
         public ITestingRuntimeSession Create(TestingGenerationManifest generation)
         {
-            var session = new RecordingSession(generation.GenerationId, blockRuns, blockUntilReleasedAfterCancel, retainOnDispose, throwOnCancel, RunStarted, CancelObserved, AllowRunToFinish);
+            var session = new RecordingSession(generation.GenerationId, blockRuns, blockUntilReleasedAfterCancel, retainOnDispose, RunStarted, CancelObserved, AllowRunToFinish, () => RunFailure);
             Sessions.Add(session);
             return session;
         }
     }
 
-    private sealed class RecordingSession(string generationId, bool blockRuns, bool blockUntilReleasedAfterCancel, bool retainOnDispose, bool throwOnCancel, ManualResetEventSlim runStarted, ManualResetEventSlim cancelObserved, ManualResetEventSlim allowRunToFinish) : ITestingRuntimeSession, ITestingRuntimeSessionRetirementDiagnostics
+    private sealed class RecordingSession(string generationId, bool blockRuns, bool blockUntilReleasedAfterCancel, bool retainOnDispose, ManualResetEventSlim runStarted, ManualResetEventSlim cancelObserved, ManualResetEventSlim allowRunToFinish, Func<Exception?> runFailure) : ITestingRuntimeSession, ITestingRuntimeSessionRetirementDiagnostics
     {
         private readonly ManualResetEventSlim _cancelled = new();
         public string GenerationId { get; } = generationId;
@@ -377,23 +394,23 @@ public sealed class TestingGenerationStoreTests
         public bool Disposed { get; private set; }
         public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, CancellationToken cancellationToken)
         {
+            using var onCancel = cancellationToken.Register(() =>
+            {
+                Cancelled = true;
+                cancelObserved.Set();
+                _cancelled.Set();
+            });
             runStarted.Set();
+            if (runFailure() is { } failure)
+                throw failure;
             if (blockRuns)
-                _cancelled.Wait(TimeSpan.FromSeconds(5), cancellationToken);
+                _cancelled.Wait(TimeSpan.FromSeconds(5));
             if (blockUntilReleasedAfterCancel)
             {
-                _cancelled.Wait(TimeSpan.FromSeconds(5), cancellationToken);
-                allowRunToFinish.Wait(TimeSpan.FromSeconds(5), cancellationToken);
+                _cancelled.Wait(TimeSpan.FromSeconds(5));
+                allowRunToFinish.Wait(TimeSpan.FromSeconds(5));
             }
-            return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, [], TestCancellationState.None, null, null);
-        }
-        public void Cancel(Guid runId)
-        {
-            Cancelled = true;
-            cancelObserved.Set();
-            _cancelled.Set();
-            if (throwOnCancel)
-                throw new ObjectDisposedException(nameof(RecordingSession));
+            return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, [], false, null, null);
         }
         public void Dispose() => Disposed = true;
         public TestingGenerationRetirementDiagnostic? GetRetirementDiagnostic() => retainOnDispose

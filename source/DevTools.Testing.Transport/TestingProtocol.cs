@@ -6,12 +6,11 @@ namespace DevTools.Testing.Transport;
 
 public static class TestingProtocol
 {
-    public const int CurrentVersion = 1;
-    public const int MinVersion = 1;
+    public const int CurrentVersion = 2;
+    public const int MinVersion = 2;
 
     public const string Hello = "testing/hello";
     public const string Run = "testing/run";
-    public const string Cancel = "testing/cancel";
     public const string Progress = "testing/progress";
 
     public const string IncompatibleCode = TestingErrorCodes.ProtocolIncompatible;
@@ -19,6 +18,7 @@ public static class TestingProtocol
     public const string UpdateAdapterMessage = "Update RevitDevTool.TestAdapter to the latest version.";
     public const string UpdateProductMessage = "Update RevitDevTool to the latest version.";
     public const string RestartHostMessage = "Restart the host app to load the latest RevitDevTool.";
+    public const string BusyMessage = "Host testing session is busy.";
 
     public static ProtocolRange Range { get; } = new(CurrentVersion, MinVersion);
 
@@ -90,10 +90,6 @@ public sealed record TestHelloResponse(
 /// </summary>
 public sealed record TestRunExecute(ProtocolSender? Sender, TestHostOptions Host, TestRunRequest Run);
 
-public sealed record TestCancelRequest(Guid RunId);
-
-public sealed record TestCancelResponse(bool Acknowledged);
-
 /// <summary>
 /// One NDJSON line on TestRunner <c>run</c> stdout (event lines, then the
 /// <see cref="TestRunResponse"/>).
@@ -102,23 +98,14 @@ public sealed record TestRunnerStreamMessage(
     TestEvent? Event = null,
     TestRunResponse? Response = null);
 
+/// <summary>
+/// The adapter creates the run's cancel event before it starts the runner; the runner
+/// opens the same name, so a signal set before the runner is ready is kept.
+/// </summary>
 public static class TestCancelSignal
 {
     public static string Name(Guid runId) => $@"Local\DevTools.TestRunner.Cancel.{runId:N}";
 
     public static EventWaitHandle Create(Guid runId) =>
         new(false, EventResetMode.ManualReset, Name(runId));
-
-    public static bool TrySignal(Guid runId)
-    {
-        try
-        {
-            using var handle = EventWaitHandle.OpenExisting(Name(runId));
-            return handle.Set();
-        }
-        catch (WaitHandleCannotBeOpenedException)
-        {
-            return false;
-        }
-    }
 }

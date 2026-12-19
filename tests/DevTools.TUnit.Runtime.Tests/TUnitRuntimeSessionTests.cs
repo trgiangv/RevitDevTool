@@ -22,7 +22,7 @@ public sealed class TUnitRuntimeSessionTests
         Assert.AreEqual("testing/invalid_request", response.DiagnosticCode);
         Assert.Contains("Names", response.DiagnosticMessage!, StringComparison.Ordinal);
         Assert.IsEmpty(response.Results);
-        Assert.AreEqual(TestCancellationState.None, response.CancellationState);
+        Assert.IsFalse(response.Cancelled);
     }
 
     [TestMethod]
@@ -38,44 +38,25 @@ public sealed class TUnitRuntimeSessionTests
         Assert.AreEqual("testing/invalid_request", response.DiagnosticCode);
         Assert.Contains("All or TestIds", response.DiagnosticMessage!, StringComparison.Ordinal);
         Assert.IsEmpty(response.Results);
-        Assert.AreEqual(TestCancellationState.None, response.CancellationState);
+        Assert.IsFalse(response.Cancelled);
     }
 
     [TestMethod]
-    public void Cancel_before_active_run_id_is_applied_when_run_starts()
+    public void Cancelled_run_token_stops_the_run()
     {
         var assembly = typeof(TUnitRuntimeSessionTests).Assembly;
         using var session = new TUnitRuntimeSession(assembly, assembly.Location, "gen");
-        var runId = Guid.NewGuid();
-        session.Cancel(runId);
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
 
-        var response = session.Run(
-            CreateRequest(TestSelection.FromTestIds([]), runId),
-            NullSink.Instance,
-            TestContext.CancellationToken);
-
-        Assert.AreEqual(TestCancellationState.Completed, response.CancellationState);
-        Assert.IsEmpty(response.Results);
-    }
-
-    [TestMethod]
-    public void Cancel_for_a_different_run_does_not_pending_cancel_the_next_run()
-    {
-        var assembly = typeof(TUnitRuntimeSessionTests).Assembly;
-        using var session = new TUnitRuntimeSession(assembly, assembly.Location, "gen");
-        session.Cancel(Guid.NewGuid());
-
-        var response = session.Run(
+        Assert.ThrowsExactly<OperationCanceledException>(() => session.Run(
             CreateRequest(TestSelection.FromTestIds([])),
             NullSink.Instance,
-            TestContext.CancellationToken);
-
-        Assert.AreEqual(TestCancellationState.None, response.CancellationState);
+            cancelled.Token));
     }
-
-    private static TestRunRequest CreateRequest(TestSelection selection, Guid? runId = null) =>
+    private static TestRunRequest CreateRequest(TestSelection selection) =>
         new(
-            runId ?? Guid.NewGuid(),
+            Guid.NewGuid(),
             TestFrameworkId.TUnit,
             new TestAssemblyReference(typeof(TUnitRuntimeSessionTests).Assembly.Location),
             selection);

@@ -20,16 +20,6 @@ public sealed class TestFrameworkTests
     private static readonly object DiscoveryProviderLock = new();
 
     [TestMethod]
-    public void ScaleForRun_multiplies_per_test_timeout()
-    {
-        var options = new TestHostOptions("Revit", "2026", false, 60, 180);
-        var scaled = TestFramework.ScaleForRun(options, testCount: 3);
-        Assert.AreEqual(60, scaled.PerTestTimeoutSeconds);
-        Assert.AreEqual(180, scaled.RequestTimeoutSeconds);
-        Assert.AreEqual(60, options.PerTestTimeoutSeconds);
-    }
-
-    [TestMethod]
     public void SelectCases_throws_when_provider_is_not_registered()
     {
         lock (DiscoveryProviderLock)
@@ -50,37 +40,6 @@ public sealed class TestFrameworkTests
                 RestoreDiscovery(previous, previousMapper);
             }
         }
-    }
-
-    [TestMethod]
-    public void Run_returns_pass_fail_skip_and_error_from_transport()
-    {
-        var transport = new FakeTestRunnerTransport
-        {
-            Response = new TestRunResponse(
-                Guid.NewGuid(),
-                TestFrameworkId.NUnit,
-                "gen",
-                [
-                    new TestCaseResult("1", "Pass", "Passed", 10, null, null, null, null, [], []),
-                    new TestCaseResult("2", "Fail", "Failed", 20, "boom", "at Foo", null, null, [], []),
-                    new TestCaseResult("3", "Skip", "Skipped", 0, "ignored", null, null, null, [], []),
-                    new TestCaseResult("4", "Err", "Error", 5, "init", null, null, null, [], []),
-                ],
-                TestCancellationState.None,
-                null,
-                null),
-        };
-        var session = new TestRunSession(transport);
-
-        var response = session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            TestFrameworkId.NUnit,
-            TestSelection.All);
-
-        Assert.AreEqual(TestFrameworkId.NUnit, transport.LastRequest!.FrameworkId);
-        Assert.AreSequenceEqual(["Passed", "Failed", "Skipped", "Error"], response.Results.Select(result => result.Outcome).ToArray());
     }
 
     [TestMethod]
@@ -116,34 +75,6 @@ public sealed class TestFrameworkTests
         {
             try { File.Delete(runnerPath); } catch { /* best effort */ }
         }
-    }
-
-    [TestMethod]
-    public void Run_sends_nunit_framework_id_to_generic_transport()
-    {
-        var transport = new FakeTestRunnerTransport();
-        var session = new TestRunSession(transport);
-
-        session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            TestFrameworkId.NUnit,
-            TestSelection.FromTestIds(["HostSmokeTests.Arithmetic"]));
-
-        Assert.AreEqual(TestFrameworkId.NUnit, transport.LastRequest!.FrameworkId);
-        Assert.AreSequenceEqual(["HostSmokeTests.Arithmetic"], transport.LastRequest.Selection.TestIds.ToArray());
-    }
-
-    [TestMethod]
-    public void Run_throws_when_framework_id_is_undefined()
-    {
-        var session = new TestRunSession(new FakeTestRunnerTransport());
-        var ex = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            (TestFrameworkId)42,
-            TestSelection.All));
-        Assert.AreEqual("FrameworkId", ex.ParamName);
     }
 
     [TestMethod]
@@ -762,7 +693,7 @@ internal sealed class FakeTestRunnerTransport : ITestRunnerTransport
             request.FrameworkId,
             null,
             [],
-            TestCancellationState.None,
+            false,
             null,
             null);
         var events = StreamedEvents
@@ -772,8 +703,7 @@ internal sealed class FakeTestRunnerTransport : ITestRunnerTransport
                     TestEventKinds.Case,
                     result,
                     null,
-                    null,
-                    TestCancellationState.None))
+                    null))
                 .ToArray();
         foreach (var testingEvent in events)
             onEvent(testingEvent);

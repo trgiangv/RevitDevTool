@@ -1,6 +1,7 @@
 using DevTools.NUnit.Runtime;
 using DevTools.Testing.Abstractions;
 using DevTools.Testing.Abstractions.Contracts;
+using System.Runtime.CompilerServices;
 
 namespace DevTools.NUnit.MTP;
 
@@ -13,6 +14,12 @@ public sealed class NUnitTestRunMapper : ITestRunMapper
 {
     internal const string UnreportedFullNameMessage =
         "Host NUnit did not report this FullName. UID is ITest.FullName from testhost ExploreTests; in-host source expansion uses a different FullName.";
+
+    private readonly ConditionalWeakTable<IReadOnlyList<TestDiscoveredTest>, NUnitIdentityIndex> _indexes = new();
+
+    /// <summary>One index per discovered list, so a run builds it once however many results fold.</summary>
+    private NUnitIdentityIndex IndexOf(IReadOnlyList<TestDiscoveredTest> discovered) =>
+        _indexes.GetValue(discovered, static list => NUnitIdentityIndex.Build(list));
 
     public TestSelection ToRunSelection(
         TestSelection requested,
@@ -58,28 +65,13 @@ public sealed class NUnitTestRunMapper : ITestRunMapper
                 return FoldUnknown(requested.TestIds, hostResults);
         }
 
-        var index = NUnitIdentityIndex.Build(discovered);
-        var expandStub = requested.Kind == TestSelectionKind.TestIds;
-        var targets = requested.Kind == TestSelectionKind.TestIds
-            ? index.Select(requested.TestIds)
-            : discovered;
+        var index = IndexOf(discovered);
         var folded = new List<TestCaseResult>();
         var usedHostIds = new HashSet<string>(StringComparer.Ordinal);
-        var published = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var leaf in targets)
-        {
-            if (string.IsNullOrWhiteSpace(leaf.TestId) || !published.Add(leaf.TestId))
-                continue;
-            var matches = hostResults
-                .Where(result => expandStub
-                    ? index.HostMatches(leaf, result)
-                    : index.ExactIdentity(leaf, result))
-                .ToList();
-            if (matches.Count == 0)
-                continue;
-            RememberUsed(matches, usedHostIds);
-            folded.Add(FoldMatches(leaf.TestId, leaf.DisplayName, matches));
-        }
+        if (requested.Kind == TestSelectionKind.TestIds)
+            FoldRequested(index, requested.TestIds, hostResults, folded, usedHostIds);
+        else
+            FoldDiscovered(index, hostResults, folded, usedHostIds);
 
         if (requested.Kind != TestSelectionKind.TestIds)
             folded.AddRange(hostResults.Where(result => !IsUsed(result, usedHostIds)));
@@ -94,16 +86,16 @@ public sealed class NUnitTestRunMapper : ITestRunMapper
         if (requested.Kind != TestSelectionKind.TestIds)
             return [];
 
-        var index = NUnitIdentityIndex.Build(discovered);
+        var index = IndexOf(discovered);
+        var host = new NUnitHostResults(hostResults);
         var missing = new List<TestCaseResult>();
         foreach (var id in UnreportedIds(requested, discovered, index))
         {
-            if (hostResults.Any(result => HostOrCollapsed(index, discovered, id, result)))
+            var leaf = index.FindByTestId(id);
+            if (leaf is not null ? host.ForLeaf(leaf).Count > 0 : host.HasCollapsedMatch(id))
                 continue;
 
-            var display = discovered
-                .FirstOrDefault(test => string.Equals(test.TestId, id, StringComparison.Ordinal))
-                ?.DisplayName ?? id;
+            var display = leaf?.DisplayName ?? id;
             missing.Add(new TestCaseResult(
                 id,
                 display,
@@ -135,17 +127,54 @@ public sealed class NUnitTestRunMapper : ITestRunMapper
         return DistinctIds(requested.TestIds);
     }
 
-    private static bool HostOrCollapsed(
+    private static void FoldRequested(
         NUnitIdentityIndex index,
-        IReadOnlyList<TestDiscoveredTest> discovered,
-        string id,
-        TestCaseResult result)
+        IReadOnlyList<string> requestedIds,
+        IReadOnlyList<TestCaseResult> hostResults,
+        List<TestCaseResult> folded,
+        HashSet<string> usedHostIds)
     {
-        var leaf = discovered.FirstOrDefault(test =>
-            string.Equals(test.TestId, id, StringComparison.Ordinal));
-        if (leaf is not null)
-            return index.HostMatches(leaf, result);
-        return NUnitCollapsedSelection.Matches(id, result.TestId, result.FullName, result.ParentTestId);
+        var host = new NUnitHostResults(hostResults);
+        var published = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var leaf in index.Select(requestedIds))
+        {
+            if (string.IsNullOrWhiteSpace(leaf.TestId) || !published.Add(leaf.TestId))
+                continue;
+            var matches = host.ForLeaf(leaf).Select(position => hostResults[position]).ToList();
+            if (matches.Count == 0)
+                continue;
+            RememberUsed(matches, usedHostIds);
+            folded.Add(FoldMatches(leaf.TestId, leaf.DisplayName, matches));
+        }
+    }
+
+    private static void FoldDiscovered(
+        NUnitIdentityIndex index,
+        IReadOnlyList<TestCaseResult> hostResults,
+        List<TestCaseResult> folded,
+        HashSet<string> usedHostIds)
+    {
+        var byLeaf = new SortedDictionary<int, List<TestCaseResult>>();
+        foreach (var result in hostResults)
+        {
+            foreach (var position in index.PublishedLeavesIdentifiedBy(result))
+            {
+                if (!byLeaf.TryGetValue(position, out var matches))
+                {
+                    matches = [];
+                    byLeaf[position] = matches;
+                }
+
+                matches.Add(result);
+            }
+        }
+
+        foreach (var (position, matches) in byLeaf)
+        {
+            var leaf = index.PublishedLeaves[position];
+            RememberUsed(matches, usedHostIds);
+            folded.Add(FoldMatches(leaf.TestId, leaf.DisplayName, matches));
+        }
     }
 
     private static IReadOnlyList<TestCaseResult> FoldUnknown(

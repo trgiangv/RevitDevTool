@@ -19,7 +19,7 @@ test csproj (HostName, HostVersion, NUnit|TUnit|MSTest)
      write discovery-refs.txt, compile [assembly: AssemblyMetadata("devtools.*")]
   -> generated MTP entry point calls adapter hook + selected sibling hook
   -> discovery: local ExploreTests / TUnit catalog / MSTest --list-tests, no host process
-  -> run: TestRunner.exe locates or launches the host, then testing/hello|run|cancel
+  -> run: TestRunner.exe locates or launches the host, then testing/hello|run; cancel closes the pipe
 ```
 
 Host options, `devtools.frameworkId` included, are assembly metadata in the test
@@ -43,10 +43,9 @@ dotnet run --project build -- pack nettest
 # 3. package surface (restore from that nupkg + host-free discovery), net48 / net8 / net10
 scripts/test-adapter-matrix.ps1
 
-# 4. live (host running; root global.json is MTP)
-# Normal output hides passed blocks — use Detailed to see Console/Trace on the terminal.
-dotnet test --project samples/DevTools.NUnit.SampleTests/DevTools.NUnit.SampleTests.csproj -c Debug.Autodesk.2026 --filter Arithmetic_runs_inside_host --output Detailed
-dotnet test --project samples/DevTools.NUnit.SampleTests/DevTools.NUnit.SampleTests.csproj -c Debug.Autodesk.2024 --filter Writes_output --output Detailed -v q
+# 4. live (host running). dotnet run passes --output Detailed, so passed Console/Trace shows.
+dotnet run --project samples/DevTools.NUnit.SampleTests/DevTools.NUnit.SampleTests.csproj -c Debug.Autodesk.2026 -- --filter Arithmetic_runs_inside_host
+dotnet run --project samples/DevTools.NUnit.SampleTests/DevTools.NUnit.SampleTests.csproj -c Debug.Autodesk.2024 -- --filter Writes_output
 ```
 
 What to rebuild:
@@ -66,7 +65,7 @@ What to rebuild:
 - Host choice: without `--pid` the Runner reuses the oldest matching host process (`TestSession.Select`).
   `--pid <n>` (or `HostPid` / `hostPid`) runs in that process only, never launches, and
   fails with one sentence when it is not a running host of the kind and year or when
-  `ForceLaunch=true`. Unit tests: `TestSessionTests`, `RunnerCommandContextTests`,
+  `ForceLaunch=true`. Unit tests: `TestSessionTests`, `RunnerCommandsTests`,
   `PidOptionTests`, `TestRunSettingsLoaderTests` (`Pid*`).
 - Consumer properties: `HostName`, `HostVersion`, `ForceLaunch`, `HostPid`, `PerTestTimeout`,
   `LaunchTimeout`, `TestingFramework` (`nunit` default, `tunit` or `mstest` opt-in).
@@ -88,11 +87,11 @@ What to rebuild:
   the TestNode uid (`ITest.FullName`; for `TestName`/`SetName` it is
   `Class.Method("DisplayName")`). `--list-tests` text prints the DisplayName, so take
   uids from `--list-tests json`. TestRunner does not discover tests.
-- Run MTP samples with `dotnet test --project samples/DevTools.*.SampleTests/…` from
-  the repo root (root `global.json` is MTP). In-repo `tests/` run with
-  `dotnet run --project tests/<proj>/<proj>.csproj` or `dotnet test --project`
-  from the root. `samples/ricaun.NUnit.SampleTests` overrides to VSTest; `cd` into
-  that folder. VSTest `--filter FullyQualifiedName~` does not work on MTP projects.
+- Run samples and in-repo `tests/` with `dotnet run --project <proj>.csproj [-c <Config>] [-- <MTP options>]`.
+  Host test projects run one after another, because a second runner meets a busy host.
+  A consumer may still use `dotnet test` by adding `"test": { "runner": "Microsoft.Testing.Platform" }`
+  to `global.json`. `samples/ricaun.NUnit.SampleTests` is a third-party VSTest comparison, not a verify path.
+  VSTest `--filter FullyQualifiedName~` does not work on MTP projects.
 - Build samples with an Autodesk configuration (`Debug.Autodesk.2025`, …). Plain
   `Debug` sets no `RevitVersion` or `TargetFramework`, so the sample does not build
   and Test Explorer falls back to a source tree that is not MTP discovery.

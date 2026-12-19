@@ -13,6 +13,7 @@ namespace DevTools.Testing.Host;
 /// </summary>
 internal sealed class FrameworkProvider : ITestFrameworkProvider, IDisposable
 {
+    private readonly TestingGenerationStore _generations;
     private readonly TestingRuntimeSessionManager _sessions;
 
     public FrameworkProvider(
@@ -25,10 +26,8 @@ internal sealed class FrameworkProvider : ITestFrameworkProvider, IDisposable
             throw new ArgumentOutOfRangeException(nameof(policy), policy.FrameworkId, "Unknown test framework.");
 
         FrameworkId = policy.FrameworkId;
-        _sessions = new TestingRuntimeSessionManager(
-            new TestingGenerationStore(Path.Combine(Path.GetTempPath(), "DevTools." + policy.FrameworkId)),
-            policy,
-            factory);
+        _generations = new TestingGenerationStore(Path.Combine(Path.GetTempPath(), "DevTools." + policy.FrameworkId));
+        _sessions = new TestingRuntimeSessionManager(_generations, policy, factory);
     }
 
     public TestFrameworkId FrameworkId { get; }
@@ -52,7 +51,9 @@ internal sealed class FrameworkProvider : ITestFrameworkProvider, IDisposable
         return _sessions.Run(resolved, eventSink, cancellationToken);
     }
 
-    public bool Cancel(Guid runId) => _sessions.Cancel(runId);
-
-    public void Dispose() => _sessions.Dispose();
+    public void Dispose()
+    {
+        _sessions.Dispose();
+        _generations.Dispose();
+    }
 }

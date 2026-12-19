@@ -54,7 +54,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 string.Empty,
                 [],
-                TestCancellationState.None,
+                false,
                 TestingErrorCodes.ProtocolIncompatible,
                 sentence),
         };
@@ -86,7 +86,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 "gen",
                 [],
-                TestCancellationState.None,
+                false,
                 null,
                 null),
             StreamedEvents =
@@ -96,8 +96,7 @@ public sealed class TestFrameworkPublishRunTests
                     TestEventKinds.Case,
                     new TestCaseResult("ghost", "Ghost", TestOutcomes.Passed, 1, null, null, null, null, [], []),
                     null,
-                    null,
-                    TestCancellationState.None),
+                    null),
             ],
         };
         var bus = new CapturingMessageBus();
@@ -130,7 +129,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 "gen",
                 [host],
-                TestCancellationState.None,
+                false,
                 null,
                 null),
             StreamedEvents =
@@ -140,8 +139,7 @@ public sealed class TestFrameworkPublishRunTests
                     TestEventKinds.Case,
                     host,
                     null,
-                    null,
-                    TestCancellationState.None),
+                    null),
             ],
         };
         var bus = new CapturingMessageBus();
@@ -170,7 +168,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 "gen",
                 [passed],
-                TestCancellationState.None,
+                false,
                 null,
                 null),
         };
@@ -200,7 +198,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 "gen",
                 [passed],
-                TestCancellationState.None,
+                false,
                 null,
                 null),
             StreamedEvents = [],
@@ -229,7 +227,7 @@ public sealed class TestFrameworkPublishRunTests
                 TestFrameworkId.NUnit,
                 "gen",
                 [],
-                TestCancellationState.None,
+                false,
                 null,
                 "host overlay"),
         };

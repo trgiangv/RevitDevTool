@@ -23,15 +23,6 @@ Add the adapter and NUnit to the test project:
 </ItemGroup>
 ```
 
-Create `global.json` beside the test `.csproj` so the project uses Microsoft Testing Platform:
-
-```json title="global.json"
-{
-  "sdk": { "version": "10.0.0", "rollForward": "latestMinor" },
-  "test": { "runner": "Microsoft.Testing.Platform" }
-}
-```
-
 `HostName` and `HostVersion` are required. For the full list of host names and the optional launch and timeout settings, see [Host settings](/docs/testing/Testing-Overview#host-settings).
 
 :::warning Keep it MTP-only
@@ -65,10 +56,11 @@ It brings the Revit API references and `RevitContext` (`Application`, `UiApplica
 ## Running
 
 ```powershell title="Terminal"
-dotnet test --project .\MyHostTests.csproj -c Debug --filter Revit_application
+dotnet run --project .\MyHostTests.csproj -c Debug -- --filter Revit_application
 ```
 
-- Run it from the test project directory, where `global.json` and the `.csproj` live.
+- Options after `--` go to Microsoft Testing Platform. The package already passes `--output Detailed`.
+- Host test projects run one after another, because a second runner meets a busy host. `dotnet test` also works once `global.json` has `"test": { "runner": "Microsoft.Testing.Platform" }`.
 - `--filter` takes a method name or a substring of one.
 - `--list-tests` shows the discovered tests.
 - Set `<ForceLaunch>true</ForceLaunch>` in the project when you need a fresh host.

@@ -175,25 +175,26 @@ public sealed class NUnitRuntimeSessionMtpTests
             Assert.Contains("filter-xml", exception.Message, StringComparison.Ordinal);
         }
     }
+
     [TestMethod]
     public async Task Cancel_returns_once_a_blocking_test_that_cannot_be_interrupted_completes()
     {
         DedicatedTestFixturesHarness.ResetBlockingState();
         using var session = DedicatedTestFixturesHarness.CreateSession();
-        var runId = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource();
         var request = new TestRunRequest(
-            runId,
+            Guid.NewGuid(),
             TestFrameworkId.NUnit,
             new TestAssemblyReference(DedicatedTestFixturesHarness.AssemblyPath),
             TestSelection.FromFrameworkFilter(
                 "filter-xml",
                 DedicatedTestFixturesHarness.BlockingFilter));
-        var runTask = Task.Run(() => session.Run(request, new RecordingSink(), CancellationToken.None));
+        var runTask = Task.Run(() => session.Run(request, new RecordingSink(), cancellation.Token));
 
         Assert.IsTrue(SpinWait.SpinUntil(
             () => Volatile.Read(ref Fixtures.BlockingRunState.Entered) == 1,
             TimeSpan.FromSeconds(15)));
-        session.Cancel(runId);
+        await cancellation.CancelAsync();
         Volatile.Write(ref Fixtures.BlockingRunState.Release, 1);
 
         // NUnit 5 cannot interrupt a running test (StopRun has no force): the session

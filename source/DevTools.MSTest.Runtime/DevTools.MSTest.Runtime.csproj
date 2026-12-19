@@ -34,8 +34,8 @@
     <InternalsVisibleTo Include="DevTools.MSTest.Runtime.Tests" />
   </ItemGroup>
 
-  <!-- Same listing and [DependsOn] closure the testhost uses. A run by id must
-       include prerequisites even when an older testhost sends only the selected uid. -->
+  <!-- Same listing and [DependsOn] closure the testhost uses. The in-host session
+       adds the prerequisites of a run by id itself, from its own listing. -->
   <ItemGroup>
     <Compile Include="..\DevTools.MSTest.MTP\MSTestListing.cs" Link="MSTestListing.cs" />
     <Compile Include="..\DevTools.MSTest.MTP\MSTestExpansion.cs" Link="MSTestExpansion.cs" />

@@ -7,15 +7,15 @@ Supports **NUnit** (default), **TUnit**, and **MSTest**. Reference the framework
 in the test project — the adapter does not pull it. It depends on
 `Microsoft.Testing.Platform.MSBuild`; do not add or override it.
 
-Use the baseline below or newer with the same major. A framework update needs no
-adapter or RevitDevTool update, unless it changed an API the adapter uses. A lower
-version or another major stops the build with one sentence that names the fix.
+No framework version rule: any version you reference runs. A framework update needs
+no adapter or RevitDevTool update, unless it changed an API the adapter uses; then the
+run stops with one sentence that names the version found and the version below.
 
-| Package | Baseline |
+| Package | Built against |
 |---------|----------|
 | `NUnit` | 5.0.0 |
-| `TUnit` | 1.81.10 |
-| `MSTest` (`MSTest.Sdk` / `MSTest.TestFramework`) | 4.5.2 |
+| `TUnit` | 1.95.7 |
+| `MSTest` (`MSTest.Sdk` / `MSTest.TestFramework`) | 4.5.3 |
 
 All three work with every host below. Set `HostName` and `HostVersion` to
 the version you run. Include a compile-only host API package (discovery
@@ -67,7 +67,7 @@ Reference the `TUnit` package, not only `TUnit.Core`.
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.3.0" />
-  <PackageReference Include="TUnit" Version="1.81.10" />
+  <PackageReference Include="TUnit" Version="1.95.7" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
 </ItemGroup>
@@ -84,7 +84,7 @@ Set the SDK version either on the `Sdk` attribute or in `global.json`
 (`msbuild-sdks`).
 
 ```xml
-<Project Sdk="MSTest.Sdk/4.5.2">
+<Project Sdk="MSTest.Sdk/4.5.3">
   <PropertyGroup>
     <HostName>Revit</HostName>
     <HostVersion>2025</HostVersion>
@@ -105,6 +105,12 @@ Selecting one test also runs its `[DependsOn]` prerequisites (method and
 class, transitive). `[DependsOn]` only orders tests that are already in the
 run; the adapter and the in-host session both add those prerequisites before
 the run.
+
+The host must start the run within `PerTestTimeout` seconds; otherwise the run fails
+with a sentence that names a dialog open in the host as the likely cause. After the
+start, `PerTestTimeout` is the longest wait between two host events. Cancel closes
+the runner's pipe, which stops the run in the host; a test already running finishes.
+This package needs an add-in with `testing.runtime` 2.
 
 ### Targeting net48 (Revit / AutoCAD 2024 and older)
 
@@ -145,29 +151,25 @@ package not named `Polyfill`, or you restore `Polyfill` yourself and set
 NUnit, MSTest, and `net8.0-windows` / `net10.0-windows` ignore
 `NetFxModuleInitializer`.
 
-`dotnet test` needs this in `global.json`. Put it on the **repo root** when
-the whole repo's `dotnet test` surface is MTP. One VSTest leftover: keep MTP
-at root and put `"runner": "VSTest"` (plus `sdk`) in that project's folder.
-Scope MTP next to the test project only when many non-MTP tests share the tree.
 An MSTest project that uses `Sdk="MSTest.Sdk"` without a version on the
-attribute also pins the SDK here.
+attribute pins the SDK in `global.json`:
 
 ```json
 {
   "sdk": { "version": "10.0.0", "rollForward": "latestMinor" },
-  "test": { "runner": "Microsoft.Testing.Platform" },
-  "msbuild-sdks": { "MSTest.Sdk": "4.5.2" }
+  "msbuild-sdks": { "MSTest.Sdk": "4.5.3" }
 }
 ```
 
 ```powershell
-dotnet test --project path/to/Host.Tests/Host.Tests.csproj -c Debug --filter MethodName
+dotnet run --project path/to/Host.Tests/Host.Tests.csproj -c Debug -- --filter MethodName
 ```
 
-`--filter` is a test method name or substring. Run `dotnet test` from a
-directory covered by that `global.json` (repo root when the runner is there).
-A VSTest override is cwd-only: `cd` into that folder before `dotnet test`.
+`--filter` is a test method name or substring. No `global.json` key is needed. A
+consumer may still use `dotnet test` by adding `"test": { "runner": "Microsoft.Testing.Platform" }`
+to `global.json`. Host test projects run one after another, because a second runner meets
+a busy host.
 
-The package passes `--output Detailed` and `--show-stdout All`, so
+Under `dotnet run` the package passes `--output Detailed` and `--show-stdout All`, so
 `Console.WriteLine` from a passing test is on that test's standard output.
 `Normal` output expands failures only.

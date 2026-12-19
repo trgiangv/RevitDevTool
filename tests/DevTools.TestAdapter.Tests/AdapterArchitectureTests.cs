@@ -80,7 +80,6 @@ public sealed class AdapterArchitectureTests
         var lifecycle = File.ReadAllText(Path.Combine(
             RepositoryRoot, "source", "DevTools.Testing.Abstractions", "Runtime", "CancellableRuntimeSession.cs"));
         Assert.Contains("_executionGate", lifecycle, StringComparison.Ordinal);
-        Assert.Contains("_runControl", lifecycle, StringComparison.Ordinal);
         Assert.Contains("ExecuteRequestAsync", host, StringComparison.Ordinal);
         Assert.Contains("TestNodeUidListFilter", host, StringComparison.Ordinal);
         Assert.Contains("SourceRegistrar.IsEnabled", host, StringComparison.Ordinal);
@@ -126,15 +125,11 @@ public sealed class AdapterArchitectureTests
         Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
 
     [TestMethod]
-    public void Global_json_selects_MTP()
+    public void Global_json_needs_no_test_runner_key()
     {
         var root = File.ReadAllText(Path.Combine(RepositoryRoot, "global.json"));
-        Assert.Contains("\"runner\": \"Microsoft.Testing.Platform\"", root, StringComparison.Ordinal);
-
-        var ricaun = File.ReadAllText(Path.Combine(
-            RepositoryRoot, "samples", "ricaun.NUnit.SampleTests", "global.json"));
-        Assert.Contains("\"runner\": \"VSTest\"", ricaun, StringComparison.Ordinal);
-
+        Assert.DoesNotContain("\"runner\"", root, StringComparison.Ordinal);
+        Assert.IsFalse(File.Exists(Path.Combine(RepositoryRoot, "samples", "ricaun.NUnit.SampleTests", "global.json")));
         foreach (var sample in new[]
                  {
                      "DevTools.NUnit.SampleTests",
@@ -145,7 +140,7 @@ public sealed class AdapterArchitectureTests
         {
             Assert.IsFalse(
                 File.Exists(Path.Combine(RepositoryRoot, "samples", sample, "global.json")),
-                $"{sample} inherits the root MTP runner; do not keep a scoped global.json.");
+                $"{sample} needs no scoped global.json.");
         }
     }
 
@@ -191,15 +186,9 @@ public sealed class AdapterArchitectureTests
         Assert.DoesNotContain("session.Discover", framework, StringComparison.Ordinal);
         Assert.DoesNotContain("_transport.Discover", framework, StringComparison.Ordinal);
         Assert.Contains("Debugger.IsAttached", framework, StringComparison.Ordinal);
-        Assert.Contains("EnsureSession()", framework, StringComparison.Ordinal);
+        Assert.Contains("EnsureTransport()", framework, StringComparison.Ordinal);
         Assert.Contains("ApplyDebugParent", framework, StringComparison.Ordinal);
 
-        var session = File.ReadAllText(Path.Combine(
-            RepositoryRoot,
-            "source",
-            "DevTools.TestAdapter",
-            "TestRunSession.cs"));
-        Assert.DoesNotContain("Discover(", session, StringComparison.Ordinal);
 
         var client = File.ReadAllText(Path.Combine(
             RepositoryRoot,
@@ -210,7 +199,7 @@ public sealed class AdapterArchitectureTests
         Assert.Contains("TestRunnerCli.SerializeExecute", client, StringComparison.Ordinal);
         Assert.Contains("TestRunnerCli.RunCommand", client, StringComparison.Ordinal);
         var cancel = client[client.IndexOf("public void Cancel(", StringComparison.Ordinal)..client.IndexOf("public void Dispose(", StringComparison.Ordinal)];
-        Assert.Contains("TestCancelSignal.TrySignal", cancel, StringComparison.Ordinal);
+        Assert.Contains("_cancelEvent?.Set()", cancel, StringComparison.Ordinal);
         Assert.DoesNotContain("TryTerminate", cancel, StringComparison.Ordinal);
 
         var transport = File.ReadAllText(Path.Combine(

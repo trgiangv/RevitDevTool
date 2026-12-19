@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Breaking
+
+- RevitDevTool.TestAdapter needs an add-in with `testing.runtime` 2. An older add-in is told to update.
+
+### Changed
+
+- `PerTestTimeout` no longer scales with the test count. The host must start the run within it, then it is the longest wait between two host events. A run that never starts names a dialog open in the host as the likely cause.
+- Cancel closes the runner's pipe; the host stops the run when the pipe closes. A second run while one is in progress fails at once with `Host testing session is busy.`
+- A test framework version is no longer compared with the version the runtime was built against. Any NUnit, TUnit, or MSTest version runs; if a member the runtime uses changed, the run stops with one sentence that names the version found.
+- Tests run with `dotnet run --project <proj>` or the built exe. `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`, and host test projects run one after another.
+
+### Fixed
+
+- A cancel sent before the test runner is ready is no longer lost.
+- Mapping NUnit results onto discovered tests takes time linear in the test count.
+
 ## [4.0.0-beta.9]
 
 ### Fixed

@@ -2,13 +2,13 @@
 
 Run TUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** TUnit `1.81.10`
+- **Framework:** TUnit `1.95.7`
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); only the framework and attributes differ
 
 :::info Prerequisites
 - RevitDevTool installed in the host you test against
-- .NET SDK 10, selected by the `global.json` below
+- .NET SDK 10
 :::
 
 ## Project setup
@@ -24,18 +24,9 @@ Set `TestingFramework` to `tunit` and reference the adapter and TUnit:
 
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.3.0" />
-  <PackageReference Include="TUnit" Version="1.81.10" />
+  <PackageReference Include="TUnit" Version="1.95.7" />
   <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
 </ItemGroup>
-```
-
-Create `global.json` beside the `.csproj` so `dotnet test` uses MTP:
-
-```json title="global.json"
-{
-  "sdk": { "version": "10.0.0", "rollForward": "latestMinor" },
-  "test": { "runner": "Microsoft.Testing.Platform" }
-}
 ```
 
 Set `HostName` and `HostVersion` as shown. Other options and the full list of host names are in [Host settings](/docs/testing/Testing-Overview#host-settings).
@@ -77,7 +68,7 @@ It brings the Revit API references and `RevitContext` (`Application`, `UiApplica
 ## Running and debugging
 
 ```powershell title="Terminal"
-dotnet test --project .\MyHostTests.csproj -c Debug --filter Revit_application_is_available
+dotnet run --project .\MyHostTests.csproj -c Debug -- --filter Revit_application_is_available
 ```
 
 - Run it from the test project directory.

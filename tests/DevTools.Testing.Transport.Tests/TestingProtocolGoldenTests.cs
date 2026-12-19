@@ -67,12 +67,9 @@ public sealed class TestingProtocolGoldenTests
     }
 
     [TestMethod]
-    [DataRow(TestCancellationState.None)]
-    [DataRow(TestCancellationState.Requested)]
-    [DataRow(TestCancellationState.Acknowledged)]
-    [DataRow(TestCancellationState.Completed)]
-    [DataRow(TestCancellationState.Poisoned)]
-    public void Event_and_response_round_trip_every_cancellation_state(TestCancellationState state)
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Event_and_response_round_trip(bool cancelled)
     {
         var result = new TestCaseResult(
             "opaque-id",
@@ -87,17 +84,16 @@ public sealed class TestingProtocolGoldenTests
             [new TestAttachment("C:\\temp\\log.txt", "trace")]);
         var testingEvent = new TestEvent(
             SampleRunId,
-            TestEventKinds.Cancellation,
+            TestEventKinds.Case,
             result,
-            state.ToString(),
-            result.Attachments[0],
-            state);
+            "message",
+            result.Attachments[0]);
         var response = new TestRunResponse(
             SampleRunId,
             TestFrameworkId.TUnit,
             "gen-1",
             [result],
-            state,
+            cancelled,
             "future-provider/runtime_restart_required",
             "restart");
 
@@ -107,13 +103,13 @@ public sealed class TestingProtocolGoldenTests
         var responseRoundTrip = JsonSerializer.Deserialize(responseJson, TestingJsonContext.Default.TestRunResponse);
 
         Assert.IsNotNull(eventRoundTrip);
-        Assert.AreEqual(state, eventRoundTrip.CancellationState);
         Assert.AreEqual("opaque-id", eventRoundTrip.Case?.TestId);
         Assert.IsNotNull(responseRoundTrip);
-        Assert.AreEqual(state, responseRoundTrip.CancellationState);
+        Assert.AreEqual(cancelled, responseRoundTrip.Cancelled);
         Assert.AreEqual("gen-1", responseRoundTrip.GenerationId);
         Assert.AreEqual("future-provider/runtime_restart_required", responseRoundTrip.DiagnosticCode);
-        Assert.Contains("cancellation_state", eventJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("cancellation_state", eventJson, StringComparison.Ordinal);
+        Assert.Contains("\"cancelled\":" + (cancelled ? "true" : "false"), responseJson, StringComparison.Ordinal);
     }
 
     [TestMethod]
@@ -122,7 +118,6 @@ public sealed class TestingProtocolGoldenTests
 #pragma warning disable MSTEST0032 // const endpoint names document the transport contract.
         Assert.AreEqual("testing/hello", TestingProtocol.Hello);
         Assert.AreEqual("testing/run", TestingProtocol.Run);
-        Assert.AreEqual("testing/cancel", TestingProtocol.Cancel);
         Assert.AreEqual("testing/progress", TestingProtocol.Progress);
 #pragma warning restore MSTEST0032
 

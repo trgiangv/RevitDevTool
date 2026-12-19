@@ -26,37 +26,6 @@ public sealed class ProviderRegistryTests
         var registry = new TestingProviderRegistry([new FakeProvider(TestFrameworkId.NUnit)]);
         Assert.ThrowsExactly<KeyNotFoundException>(() => registry.GetRequired(TestFrameworkId.TUnit));
     }
-
-    [TestMethod]
-    public void Cancel_notifies_every_registered_provider()
-    {
-        var runId = Guid.NewGuid();
-        var observed = new List<(TestFrameworkId FrameworkId, Guid RunId)>();
-        var first = new FakeProvider(TestFrameworkId.NUnit)
-        {
-            OnCancel = id =>
-            {
-                observed.Add((TestFrameworkId.NUnit, id));
-                return false;
-            },
-        };
-        var second = new FakeProvider(TestFrameworkId.TUnit)
-        {
-            OnCancel = id =>
-            {
-                observed.Add((TestFrameworkId.TUnit, id));
-                return true;
-            },
-        };
-        var registry = new TestingProviderRegistry([first, second]);
-
-        var acknowledged = registry.Cancel(runId);
-
-        Assert.IsTrue(acknowledged);
-        Assert.AreSequenceEqual(
-            [(TestFrameworkId.NUnit, runId), (TestFrameworkId.TUnit, runId)],
-            observed);
-    }
 }
 
 internal sealed class FakeProvider(TestFrameworkId frameworkId) : ITestFrameworkProvider
@@ -64,8 +33,6 @@ internal sealed class FakeProvider(TestFrameworkId frameworkId) : ITestFramework
     public TestFrameworkId FrameworkId { get; } = frameworkId;
 
     public Func<TestRunRequest, TestRunResponse>? OnRun { get; set; }
-
-    public Func<Guid, bool>? OnCancel { get; set; }
 
     public Exception? RunException { get; set; }
 
@@ -83,10 +50,8 @@ internal sealed class FakeProvider(TestFrameworkId frameworkId) : ITestFramework
                 FrameworkId,
                 GenerationId: "gen",
                 Results: [],
-                CancellationState: TestCancellationState.None,
+                Cancelled: false,
                 DiagnosticCode: null,
                 DiagnosticMessage: null);
     }
-
-    public bool Cancel(Guid runId) => OnCancel?.Invoke(runId) ?? false;
 }

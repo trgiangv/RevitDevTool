@@ -20,7 +20,17 @@ public sealed record RuntimeManifest(
     public static string Display(System.Version version) =>
         version.Revision == 0 ? version.ToString(3) : version.ToString();
 
-    public string DisplayFloor() => FrameworkVersion.Parse(Version).ToString();
+    public string DisplayFloor() => DisplayVersion(Version);
+
+    public static string DisplayVersion(string text)
+    {
+        var value = text.Trim();
+        var plus = value.IndexOf('+');
+        if (plus >= 0)
+            value = value.Substring(0, plus);
+
+        return System.Version.TryParse(value, out var version) ? Display(version) : value;
+    }
 
     public static RuntimeManifest? TryRead(string outputDirectory, TestFrameworkId frameworkId)
     {
@@ -56,5 +66,5 @@ public sealed record RuntimeManifest(
         && !string.IsNullOrWhiteSpace(Assembly)
         && Contract.Min > 0
         && Contract.Current >= Contract.Min
-        && FrameworkVersion.TryParse(Version, out _);
+        && !string.IsNullOrWhiteSpace(Version);
 }
