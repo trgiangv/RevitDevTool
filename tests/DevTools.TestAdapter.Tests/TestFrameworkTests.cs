@@ -20,16 +20,6 @@ public sealed class TestFrameworkTests
     private static readonly object DiscoveryProviderLock = new();
 
     [TestMethod]
-    public void ScaleForRun_multiplies_per_test_timeout()
-    {
-        var options = new TestHostOptions("Revit", "2026", false, 60, 180);
-        var scaled = TestFramework.ScaleForRun(options, testCount: 3);
-        Assert.AreEqual(60, scaled.PerTestTimeoutSeconds);
-        Assert.AreEqual(180, scaled.RequestTimeoutSeconds);
-        Assert.AreEqual(60, options.PerTestTimeoutSeconds);
-    }
-
-    [TestMethod]
     public void SelectCases_throws_when_provider_is_not_registered()
     {
         lock (DiscoveryProviderLock)
@@ -50,37 +40,6 @@ public sealed class TestFrameworkTests
                 RestoreDiscovery(previous, previousMapper);
             }
         }
-    }
-
-    [TestMethod]
-    public void Run_returns_pass_fail_skip_and_error_from_transport()
-    {
-        var transport = new FakeTestRunnerTransport
-        {
-            Response = new TestRunResponse(
-                Guid.NewGuid(),
-                TestFrameworkId.NUnit,
-                "gen",
-                [
-                    new TestCaseResult("1", "Pass", "Passed", 10, null, null, null, null, [], []),
-                    new TestCaseResult("2", "Fail", "Failed", 20, "boom", "at Foo", null, null, [], []),
-                    new TestCaseResult("3", "Skip", "Skipped", 0, "ignored", null, null, null, [], []),
-                    new TestCaseResult("4", "Err", "Error", 5, "init", null, null, null, [], []),
-                ],
-                TestCancellationState.None,
-                null,
-                null),
-        };
-        var session = new TestRunSession(transport);
-
-        var response = session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            TestFrameworkId.NUnit,
-            TestSelection.All);
-
-        Assert.AreEqual(TestFrameworkId.NUnit, transport.LastRequest!.FrameworkId);
-        Assert.AreSequenceEqual(["Passed", "Failed", "Skipped", "Error"], response.Results.Select(result => result.Outcome).ToArray());
     }
 
     [TestMethod]
@@ -116,34 +75,6 @@ public sealed class TestFrameworkTests
         {
             try { File.Delete(runnerPath); } catch { /* best effort */ }
         }
-    }
-
-    [TestMethod]
-    public void Run_sends_nunit_framework_id_to_generic_transport()
-    {
-        var transport = new FakeTestRunnerTransport();
-        var session = new TestRunSession(transport);
-
-        session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            TestFrameworkId.NUnit,
-            TestSelection.FromTestIds(["HostSmokeTests.Arithmetic"]));
-
-        Assert.AreEqual(TestFrameworkId.NUnit, transport.LastRequest!.FrameworkId);
-        Assert.AreSequenceEqual(["HostSmokeTests.Arithmetic"], transport.LastRequest.Selection.TestIds.ToArray());
-    }
-
-    [TestMethod]
-    public void Run_throws_when_framework_id_is_undefined()
-    {
-        var session = new TestRunSession(new FakeTestRunnerTransport());
-        var ex = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => session.Run(
-            "C:\\tests\\a.dll",
-            new TestHostOptions("Revit", "2026", false, 60, 180),
-            (TestFrameworkId)42,
-            TestSelection.All));
-        Assert.AreEqual("FrameworkId", ex.ParamName);
     }
 
     [TestMethod]
@@ -236,6 +167,25 @@ public sealed class ProcessTestRunnerCliTests
 }
 
 [TestClass]
+public sealed class PidOptionTests
+{
+    [TestMethod]
+    [DataRow("3400", true)]
+    [DataRow("0", false)]
+    [DataRow("-5", false)]
+    [DataRow("abc", false)]
+    public void PidMustBePositive(string value, bool valid)
+    {
+        var provider = new TestCommandLineProvider();
+        var option = provider.GetCommandLineOptions().Single(o => o.Name == TestCommandLineProvider.PidOptionName);
+
+        var result = provider.ValidateOptionArgumentsAsync(option, [value]).GetAwaiter().GetResult();
+
+        Assert.AreEqual(valid, result.IsValid);
+    }
+}
+
+[TestClass]
 public sealed class TestRunSettingsLoaderTests
 {
     [TestMethod]
@@ -309,6 +259,45 @@ public sealed class TestRunSettingsLoaderTests
         Assert.AreEqual(TestFrameworkId.TUnit, options.FrameworkId);
     }
 
+    [TestMethod]
+    public void PidOptionBeatsConfiguration()
+    {
+        var options = TestRunSettingsLoader.Load(PidConfiguration("1200"), hostPid: "3400");
+
+        Assert.AreEqual(3400, options.Host.HostPid);
+    }
+
+    [TestMethod]
+    public void PidReadsFromConfiguration()
+    {
+        Assert.AreEqual(1200, TestRunSettingsLoader.Load(PidConfiguration("1200")).Host.HostPid);
+    }
+
+    [TestMethod]
+    public void NoPidKeepsReuse()
+    {
+        Assert.IsNull(TestRunSettingsLoader.Load(PidConfiguration(null)).Host.HostPid);
+    }
+
+    [TestMethod]
+    public void BadPidFails()
+    {
+        var ex = Assert.ThrowsExactly<InvalidOperationException>(
+            () => TestRunSettingsLoader.Load(PidConfiguration("abc")));
+
+        Assert.AreEqual("RevitDevTool.TestAdapter needs a positive host process id, got 'abc'.", ex.Message);
+    }
+
+    private static StubConfiguration PidConfiguration(string? pid) =>
+        new(new Dictionary<string, string?>
+        {
+            [TestConfig.Keys.Configuration(TestConfig.Keys.HostName)] = "Revit",
+            [TestConfig.Keys.Configuration(TestConfig.Keys.HostVersion)] = "2026",
+            [TestConfig.Keys.Configuration(TestConfig.Keys.PerTestTimeoutSeconds)] = "60",
+            [TestConfig.Keys.Configuration(TestConfig.Keys.LaunchTimeoutSeconds)] = "180",
+            [TestConfig.Keys.Configuration(TestConfig.Keys.FrameworkId)] = "nunit",
+            [TestConfig.Keys.Configuration(TestConfig.Keys.HostPid)] = pid,
+        });
     [TestMethod]
     public void Configuration_key_beats_metadata()
     {
@@ -704,7 +693,7 @@ internal sealed class FakeTestRunnerTransport : ITestRunnerTransport
             request.FrameworkId,
             null,
             [],
-            TestCancellationState.None,
+            false,
             null,
             null);
         var events = StreamedEvents
@@ -714,8 +703,7 @@ internal sealed class FakeTestRunnerTransport : ITestRunnerTransport
                     TestEventKinds.Case,
                     result,
                     null,
-                    null,
-                    TestCancellationState.None))
+                    null))
                 .ToArray();
         foreach (var testingEvent in events)
             onEvent(testingEvent);

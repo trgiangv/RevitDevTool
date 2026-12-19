@@ -63,6 +63,23 @@ internal static class NUnitCollapsedSelection
         return IsMatch(testId, pattern) || IsMatch(fullName, pattern);
     }
 
+    /// <summary>
+    /// The literal start every expanded name of a stub id begins with, or null when the id
+    /// is not a stub. A value that does not start with it cannot match <see cref="Matches"/> by pattern.
+    /// </summary>
+    internal static string? ExpansionPrefix(string requestedId)
+    {
+        if (string.IsNullOrWhiteSpace(requestedId))
+            return null;
+
+        var grouping = TrimEmptyParentheses(requestedId.Trim());
+        if (!IsDottedLeafWithoutArgs(grouping))
+            return null;
+
+        NUnitTestNameParser.SplitParts(grouping, out var className, out _);
+        return className;
+    }
+
     internal static bool IsDottedLeafWithoutArgs(string fullName)
     {
         if (string.IsNullOrWhiteSpace(fullName))

@@ -56,7 +56,7 @@ Without `--filter`, Explicit tests are Skipped. Select one with `--filter Method
 ## Lifecycle
 
 `[SetUp]`, `[TearDown]`, `[OneTimeSetUp]`, `[SetUpFixture]` run on each host run.
-Static fields on net48 survive across `dotnet test` on the same host PID;
+Static fields on net48 survive across `dotnet run` on the same host PID;
 restart the host if state is dirty.
 
 ## Assert / output

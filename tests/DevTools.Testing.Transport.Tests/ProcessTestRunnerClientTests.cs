@@ -33,7 +33,7 @@ public sealed class ProcessTestRunnerClientTests
                     [],
                     []),
             ],
-            TestCancellationState.None,
+            false,
             null,
             null);
         var json = JsonSerializer.Serialize(
@@ -135,6 +135,46 @@ public sealed class ProcessTestRunnerClientTests
             _ => { }));
 
         Assert.AreEqual($"RevitDevTool.TestAdapter needs the .NET {TestRunnerRuntime.Major} runtime or later.", error.Message);
+    }
+
+    [TestMethod]
+    public void Cancel_before_the_runner_reads_stdin_reaches_the_runner()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "DevTools", "TestingTransport", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var runId = Guid.NewGuid();
+        var cancelled = new TestRunResponse(runId, TestFrameworkId.NUnit, "gen", [], true, null, null);
+        var completed = cancelled with { Cancelled = false };
+        File.WriteAllText(Path.Combine(directory, "cancelled.json"), JsonSerializer.Serialize(
+            new TestRunnerStreamMessage(Response: cancelled), TestingJsonContext.Default.TestRunnerStreamMessage));
+        File.WriteAllText(Path.Combine(directory, "completed.json"), JsonSerializer.Serialize(
+            new TestRunnerStreamMessage(Response: completed), TestingJsonContext.Default.TestRunnerStreamMessage));
+        var scriptPath = Path.Combine(directory, "runner.ps1");
+        File.WriteAllText(scriptPath, $$"""
+            Start-Sleep -Milliseconds 1500
+            $signal = New-Object System.Threading.EventWaitHandle($false, [System.Threading.EventResetMode]::ManualReset, '{{TestCancelSignal.Name(runId)}}')
+            $name = if ($signal.WaitOne(0)) { 'cancelled.json' } else { 'completed.json' }
+            [Console]::OpenStandardInput().CopyTo([IO.Stream]::Null)
+            Get-Content (Join-Path $PSScriptRoot $name)
+            """);
+        var runnerPath = Path.Combine(directory, "fake-runner.cmd");
+        File.WriteAllText(runnerPath, $"""
+            @echo off
+            powershell -NoProfile -File "{scriptPath}"
+            """);
+
+        using var client = new ProcessTestRunnerClient(runnerPath);
+        var run = Task.Run(() => client.Run(
+            new TestRunRequest(runId, TestFrameworkId.NUnit, new TestAssemblyReference(@"C:\tests\Sample.dll"), TestSelection.All),
+            new TestHostOptions("Revit", "2025", false, 60, 180),
+            _ => { }));
+        while (!run.IsCompleted)
+        {
+            client.Cancel(runId);
+            Thread.Sleep(20);
+        }
+
+        Assert.IsTrue(run.GetAwaiter().GetResult().Cancelled);
     }
 
     [TestMethod]

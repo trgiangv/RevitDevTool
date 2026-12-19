@@ -13,6 +13,7 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
         "{\"mstest\":{\"parallelism\":{\"enabled\":false},\"output\":{\"captureTrace\":false}}}";
 
     private readonly Assembly _testAssembly;
+    private IReadOnlyList<TestDiscoveredTest>? _listed;
 
     public MSTestRuntimeSession(Assembly testAssembly, string assemblyPath, string generationId)
         : base("MSTest", assemblyPath, generationId)
@@ -47,17 +48,19 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
     /// <summary>
     /// MSTest orders <c>[DependsOn]</c> only among tests that are already in the run.
     /// A single selected id therefore runs with <c>ChainStep</c> still 0 unless its
-    /// prerequisites are added here, before <c>--filter-uid</c>.
+    /// prerequisites are added here, before <c>--filter-uid</c>. The session is one
+    /// generation, so the list is taken once.
     /// </summary>
     private TestSelection WithDependencies(TestSelection selection)
     {
         if (selection.Kind != TestSelectionKind.TestIds)
             return selection;
 
-        var listed = MSTestListing.List(_testAssembly);
+        _listed ??= MSTestListing.List(_testAssembly);
         return TestSelection.FromTestIds(
-            MSTestExpansion.Expand(_testAssembly, listed, selection.TestIds).ToList());
+            MSTestExpansion.Expand(_testAssembly, _listed, selection.TestIds).ToList());
     }
+
     private async Task<TestRunResponse> RunApplication(
         TestRunRequest request,
         TestSelection selection,

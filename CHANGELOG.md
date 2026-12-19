@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Breaking
+
+- Host testing speaks `testing.runtime` 2 and needs a RevitDevTool.TestAdapter with `testing.runtime` 2. An older adapter stops the run with one sentence that names the update.
+
+### Changed
+
+- A repeat test run on an unchanged output reuses its copy without reading the files, so the host no longer freezes for the copy on every run. Test copies live in a folder per host process and are removed when it closes.
+- A test framework version is no longer compared with the version its runtime was built against. If a member the runtime uses changed, the run stops with one sentence that names the version found.
+- The host stops a test run when the runner's pipe closes, and a second run while one is in progress is refused at once with `Host testing session is busy.`
+- A run that fails in the framework is retired, so the next run starts a fresh session.
+
+### Fixed
+
+- A pipe response over 16 MB returns an error at once instead of a timeout.
+- The net48 add-in loads again after the testing assemblies were repacked.
+- Tests that load the DevTools.UI theme bind to the host's own copy, so they no longer fail with a `XamlParseException`.
+
 ## [4.0.0-beta.9]
 
 ### Fixed

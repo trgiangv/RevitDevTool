@@ -79,10 +79,50 @@ public sealed class TestPipeClientTests
                     TestFrameworkId.NUnit,
                     new TestAssemblyReference(@"C:\tests\Sample.dll"),
                     TestSelection.All),
-                progress: null,
+                onEvent: null,
                 TestContext.CancellationToken));
 
         Assert.AreEqual(sentence, error.Message);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_handles_every_event_in_order_before_it_returns()
+    {
+        var runId = Guid.NewGuid();
+        await using var duplex = new DuplexMemoryStream();
+        using var server = new BridgePipeConnection(duplex.Server);
+        await using var client = TestPipeClient.ConnectForTesting(duplex.Client);
+        server.MessageReceived += message => _ = ReplyWithEventsAsync(server, message, runId);
+        server.StartReadLoop();
+        var seen = new List<string>();
+
+        var response = await client.RunAsync(
+            new TestRunRequest(runId, TestFrameworkId.NUnit, new TestAssemblyReference(@"C:\tests\Sample.dll"), TestSelection.All),
+            testingEvent => seen.Add(testingEvent.Message!),
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(runId, response.RunId);
+        Assert.AreSequenceEqual(["1", "2", "3"], seen.ToArray());
+    }
+
+    private static async Task ReplyWithEventsAsync(BridgePipeConnection server, BridgeMessage message, Guid runId)
+    {
+        foreach (var text in new[] { "1", "2", "3" })
+        {
+            await server.WriteAsync(BridgeMessage.Notification(
+                    TestingProtocol.Progress,
+                    JsonSerializer.SerializeToElement(
+                        new TestEvent(runId, TestEventKinds.Output, null, text, null),
+                        TestingJsonContext.Default.TestEvent)))
+                .ConfigureAwait(false);
+        }
+
+        await server.WriteAsync(BridgeMessage.Response(
+                message.Id!,
+                JsonSerializer.SerializeToElement(
+                    new TestRunResponse(runId, TestFrameworkId.NUnit, "gen", [], false, null, null),
+                    TestingJsonContext.Default.TestRunResponse)))
+            .ConfigureAwait(false);
     }
 
     public TestContext TestContext { get; set; } = null!;

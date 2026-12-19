@@ -119,10 +119,20 @@ filename.
    `ILRepackInternalize=false`, `ILRepackILLink=false`, `ILRepackParallel=true`.
    A csproj may set `ILRepackable=true`, `ILRepackInternalize=true` (nupkg /
    adapter: hide merged types and drop leftover excludes + STJ satellites),
-   `RepackBinariesKeep` (TestAdapter: `DevTools.Testing.Abstractions.dll` on
+   `RepackBinariesShared` (TestAdapter: `DevTools.Testing.Abstractions.dll` on
    every TFM so testhost MTP shares `HostTestDiscovery`), and
    `RepackBinariesExcludes`. Do not restate Union, ILLink, Parallel, or
    `Internalize=false`. Rationale stays in this file.
+9. **`/union` keeps the first input's copy of a type; `RepackBinariesPriority` lists
+   the DLLs that must win.** They merge right after the primary assembly. The
+   default is `Microsoft.Bcl.TimeProvider.dll`: CliWrap embeds an internal
+   `System.TimeProvider` with an abstract `LocalTimeZone`, and when it won,
+   R3's time providers failed to load on net48 and the add-in crashed at
+   Revit 2024 startup. On net48 the `AssertRepackLoads` step loads every type of
+   the merged output in Windows PowerShell (`props/Test-RepackLoad.ps1`) and
+   fails the build on a `TypeLoadException` (`RPL001`), so a union collision
+   fails the build, not host startup (crash logs:
+   `docs/agents/verification.md#diagnostic-logs`).
 
 ## Alternatives Considered
 

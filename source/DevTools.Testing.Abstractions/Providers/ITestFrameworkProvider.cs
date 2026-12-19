@@ -11,6 +11,4 @@ public interface ITestFrameworkProvider
         TestRunRequest request,
         ITestEventSink eventSink,
         CancellationToken cancellationToken);
-
-    bool Cancel(Guid runId);
 }

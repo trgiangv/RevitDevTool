@@ -7,8 +7,6 @@ namespace DevTools.Testing.Transport;
 [JsonSerializable(typeof(TestHelloRequest))]
 [JsonSerializable(typeof(TestHelloResponse))]
 [JsonSerializable(typeof(RuntimeManifest))]
-[JsonSerializable(typeof(TestCancelRequest))]
-[JsonSerializable(typeof(TestCancelResponse))]
 [JsonSerializable(typeof(TestRunnerStreamMessage))]
 [JsonSerializable(typeof(TestHostOptions))]
 [JsonSerializable(typeof(TestAssemblyReference))]

@@ -29,7 +29,7 @@ public sealed class HostSmokeTests
     [Test]
     public void Intentional_failure_for_demo()
     {
-        Assert.Fail("Expected demo failure for IDE/dotnet test verification.");
+        Assert.Fail("Expected demo failure for IDE/test run verification.");
     }
 
     [Test]

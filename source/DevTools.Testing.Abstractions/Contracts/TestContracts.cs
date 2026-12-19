@@ -7,11 +7,7 @@ public sealed record TestHostOptions(
     int PerTestTimeoutSeconds,
     int LaunchTimeoutSeconds,
     int? DebugParentPid = null,
-    int RequestTimeoutSeconds = 0)
-{
-    public int EffectiveRequestTimeoutSeconds =>
-        RequestTimeoutSeconds > 0 ? RequestTimeoutSeconds : PerTestTimeoutSeconds;
-}
+    int? HostPid = null);
 
 public sealed record TestAssemblyReference(string Path);
 
@@ -192,22 +188,14 @@ public sealed record TestCaseResult(
     string? FullName = null,
     string? SkipReason = null);
 
-public enum TestCancellationState
-{
-    None,
-    Requested,
-    Acknowledged,
-    Completed,
-    Poisoned,
-}
-
 public static class TestEventKinds
 {
     public const string Case = "case";
     public const string Output = "output";
     public const string Attachment = "attachment";
-    public const string Diagnostic = "diagnostic";
-    public const string Cancellation = "cancellation";
+
+    /// <summary>The host began the run on its main thread.</summary>
+    public const string Started = "started";
 }
 
 public static class TestOutcomes
@@ -225,14 +213,13 @@ public sealed record TestEvent(
     string Kind,
     TestCaseResult? Case,
     string? Message,
-    TestAttachment? Attachment,
-    TestCancellationState CancellationState);
+    TestAttachment? Attachment);
 
 public sealed record TestRunResponse(
     Guid RunId,
     TestFrameworkId FrameworkId,
     string? GenerationId,
     IReadOnlyList<TestCaseResult> Results,
-    TestCancellationState CancellationState,
+    bool Cancelled,
     string? DiagnosticCode,
     string? DiagnosticMessage);

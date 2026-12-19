@@ -43,11 +43,10 @@ public sealed class ProcessSessionPolicyTests
             "DevTools.TestRunner",
             "RunnerCommands.cs"));
 
-        Assert.Contains("ExecuteAsync", source, StringComparison.Ordinal);
+        Assert.Contains("session.EnsurePipeAsync", source, StringComparison.Ordinal);
         Assert.Contains("TestPipeClient.ConnectAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("MetadataTestDiscoverer", source, StringComparison.Ordinal);
         Assert.DoesNotContain("[Command(\"discover\")]", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("EnsurePipeAsync", source, StringComparison.Ordinal);
         Assert.DoesNotContain("HostLocator", source, StringComparison.Ordinal);
         Assert.DoesNotContain("launchService.Start", source, StringComparison.Ordinal);
     }
@@ -83,30 +82,26 @@ public sealed class ProcessSessionPolicyTests
     }
 
     [TestMethod]
-    public void Core_execution_coordinator_attaches_after_pipe_ensure_and_before_provider_operation()
+    public void Run_attaches_after_pipe_ensure_and_before_the_run()
     {
         var repositoryRoot = FindRepositoryRoot();
         var source = File.ReadAllText(Path.Combine(
             repositoryRoot,
             "source",
             "DevTools.TestRunner",
-            "Services",
-            "TestCoordinator.cs"));
-        var providerSource = File.ReadAllText(Path.Combine(
-            repositoryRoot,
-            "source",
-            "DevTools.TestRunner",
             "RunnerCommands.cs"));
+        var providerSource = source;
 
         var ensure = source.IndexOf("EnsurePipeAsync", StringComparison.Ordinal);
         var attach = source.IndexOf("debugger.TryAttach", StringComparison.Ordinal);
-        var run = source.IndexOf("await operation", StringComparison.Ordinal);
+        var run = source.IndexOf("client.RunAsync", StringComparison.Ordinal);
         Assert.IsTrue(ensure >= 0 && attach > ensure && run > attach);
         Assert.DoesNotContain("DebugHostLifetime", source, StringComparison.Ordinal);
-        Assert.Contains("context.DebugParentPid", source, StringComparison.Ordinal);
+        Assert.Contains("host.DebugParentPid", source, StringComparison.Ordinal);
         Assert.DoesNotContain("AttachLog", source, StringComparison.Ordinal);
         Assert.DoesNotContain("TryDetach", source, StringComparison.Ordinal);
         Assert.DoesNotContain("cancellationToken.Register", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Progress<TestEvent>", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ShouldDetachHost", source, StringComparison.Ordinal);
         Assert.DoesNotContain("TesthostExited", source, StringComparison.Ordinal);
         Assert.DoesNotContain("GetProcessById", source, StringComparison.Ordinal);
@@ -141,8 +136,7 @@ public sealed class ProcessSessionPolicyTests
         var attachBlock = source[attach..run];
         Assert.Contains("new AttachTarget", attachBlock, StringComparison.Ordinal);
         Assert.DoesNotContain("context.HostVersion", attachBlock, StringComparison.Ordinal);
-        Assert.Contains("ExecuteAsync", providerSource, StringComparison.Ordinal);
-        Assert.DoesNotContain("EnsurePipeAsync", providerSource, StringComparison.Ordinal);
+
         Assert.DoesNotContain("TestEventKinds.RunFinishing", providerSource, StringComparison.Ordinal);
         Assert.DoesNotContain("bufferedEvents", providerSource, StringComparison.Ordinal);
         var nunitRuntime = File.ReadAllText(Path.Combine(

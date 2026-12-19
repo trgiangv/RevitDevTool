@@ -4,7 +4,9 @@
     <PropertyGroup>
         <!-- Defaults live here (0019). A csproj may set ILRepackable, ILRepackInternalize=true,
              RepackBinariesExcludes (omit from merge; Internalize also deletes them),
-             RepackBinariesKeep (omit from merge and leave beside the output), and
+             RepackBinariesShared (omit from merge and leave beside the output),
+             RepackBinariesPriority (merge right after the primary: with /union the first
+             input keeps a type that several inputs define), and
              ILRepackKeepSymbols=true (Release keeps the merged PDB). Do not restate
              Union / ILLink / Parallel / Internalize=false. -->
         <ILRepackable Condition="'$(ILRepackable)' == ''">false</ILRepackable>
@@ -12,6 +14,7 @@
         <ILRepackUnion Condition="'$(ILRepackUnion)' == ''">true</ILRepackUnion>
         <ILRepackILLink Condition="'$(ILRepackILLink)' == ''">false</ILRepackILLink>
         <ILRepackParallel Condition="'$(ILRepackParallel)' == ''">true</ILRepackParallel>
+        <RepackBinariesPriority Condition="'$(RepackBinariesPriority)' == ''">Microsoft.Bcl.TimeProvider.dll</RepackBinariesPriority>
     </PropertyGroup>
 
     <!-- Restore must see this at evaluation time; it cannot live inside RepackAddinFiles. -->
@@ -50,13 +53,19 @@
             <!-- Semicolon list of DLLs to leave beside the output (e.g. MahApps pack://). -->
             <_ILRepackExcludeNames Include="$(RepackBinariesExcludes.Split(';'))"
                                    Condition="'$(RepackBinariesExcludes)' != ''"/>
-            <_ILRepackKeepNames Include="$(RepackBinariesKeep.Split(';'))"
-                                Condition="'$(RepackBinariesKeep)' != ''"/>
+            <_ILRepackSharedNames Include="$(RepackBinariesShared.Split(';'))"
+                                Condition="'$(RepackBinariesShared)' != ''"/>
             <_ILRepackExclude Include="$(TargetDir)%(_ILRepackExcludeNames.Identity)"/>
-            <_ILRepackExclude Include="$(TargetDir)%(_ILRepackKeepNames.Identity)"/>
+            <_ILRepackExclude Include="$(TargetDir)%(_ILRepackSharedNames.Identity)"/>
+            <_ILRepackPriorityNames Include="$(RepackBinariesPriority.Split(';'))"
+                                 Condition="'$(RepackBinariesPriority)' != ''"/>
+            <_ILRepackPriority Include="$(TargetDir)%(_ILRepackPriorityNames.Identity)"
+                            Condition="Exists('$(TargetDir)%(_ILRepackPriorityNames.Identity)')"/>
             <_ILRepackInput Include="$(TargetPath)"/>
+            <_ILRepackInput Include="@(_ILRepackPriority)"
+                            Exclude="@(_ILRepackExclude)"/>
             <_ILRepackInput Include="$(TargetDir)*.dll"
-                            Exclude="@(_ILRepackExclude);$(TargetPath)"/>
+                            Exclude="@(_ILRepackExclude);@(_ILRepackPriority);$(TargetPath)"/>
         </ItemGroup>
 
         <PropertyGroup>
@@ -109,6 +118,23 @@
                 Condition="'$(ILRepackInternalize)' == 'true'"/>
         <RemoveDir Directories="@(_ILRepackSatelliteDirs)"
                    Condition="'$(ILRepackInternalize)' == 'true' and Exists('%(Identity)')"/>
+    </Target>
+
+    <!-- net48 load check: a /union collision fails here, not at host startup. -->
+    <Target Name="AssertRepackLoads"
+            AfterTargets="RepackAddinFiles"
+            Condition="'$(ILRepackable)' == 'true' AND '$(TargetFrameworkIdentifier)' == '.NETFramework' AND '$(TargetPath)' != ''">
+        <PropertyGroup>
+            <_RepackLoadLib>@(ReferencePath->'%(RelativeDir)'->Distinct())</_RepackLoadLib>
+        </PropertyGroup>
+        <Exec Command="powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)Test-RepackLoad.ps1&quot; -Path &quot;$(TargetPath)&quot; -Lib &quot;$(_RepackLoadLib);&quot;"
+              StandardOutputImportance="Low"
+              EchoOff="true"
+              IgnoreExitCode="true">
+            <Output TaskParameter="ExitCode" PropertyName="_RepackLoadExit"/>
+        </Exec>
+        <Error Condition="'$(_RepackLoadExit)' != '0'"
+               Text="$(TargetFileName) failed the .NET Framework load check (props/Test-RepackLoad.ps1); see RPL001 above."/>
     </Target>
 
     <Target Name="AssertHostLayout"

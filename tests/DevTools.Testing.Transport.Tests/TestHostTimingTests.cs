@@ -7,31 +7,14 @@ namespace DevTools.Testing.Transport.Tests;
 public sealed class TestHostTimingTests
 {
     [TestMethod]
-    public void ScalePerTestTimeout_multiplies_per_test_budget_by_case_count()
-    {
-        Assert.AreEqual(60, TestHostTiming.ScalePerTestTimeoutSeconds(60, 0));
-        Assert.AreEqual(60, TestHostTiming.ScalePerTestTimeoutSeconds(60, 1));
-        Assert.AreEqual(180, TestHostTiming.ScalePerTestTimeoutSeconds(60, 3));
-    }
-
-    [TestMethod]
     public void Adapter_runner_budget_uses_csproj_host_options_plus_local_slack()
     {
         var seconds = TestHostTiming.ComputeAdapterRunnerProcessTimeoutSeconds(
             launchTimeoutSeconds: 360,
-            runTimeoutSeconds: 60);
+            perTestTimeoutSeconds: 60);
 
         Assert.AreEqual(360 + 60 + TestHostTiming.RunnerProcessTimeoutSlackSeconds, seconds);
         Assert.AreEqual(450, seconds);
-    }
-
-    [TestMethod]
-    public void Effective_request_timeout_prefers_scaled_request_field()
-    {
-        var options = new TestHostOptions("Revit", "2025", false, 60, 180, RequestTimeoutSeconds: 180);
-        Assert.AreEqual(60, options.PerTestTimeoutSeconds);
-        Assert.AreEqual(180, options.EffectiveRequestTimeoutSeconds);
-        Assert.AreEqual(60, new TestHostOptions("Revit", "2025", false, 60, 180).EffectiveRequestTimeoutSeconds);
     }
 
     [TestMethod]

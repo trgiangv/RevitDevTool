@@ -11,6 +11,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
     private readonly Lock _processLock = new();
     private Process? _activeProcess;
     private Guid? _activeRunId;
+    private EventWaitHandle? _cancelEvent;
 
     public ProcessTestRunnerClient(string runnerPath)
     {
@@ -34,23 +35,23 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
     public void Cancel(Guid runId)
     {
         // Signal only. The in-flight Run WaitForExit collects the process.
-        TestCancelSignal.TrySignal(runId);
+        lock (_processLock)
+        {
+            if (_activeRunId == runId)
+                _cancelEvent?.Set();
+        }
     }
 
     public void Dispose()
     {
-        Guid? runId;
         Process? process;
         lock (_processLock)
         {
-            runId = _activeRunId;
             process = _activeProcess;
+            _cancelEvent?.Set();
             _activeProcess = null;
             _activeRunId = null;
         }
-
-        if (runId is { } id)
-            TestCancelSignal.TrySignal(id);
 
         try
         {
@@ -84,24 +85,28 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
             StandardErrorEncoding = Encoding.UTF8
         };
 
-        using var process = new Process();
-        process.StartInfo = startInfo;
-        if (!process.Start())
-            throw new InvalidOperationException("Could not start the DevTools TestRunner process.");
-
+        using var cancelEvent = TestCancelSignal.Create(runId);
         lock (_processLock)
         {
-            _activeProcess = process;
+            _cancelEvent = cancelEvent;
             _activeRunId = runId;
         }
 
+        using var process = new Process();
         try
         {
+            process.StartInfo = startInfo;
+            if (!process.Start())
+                throw new InvalidOperationException("Could not start the DevTools TestRunner process.");
+
+            lock (_processLock)
+                _activeProcess = process;
+
             return ReadProcessResult(process, hostOptions, stdin, runId, onEvent);
         }
         finally
         {
-            ClearActive(process);
+            ClearActive(cancelEvent);
         }
     }
 
@@ -116,7 +121,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
         var stdoutTask = Task.Run(() => DrainStdout(process, onEvent, parsed));
         var stderrTask = process.StandardError.ReadToEndAsync();
         WriteStdin(process, stdin);
-        WaitForRunnerExit(process, hostOptions, stdoutTask, stderrTask);
+        WaitForRunnerExit(process, hostOptions, parsed, stdoutTask, stderrTask);
         DrainOutput(stdoutTask, stderrTask);
         var response = RequireResponse(parsed, process, stderrTask.Result, onEvent);
         EnsureSameRun(response, runId);
@@ -128,6 +133,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
     {
         while (process.StandardOutput.ReadLine() is { } line)
         {
+            Volatile.Write(ref parsed.LastLine, Stopwatch.GetTimestamp());
             parsed.Buffer.AppendLine(line);
             ConsumeStdoutLine(line, onEvent, parsed);
         }
@@ -147,17 +153,29 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
         }
     }
 
+    /// <summary>
+    /// Waits while the runner keeps writing: the budget is the longest allowed gap
+    /// between stdout lines, not a total.
+    /// </summary>
     private static void WaitForRunnerExit(
         Process process,
         TestHostOptions hostOptions,
+        RunnerOutputState parsed,
         Task stdoutTask,
         Task<string> stderrTask)
     {
         var timeoutMs = TestHostTiming.ComputeAdapterRunnerProcessTimeoutSeconds(
             hostOptions.LaunchTimeoutSeconds,
-            hostOptions.EffectiveRequestTimeoutSeconds) * 1000;
-        if (process.WaitForExit(timeoutMs))
-            return;
+            hostOptions.PerTestTimeoutSeconds) * 1000L;
+        while (true)
+        {
+            var idleMs = (Stopwatch.GetTimestamp() - Volatile.Read(ref parsed.LastLine)) * 1000 / Stopwatch.Frequency;
+            var remainingMs = timeoutMs - idleMs;
+            if (remainingMs <= 0)
+                break;
+            if (process.WaitForExit((int)Math.Min(remainingMs, int.MaxValue)))
+                return;
+        }
 
         try
         {
@@ -230,8 +248,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
                 TestEventKinds.Case,
                 result,
                 null,
-                null,
-                TestCancellationState.None));
+                null));
         }
     }
 
@@ -239,6 +256,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
     {
         public TestRunResponse? Response;
         public bool SawEvent;
+        public long LastLine = Stopwatch.GetTimestamp();
         public StringBuilder Buffer { get; } = new();
     }
 
@@ -253,7 +271,7 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
         if (!TryReadStreamMessage(line, out var message) || message is null)
             return;
 
-        if (message.Event is { } testingEvent)
+        if (message.Event is { Kind: not TestEventKinds.Started } testingEvent)
         {
             state.SawEvent = true;
             onEvent(testingEvent);
@@ -277,11 +295,12 @@ public sealed class ProcessTestRunnerClient : ITestRunnerTransport
         }
     }
 
-    private void ClearActive(Process process)
+    private void ClearActive(EventWaitHandle cancelEvent)
     {
         lock (_processLock)
         {
-            if (!ReferenceEquals(_activeProcess, process)) return;
+            if (!ReferenceEquals(_cancelEvent, cancelEvent)) return;
+            _cancelEvent = null;
             _activeProcess = null;
             _activeRunId = null;
         }

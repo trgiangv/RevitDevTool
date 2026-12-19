@@ -2,7 +2,7 @@
 
 Run NUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** NUnit `5.0.0`, the default engine
+- **Framework:** NUnit, the default engine. The adapter is built against `5.0.0`; other versions run too
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
 - **Other frameworks:** [TUnit](/docs/testing/TUnit) and [MSTest](/docs/testing/MSTest) are opt-in
 
@@ -21,15 +21,6 @@ Add the adapter and NUnit to the test project:
   <PackageReference Include="NUnit" Version="5.0.0" />
   <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
 </ItemGroup>
-```
-
-Create `global.json` beside the test `.csproj` so the project uses Microsoft Testing Platform:
-
-```json title="global.json"
-{
-  "sdk": { "version": "10.0.0", "rollForward": "latestMinor" },
-  "test": { "runner": "Microsoft.Testing.Platform" }
-}
 ```
 
 `HostName` and `HostVersion` are required. For the full list of host names and the optional launch and timeout settings, see [Host settings](/docs/testing/Testing-Overview#host-settings).
@@ -65,10 +56,11 @@ It brings the Revit API references and `RevitContext` (`Application`, `UiApplica
 ## Running
 
 ```powershell title="Terminal"
-dotnet test --project .\MyHostTests.csproj -c Debug --filter Revit_application
+dotnet run --project .\MyHostTests.csproj -c Debug -- --filter Revit_application
 ```
 
-- Run it from the test project directory, where `global.json` and the `.csproj` live.
+- Options after `--` go to Microsoft Testing Platform. The package already passes `--output Detailed`.
+- Host test projects run one after another, because a second runner meets a busy host. `dotnet test` also works once `global.json` has `"test": { "runner": "Microsoft.Testing.Platform" }`.
 - `--filter` takes a method name or a substring of one.
 - `--list-tests` shows the discovered tests.
 - Set `<ForceLaunch>true</ForceLaunch>` in the project when you need a fresh host.
@@ -81,7 +73,9 @@ Attach Visual Studio, Rider or C# Dev Kit to the Autodesk host process before ru
 | --- | --- |
 | Zero tests discovered | MTP packages and NUnit references are present; no VSTest adapters |
 | Host does not start | `HostName`, `HostVersion`, installation path and `LaunchTimeout` |
-| Test times out | Modal dialogs, document state and `PerTestTimeout` |
+| `The host did not start the run` | A modal dialog is open in the host; close it and run again |
+| `The host sent nothing for` *n* `s` | A test or fixture setup ran longer than `PerTestTimeout`; raise it or check document state |
+| `Host testing session is busy.` | Another test run is still using that host; wait for it, or pick another host with `--pid` |
 | API call fails | The test runs inside the expected host and target framework |
 
 See [Testing Overview](/docs/testing/Testing-Overview) for the shared pipe and lifecycle model.

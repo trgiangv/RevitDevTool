@@ -22,13 +22,15 @@ public sealed class OutputGeneration(TestFrameworkId frameworkId) : ITestingGene
             ?? throw new TestingGenerationBuildException($"Test assembly path has no directory: {assemblyPath}");
         RuntimeCompatChecker.Check(frameworkId, outputDirectory);
 
+        var (files, managed) = TestingGenerationFiles.ScanOutputDirectory(outputDirectory);
         return new TestingGenerationPlan(
             frameworkId,
             assemblyPath,
-            TestingGenerationFiles.ScanOutputDirectory(outputDirectory).Values
-                .OrderBy(file => file.RelativePath, StringComparer.OrdinalIgnoreCase)
-                .ToList(),
-            Path.ChangeExtension(RuntimeManifest.FileName(frameworkId), ".dll"));
+            files,
+            Path.ChangeExtension(RuntimeManifest.FileName(frameworkId), ".dll"))
+        {
+            ManagedRelativePaths = managed,
+        };
     }
 
     public void ValidatePublished(TestingGenerationManifest manifest)

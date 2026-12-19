@@ -39,7 +39,7 @@ public sealed class TestingProtocolRangeTests
     public void Response_with_unknown_members_still_reads()
     {
         var hello = JsonSerializer.Deserialize(
-            """{"framework_id":"NUnit","host":"Revit","host_version":"2025","process_id":1,"is_busy":false,"sender":{"version":"4.1.0","protocol":{"current":1,"min":1}},"future_field":{"x":1}}""",
+            """{"framework_id":"NUnit","host":"Revit","host_version":"2025","process_id":1,"is_busy":false,"sender":{"version":"4.1.0","protocol":{"current":2,"min":2}},"future_field":{"x":1}}""",
             TestingJsonContext.Default.TestHelloResponse);
 
         Assert.AreEqual("4.1.0", hello!.Sender!.Version);
@@ -89,6 +89,14 @@ public sealed class TestingProtocolRangeTests
     }
 
     [TestMethod]
+    public void Beta_add_in_on_protocol_1_is_not_compatible()
+    {
+        var hello = new TestHelloResponse(TestFrameworkId.NUnit, "Revit", "2025", 1, false, Sender("4.0.0-beta.9", 1, 1));
+
+        Assert.IsNotNull(TestingProtocol.Mismatch(hello));
+    }
+
+    [TestMethod]
     public void Newer_runner_is_told_to_restart_the_host()
     {
         var hello = new TestHelloRequest(TestFrameworkId.NUnit, Sender("5.0.0", TestingProtocol.CurrentVersion + 2, TestingProtocol.CurrentVersion + 1));
@@ -114,7 +122,7 @@ public sealed class TestingProtocolRangeTests
     public void Hello_without_a_testing_runtime_range_still_reads()
     {
         var hello = JsonSerializer.Deserialize(
-            """{"framework_id":"NUnit","host":"Revit","host_version":"2025","process_id":1,"is_busy":false,"sender":{"version":"4.1.0","protocol":{"current":1,"min":1}}}""",
+            """{"framework_id":"NUnit","host":"Revit","host_version":"2025","process_id":1,"is_busy":false,"sender":{"version":"4.1.0","protocol":{"current":2,"min":2}}}""",
             TestingJsonContext.Default.TestHelloResponse);
 
         Assert.IsNull(hello!.TestingRuntime);
@@ -187,7 +195,6 @@ public sealed class TestingProtocolRangeTests
                      """{"framework":"NUnit","entry":"E","assembly":"nunit.framework","version":"5.0.0.0"}""",
                      """{"framework":"NUnit","entry":"E","contract":{"current":1,"min":1},"version":"5.0.0.0"}""",
                      """{"framework":"NUnit","entry":"E","contract":{"current":1,"min":1},"assembly":"nunit.framework"}""",
-                     """{"framework":"NUnit","entry":"E","contract":{"current":1,"min":1},"assembly":"nunit.framework","version":"five"}""",
                      "not json",
                  })
         {

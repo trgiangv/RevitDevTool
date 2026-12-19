@@ -14,7 +14,7 @@
         <ILRepackable>true</ILRepackable>
         <ILRepackInternalize>true</ILRepackInternalize>
         <ILRepackKeepSymbols>true</ILRepackKeepSymbols>
-        <RepackBinariesKeep>nunit.framework.dll;nunit.framework.legacy.dll;System.Runtime.CompilerServices.Unsafe.dll;System.Threading.Tasks.Extensions.dll</RepackBinariesKeep>
+        <RepackBinariesShared>nunit.framework.dll;nunit.framework.legacy.dll;System.Runtime.CompilerServices.Unsafe.dll;System.Threading.Tasks.Extensions.dll</RepackBinariesShared>
     </PropertyGroup>
 
     <ItemGroup>

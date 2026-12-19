@@ -55,34 +55,21 @@ public sealed class ContractRoundTripTests
     }
 
     [TestMethod]
-    public void Every_cancellation_state_round_trips_on_events_and_responses()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Response_keeps_cancelled(bool cancelled)
     {
-        foreach (TestCancellationState state in Enum.GetValues<TestCancellationState>())
-        {
-            var runId = Guid.NewGuid();
-            var testingEvent = new TestEvent(
-                runId,
-                TestEventKinds.Cancellation,
-                Case: null,
-                Message: state.ToString(),
-                Attachment: null,
-                CancellationState: state);
-            var response = new TestRunResponse(
-                runId,
-                TestFrameworkId.NUnit,
-                GenerationId: "gen-1",
-                Results: [],
-                CancellationState: state,
-                DiagnosticCode: null,
-                DiagnosticMessage: null);
+        var response = new TestRunResponse(
+            Guid.NewGuid(),
+            TestFrameworkId.NUnit,
+            GenerationId: "gen-1",
+            Results: [],
+            Cancelled: cancelled,
+            DiagnosticCode: null,
+            DiagnosticMessage: null);
 
-            Assert.AreEqual(state, testingEvent.CancellationState);
-            Assert.AreEqual(state, response.CancellationState);
-            Assert.AreEqual(runId, testingEvent.RunId);
-            Assert.AreEqual(runId, response.RunId);
-        }
+        Assert.AreEqual(cancelled, response.Cancelled);
     }
-
     [TestMethod]
     public void Case_result_round_trips_hierarchy_and_skip_reason()
     {
@@ -115,7 +102,7 @@ public sealed class ContractRoundTripTests
     }
 
     [TestMethod]
-    public void Event_preserves_case_attachment_and_cancellation_state()
+    public void Event_preserves_case_and_attachment()
     {
         var runId = Guid.NewGuid();
         var attachment = new TestAttachment("trace.txt", "trace", "text/plain");
@@ -124,13 +111,11 @@ public sealed class ContractRoundTripTests
             TestEventKinds.Attachment,
             CreateCase("case-2"),
             "saved trace",
-            attachment,
-            TestCancellationState.Acknowledged);
+            attachment);
 
         Assert.AreEqual(runId, testingEvent.RunId);
         Assert.AreEqual("case-2", testingEvent.Case!.TestId);
         Assert.AreEqual("trace.txt", testingEvent.Attachment!.Path);
-        Assert.AreEqual(TestCancellationState.Acknowledged, testingEvent.CancellationState);
     }
 
     [TestMethod]

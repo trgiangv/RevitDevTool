@@ -1,6 +1,7 @@
 using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
 using Microsoft.Testing.Platform.Extensions.Messages;
+using System.Runtime.CompilerServices;
 
 namespace DevTools.TestAdapter;
 
@@ -66,9 +67,9 @@ internal static class TestNodeProperties
     private static IProperty ToStateProperty(TestCaseResult result) =>
         result.Outcome switch
         {
-            "Passed" => PassedTestNodeStateProperty.CachedInstance,
-            "Skipped" => new SkippedTestNodeStateProperty(result.SkipReason ?? result.Message),
-            "Failed" => new FailedTestNodeStateProperty(CreateException(result)),
+            TestOutcomes.Passed => PassedTestNodeStateProperty.CachedInstance,
+            TestOutcomes.Skipped or TestOutcomes.Inconclusive => new SkippedTestNodeStateProperty(result.SkipReason ?? result.Message),
+            TestOutcomes.Failed => new FailedTestNodeStateProperty(CreateException(result)),
             _ => new ErrorTestNodeStateProperty(CreateException(result)),
         };
 
@@ -145,15 +146,27 @@ internal static class TestNodeProperties
         };
     }
 
+    private static readonly ConditionalWeakTable<IReadOnlyList<TestDiscoveredTest>, Dictionary<string, TestDiscoveredTest>> DiscoveredById = new();
+
     private static TestDiscoveredTest? FindDiscovered(
         IReadOnlyList<TestDiscoveredTest>? discovered,
         TestCaseResult result)
     {
-        if (discovered is null || discovered.Count == 0)
+        if (discovered is null || discovered.Count == 0 || result.TestId is null)
             return null;
 
-        return discovered.FirstOrDefault(test =>
-            string.Equals(test.TestId, result.TestId, StringComparison.Ordinal));
+        var byId = DiscoveredById.GetValue(discovered, static list =>
+        {
+            var map = new Dictionary<string, TestDiscoveredTest>(StringComparer.Ordinal);
+            foreach (var test in list)
+            {
+                if (test.TestId is not null)
+                    map.TryAdd(test.TestId, test);
+            }
+
+            return map;
+        });
+        return byId.TryGetValue(result.TestId, out var found) ? found : null;
     }
 
     private static string OpaqueUid(string id, string? fullName, string name)

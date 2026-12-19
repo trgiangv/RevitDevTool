@@ -25,7 +25,7 @@ Last updated: 2026-10-01
 | Runtime folder resolve + generation file classify | `source/DevTools.Testing.Host/Loading/` |
 | NUnit closure / filter / generation policy | `source/DevTools.Testing.Host/NUnit/` |
 | TUnit generation / ALC provider | `source/DevTools.Testing.Host/TUnit/` |
-| MSTest generation / ALC provider (4.5.2 + MTP 2.5.2) | `source/DevTools.Testing.Host/MSTest/` |
+| MSTest generation / ALC provider (4.5.3 + MTP 2.5.3) | `source/DevTools.Testing.Host/MSTest/` |
 | Published MTP adapter, sibling builder hooks | `source/DevTools.TestAdapter/` |
 | Local NUnit `ExploreTests` + `NUnitTestRunMapper` | `source/DevTools.NUnit.MTP/` |
 | In-host NUnit engine | `source/DevTools.NUnit.Runtime/` |
@@ -73,7 +73,7 @@ Consumer copy/layout lives in `build/RevitDevTool.TestAdapter.targets`.
 - `lib/{tfm}/DevTools.TestAdapter.dll` — MTP compile surface (Ipc + Transport merged in; net48 also merges STJ BCL).
 - `build/runtime/{tfm}/` — `DevTools.NUnit.MTP.dll`, `DevTools.TUnit.MTP.dll`, `DevTools.MSTest.MTP.dll`, `DevTools.Testing.Abstractions.dll` (shared `TestingDiscovery`), and each `DevTools.{NUnit,TUnit,MSTest}.Runtime` as `.dll`, `.json`, `.pdb`. Same files on net48, net8, and net10. The targets copy the selected runtime to the output with `Copy`, not `Reference`, so it stays out of the testhost's compile and `deps.json`.
 - `tools/runner/DevTools.TestRunner.exe` — the runner, published once per pack (`PackRunner`, outer build) as a framework-dependent single-file `win-x64` exe with `RollForward=Major`. Its target framework major lives in `props/TestingRuntime.props`; Transport generates `TestRunnerRuntime.Major` from it.
-- Testhost 3rd-party BCL comes from `Microsoft.Testing.Platform.MSBuild` 2.5.2 plus net48 binding redirects, not from this nupkg. The adapter csproj references it with `PrivateAssets=none` (NuGet's default `PrivateAssets` would drop build assets from the nuspec) and with **all** assets (`include="All"` in the nuspec) so pack writes a dependency that restores both testhost generation and `Microsoft.Testing.Platform.dll` — an NUnit-only consumer has no other source of the MTP runtime. `RepackBinariesExcludes` keeps those testhost DLLs out of the merged adapter. `DevTools.TestAdapter.Tests` uses `ProjectReference` `PrivateAssets=all` plus a direct Abstractions reference so that graph does not flow into xunit. Other PackageReference / ProjectReference stay `PrivateAssets=all`. Testhost BCL is not packed as files.
+- Testhost 3rd-party BCL comes from `Microsoft.Testing.Platform.MSBuild` 2.5.3 plus net48 binding redirects, not from this nupkg. The adapter csproj references it with `PrivateAssets=none` (NuGet's default `PrivateAssets` would drop build assets from the nuspec) and with **all** assets (`include="All"` in the nuspec) so pack writes a dependency that restores both testhost generation and `Microsoft.Testing.Platform.dll` — an NUnit-only consumer has no other source of the MTP runtime. `RepackBinariesExcludes` keeps those testhost DLLs out of the merged adapter. `DevTools.TestAdapter.Tests` uses `ProjectReference` `PrivateAssets=all` plus a direct Abstractions reference so that graph does not flow into xunit. Other PackageReference / ProjectReference stay `PrivateAssets=all`. Testhost BCL is not packed as files.
 
 ### Pack order (`PackTestAdapterModule`)
 
@@ -103,8 +103,7 @@ stays in `MSTest.MTP` and does not compile-link the in-host session.
                          runtime folder, TestingFramework, MSTest runner, HostName, HostVersion
 3. AssemblyMetadata      devtools.<key> items -> [assembly: AssemblyMetadata] in the testhost
 4. WriteDiscoveryRefs    AfterTargets=Build       $(TargetName).discovery-refs.txt
-5. CheckFrameworkVersion framework package against the runtime manifest
-                         (warning when the framework did not come from its package)
+5. CheckFrameworkPackage TUnit needs the TUnit package (no framework version rule)
 6. CopyFrameworkRuntime  selected framework runtime + manifest + pdb to the output
 ```
 
@@ -154,7 +153,7 @@ off when a `PackageReference`/`GlobalPackageReference` named `Polyfill` or anoth
 In-repo samples `PackageReference` the local nupkg. NUnit/TUnit samples do not
 add `Microsoft.Testing.Platform` themselves; they get testhost generation from
 `RevitDevTool.TestAdapter` → `Microsoft.Testing.Platform.MSBuild`. Pack then
-restore: `dotnet run --project build -- pack nettest` then `dotnet restore` / `dotnet test`
+restore: `dotnet run --project build -- pack nettest` then `dotnet restore` / `dotnet run`
 on `samples/DevTools.*.SampleTests`. `scripts/test-adapter-matrix.ps1` packs
 first, then restore+build+`--list-tests` on net48 / net8 / net10.
 `PackageConsumerTests` still packs into an isolated feed. Both paths cover
@@ -230,37 +229,46 @@ run-nothing filter) and the NUnit runtime rejects any other selection with an
 falls back to the default one, because their MTP uid is also the in-host id, so the
 selection is just the ids the discoverer returned (`Names` are already resolved by
 `Discover`). Their runtimes reject `FrameworkFilter` and `Names` with
-`testing/invalid_request` (does not throw, so the session is not poisoned). MSTest
+`testing/invalid_request` (does not throw, so the session is kept). MSTest
 runs `TestIds` as `--filter-uid` (the MTP node uid from `--list-tests`).
 `[DependsOn]` only orders tests already in the run; both the testhost and
 `MSTestRuntimeSession` add those prerequisites before `--filter-uid`
 ([Framework internals](#framework-internals-reflection)). TUnit's engine pulls
 its own. All three runtimes share `CancellableRuntimeSession`
-(`Testing.Abstractions/Runtime`): a cancel that arrives before the run starts is
-kept as `_pendingCancelRunId`. NUnit keeps asking its runner to `StopRun()` until
-the run ends (the main-thread dispatcher may refuse). MSTest passes the run
-`CancellationToken` on `TestApplicationOptions` into `CreateBuilderAsync`.
-MTP registers that token on the application cancel source. A test body
-already on the host thread is not interrupted.
+(`Testing.Abstractions/Runtime`), which runs one request at a time and stops
+on the request token only. NUnit registers `StopRun()` on the token; the host
+always runs NUnit on the calling thread (the main-thread dispatcher), so the
+stop is armed before the run starts. MSTest passes the token on
+`TestApplicationOptions` into `CreateBuilderAsync`; TUnit passes it to its
+engine. A test body already on the host thread is not interrupted.
 
-`RequestTimeoutSeconds` is the scaled pipe wait (`PerTestTimeout × count`);
-`PerTestTimeoutSeconds` stays per test. Runner stdout is NDJSON
-(`TestRunnerStreamMessage` event lines, then the `TestRunResponse`).
+Timeout: the host must start the run within `PerTestTimeout`. The host sends a
+`started` event once the run begins on its main thread; if it never comes, the
+runner fails with one sentence that names a dialog open in the host as the
+likely cause. After the start, `PerTestTimeout` is the longest gap between
+host events, not a budget scaled by test count. Runner stdout is NDJSON
+(`TestRunnerStreamMessage` event lines in pipe order, then the
+`TestRunResponse`); the adapter waits at most launch + per-test + slack
+between two stdout lines.
 
-Cancel is cooperative first (`Local\DevTools.TestRunner.Cancel.{runId:N}`),
-then process kill if the child is still running. The adapter registers
-`context.CancellationToken` onto `TestRunSession.Cancel` for the duration of
-`session.Run`. `ProcessTestRunnerClient` publishes `_activeProcess` only after
-`Start()`, and `Cancel` must not throw if the process was never started or is
-already disposed. Host `testing/cancel` returns
-`TestCancelResponse.Acknowledged`; unknown `RunId` is `false` and does
-not acknowledge. `TestingRuntimeSessionManager.Cancel` returns `false` when
-the session throws `ObjectDisposedException`. After `testing/hello`,
+Cancel has one path. The adapter maps `context.CancellationToken` to the run's
+cancel event (`Local\DevTools.TestRunner.Cancel.{runId:N}`), then kills the
+runner if it is still running. The runner closes the pipe; the host's pipe
+disconnect cancels the request token that reaches the runtime session. There
+is no `testing/cancel` method. `ProcessTestRunnerClient` publishes
+`_activeProcess` only after `Start()`, and `Cancel` must not throw if the
+process was never started or is already disposed.
+
+Busy: the request handler reserves the host before `testing/run` is queued on
+the host thread. A second `testing/run` meanwhile gets `testing/busy` ("Host
+testing session is busy.") at once. The reservation ends when the run
+completes, fails, or is cancelled by a disconnect. After `testing/hello`,
 TestRunner fails the execute if host/year/framework mismatch or `IsBusy`.
-
 A provider `ArgumentException` (including a rejected NUnit `FrameworkFilter`
-format) is `testing/invalid_request` and does not poison the session. Other
-provider exceptions still poison. An unconstrained run failure (All /
+format) is `testing/invalid_request` and keeps the session. Any other exception
+from a runtime session (not `TestingRuntimeIncompatibleException`, not a cancel
+after disconnect) makes `TestingRuntimeSessionManager` retire that session, so the
+next run builds a new one; the handler reports `testing/provider_failed`. An unconstrained run failure (All /
 FrameworkFilter / Names, so `ResultsForUnreported` is empty) publishes a
 `devtools.testadapter.run` error node instead of a silent empty explorer.
 
@@ -273,12 +281,15 @@ a test the engine leaves out (TUnit `[Explicit]`): it was not run.
 Testhost never loads Autodesk APIs. Host execution stays in the add-in.
 
 `testing/run` is marshaled onto the host idle thread. `ExecuteAsync` must not
-take the pipe-disconnect token (same as pytest `tests/run`). Cancelling that
+take the pipe-disconnect token (same as pytest `tests/run`); the token goes
+only into the run itself (`MarshaledTestRequestHandler.QueueOnHost`). Cancelling that
 dispatcher Task while a test is frozen at a breakpoint leaves idle work
 running and parks later `testing/run` because `ExternalEvent` is still
 pending. Disconnect still cancels the request CTS, but the pipe server does
-not dispose it until in-flight `OnMessageReceived` finishes. `testing/hello`
-resets a Completed/Poisoned session so a new client is not stuck.
+not dispose it until in-flight `OnMessageReceived` finishes. A response over
+`BridgePipeConnection.MaxFrameBytes` (16 MB) is replaced by an error response for
+the same request id ("The response is larger than the pipe limit of 16 MB."), so
+the runner fails at once instead of waiting out its budget.
 
 ### Adapter bootstrap
 
@@ -358,15 +369,32 @@ options (`hostName`, `forceLaunch`, …). `frameworkId` parses to
 
 `OutputGeneration` is the generation policy of every framework, one instance per
 `TestFrameworkId`. It runs `RuntimeCompatChecker.Check` on the user's output, then
-plans a copy of that output, so a stop publishes nothing. Publish prefers
-`Directory.Move` of the staging folder; on net48 that rename often fails with
-`Access to the path is denied` while the tree is still scanned. The store
-retries, then copies files into the shadow directory. Do not treat an
-`IOException` from publish as a poisoned provider failure on the first try.
+plans a copy of that output, so a stop publishes nothing. `ScanOutputDirectory`
+reads each assembly's metadata once and hands the managed identities to the plan
+([0082 §3](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md)).
+
+`TestingGenerationStore.Build` keeps a stamp (relative path, length, last write
+time per file) with the last manifest of each test assembly. An equal stamp with
+the shadow folder still present returns that manifest without reading file
+content. Otherwise `TestingGenerationPublisher.CopyAndHash` copies each file once
+into a staging folder while the same bytes feed the generation id; the sources'
+length and write time are checked again, and a change retries the build (three
+attempts, then the build sentence). The id names an existing shadow folder, or the
+staging folder is published there. Publish prefers `Directory.Move`; on net48 that
+rename often fails with `Access to the path is denied` while the tree is still
+scanned, so it retries, then copies. A file rewritten with the same length and
+write time is not seen as changed.
+
+Generations live in `%TEMP%\DevTools.<Framework>\<pid>-<process start ticks>\<id>`.
+The store removes its own folder when it is disposed (with its `FrameworkProvider`)
+and, at start, the folders of processes that no longer run (pid gone or start time
+different). It never removes a live process's folder. Files a process still holds
+(net48 loaded generations) stay until a later start.
+
 Generation documents live under `Loading/Generation`. Records are
 `TestingGenerationPlan` and `TestingGenerationManifest`.
 `ITestingGenerationPolicy` is its own contract.
-Build and corruption failures are `TestingGenerationException`.
+Build failures are `TestingGenerationBuildException`.
 `TestingGenerationFiles` is the path and membership surface
 (`IsManagedIdentity`, `ScanOutputDirectory`,
 `RequireManagedAssembly`, `GetRelativePath`, `IsVolatileGenerationOutput`).
@@ -374,8 +402,7 @@ Build and corruption failures are `TestingGenerationException`.
 `IsManagedIdentity` is that check minus satellite resource assemblies. The plan
 still copies every other file into the shadow directory.
 `TestingGenerationPlan.ToManifest` resolves that plan into a published
-`TestingGenerationManifest`. `TestingGenerationPublisher` copies the plan,
-hashes it into the generation id, and publishes the shadow directory.
+`TestingGenerationManifest`.
 Each framework registers one `FrameworkProvider` on `ITestFrameworkProvider`
 with an `OutputSessionFactory`. Each provider owns its
 `TestingGenerationStore`. Do not register those kernel types as unkeyed
@@ -383,8 +410,9 @@ singletons from a provider extension.
 
 ### Framework runtimes
 
-Decision: [0060](../../decisions/0060-framework-runtime-shims-ship-with-nettest.md).
-User rules and sentences: [host-testing.md](../../product/host-testing.md#framework-versions).
+Decision: [0060](../../decisions/0060-framework-runtime-shims-ship-with-nettest.md),
+amended by [0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md)
+(no framework version rule). User rules and sentences: [host-testing.md](../../product/host-testing.md#framework-versions).
 
 `DevTools.{NUnit,TUnit,MSTest}.Runtime.dll` ship in the adapter nupkg and reach
 the host through the user's output and the generation copy. The add-in keeps only
@@ -401,18 +429,17 @@ reads it too. `props/TestingRuntime.targets` writes it at build:
   also generates `TestingRuntimeContract`.
 - `version`: the package version the runtime was built against, from the
   `NuGetPackageVersion` of the framework reference (assembly version when that is
-  empty). It is the floor; its major is the supported major. The host reads it with
-  `FrameworkVersion` and compares it with the product version of the user's framework
-  assembly, falling back to the assembly version; a prerelease sorts below its release.
+  empty). It is the "built against" text of the bind failure sentence and nothing
+  else: no check compares it with the user's framework. The host reads the product
+  version of the user's framework assembly (assembly version when empty) for that sentence.
 
 Check order, each stop in one sentence:
 
-1. Build: `CheckFrameworkVersion` in the adapter targets checks the resolved package
-   for another major, a lower version, and a missing `TUnit` package.
+1. Build: `CheckFrameworkPackage` in the adapter targets checks for a missing `TUnit` package.
 2. `testing/hello`: the runner compares the host's range with the manifest. A host
    without the field reads as too old.
 3. Generation: `RuntimeCompatChecker.Check` runs manifest present, ranges overlap,
-   same major, not lower.
+   framework assembly present.
 4. Activation and run: `OutputSessionFactory` activates `manifest.Entry` on the
    user's closure with `bindsAnyVersion` and repeats the check. `RuntimeBindFailure`
    turns a `MissingMemberException`, `TypeLoadException`, `FileNotFoundException`,
@@ -423,7 +450,7 @@ Check order, each stop in one sentence:
    the engine host rethrows the original exception with its stack.
 
 A stop is `TestingRuntimeIncompatibleException`, returned as `ProtocolIncompatible`,
-not `ProviderFailed`, and it does not poison the session. Rejected bind candidates
+not `ProviderFailed`, and it does not retire the session. Rejected bind candidates
 log `managed-candidate-rejected` at Warning.
 
 NUnit static state is per process, so `OutputSessionFactory` takes a function that

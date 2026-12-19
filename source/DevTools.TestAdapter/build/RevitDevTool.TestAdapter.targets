@@ -10,7 +10,7 @@
       2. CheckTestProject      TestingFramework, runtime folder, HostName, HostVersion
       3. AssemblyMetadata      csproj options -> [assembly: AssemblyMetadata("devtools.*")]
       4. WriteDiscoveryRefs    compile-only reference paths for host-free discovery
-      5. CheckFrameworkVersion resolved framework package against the runtime manifest
+      5. CheckFrameworkPackage TUnit needs the TUnit package
       6. CopyFrameworkRuntime  selected framework runtime + manifest + pdb to the output, never a Reference
 
     Nothing here reads the consumer configuration or repo paths. In-repo
@@ -125,6 +125,7 @@
     <AssemblyMetadata Include="devtools.hostName" Value="$(HostName)" />
     <AssemblyMetadata Include="devtools.hostVersion" Value="$(HostVersion)" />
     <AssemblyMetadata Include="devtools.forceLaunch" Value="$(ForceLaunch)" />
+    <AssemblyMetadata Include="devtools.hostPid" Value="$(HostPid)" />
     <AssemblyMetadata Include="devtools.perTestTimeoutSeconds" Value="$(PerTestTimeout)" />
     <AssemblyMetadata Include="devtools.launchTimeoutSeconds" Value="$(LaunchTimeout)" />
     <AssemblyMetadata Include="devtools.runnerPath" Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)..\tools\runner\DevTools.TestRunner.exe'))" />
@@ -152,37 +153,17 @@
     </ItemGroup>
   </Target>
 
-  <!-- 5. Framework package against the runtime manifest. -->
-  <Target Name="CheckFrameworkVersion"
+  <!-- 5. TUnit needs the TUnit package (TUnit.Engine). No framework version rule:
+       a framework member the runtime uses that is gone is named at run time. -->
+  <Target Name="CheckFrameworkPackage"
           AfterTargets="ResolveAssemblyReferences"
-          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(_FrameworkRuntimeName)' != '' And Exists('$(_PackageRuntimeDir)$(_FrameworkRuntimeName).json')">
+          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(TestingFramework)' == 'tunit'">
     <ItemGroup>
-      <_FrameworkPackageReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == '$(_FrameworkPackageId)'" />
-      <_AdapterPackageReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'RevitDevTool.TestAdapter'" />
       <_TUnitEngineReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'TUnit.Engine'" />
     </ItemGroup>
     <Error
-        Condition="'$(TestingFramework)' == 'tunit' And '@(_TUnitEngineReference)' == ''"
+        Condition="'@(_TUnitEngineReference)' == ''"
         Text="RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core." />
-    <PropertyGroup>
-      <_FrameworkPackageVersion>@(_FrameworkPackageReference->'%(NuGetPackageVersion)'->Distinct())</_FrameworkPackageVersion>
-      <_AdapterPackageVersion>@(_AdapterPackageReference->'%(NuGetPackageVersion)'->Distinct())</_AdapterPackageVersion>
-      <_RuntimeManifestText>$([System.IO.File]::ReadAllText('$(_PackageRuntimeDir)$(_FrameworkRuntimeName).json'))</_RuntimeManifestText>
-      <_RuntimeFrameworkName>$([System.Text.RegularExpressions.Regex]::Match($(_RuntimeManifestText), '"framework":\s*"([^"]+)"').Groups[1].Value)</_RuntimeFrameworkName>
-      <_RuntimeFloor>$([System.Text.RegularExpressions.Regex]::Match($(_RuntimeManifestText), '"version":\s*"([^"]+)"').Groups[1].Value)</_RuntimeFloor>
-      <_RuntimeFloorMajor>$(_RuntimeFloor.Split('.')[0])</_RuntimeFloorMajor>
-      <_RuntimeFloorDisplay>$([System.Text.RegularExpressions.Regex]::Replace('$(_RuntimeFloor)', '^(\d+\.\d+\.\d+)\.0$', '$1'))</_RuntimeFloorDisplay>
-      <_FrameworkPackageMajor Condition="'$(_FrameworkPackageVersion)' != ''">$(_FrameworkPackageVersion.Split('.')[0])</_FrameworkPackageMajor>
-    </PropertyGroup>
-    <Warning
-        Condition="'$(_FrameworkPackageVersion)' == ''"
-        Text="$(_RuntimeFrameworkName) did not resolve from the $(_FrameworkPackageId) package, so RevitDevTool.TestAdapter checks its version when tests run." />
-    <Error
-        Condition="'$(_FrameworkPackageVersion)' != '' And '$(_FrameworkPackageMajor)' != '$(_RuntimeFloorMajor)'"
-        Text="$(_RuntimeFrameworkName) $(_FrameworkPackageVersion) is not supported by RevitDevTool.TestAdapter $(_AdapterPackageVersion) (built for $(_RuntimeFrameworkName) $(_RuntimeFloorMajor).x). Update RevitDevTool.TestAdapter to a version for $(_RuntimeFrameworkName) $(_FrameworkPackageMajor)." />
-    <Error
-        Condition="'$(_FrameworkPackageVersion)' != '' And '$(_FrameworkPackageMajor)' == '$(_RuntimeFloorMajor)' And $([MSBuild]::VersionLessThan('$(_FrameworkPackageVersion)', '$(_RuntimeFloor)'))"
-        Text="$(_RuntimeFrameworkName) $(_FrameworkPackageVersion) is older than the $(_RuntimeFloorDisplay) that RevitDevTool.TestAdapter $(_AdapterPackageVersion) was built against. Update $(_RuntimeFrameworkName) to $(_RuntimeFloorDisplay) or later." />
   </Target>
 
   <!-- 6. Framework runtime + manifest + pdb to the output. -->

@@ -38,15 +38,38 @@ internal sealed class NUnitIdentityIndex
         new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<TestDiscoveredTest>> _groups =
         new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TestDiscoveredTest> _byTestId =
+        new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<int>> _publishedByName =
+        new(StringComparer.Ordinal);
+    private readonly List<TestDiscoveredTest> _published = [];
 
     private NUnitIdentityIndex(IReadOnlyList<TestDiscoveredTest> leaves)
     {
         Leaves = leaves;
         foreach (var test in leaves)
+        {
             Index(test);
+            Publish(test);
+        }
     }
 
     public IReadOnlyList<TestDiscoveredTest> Leaves { get; }
+
+    /// <summary>First leaf of each non-blank TestId, in discovery order.</summary>
+    public IReadOnlyList<TestDiscoveredTest> PublishedLeaves => _published;
+
+    public TestDiscoveredTest? FindByTestId(string testId) =>
+        _byTestId.TryGetValue(testId, out var leaf) ? leaf : null;
+
+    /// <summary>Positions in <see cref="PublishedLeaves"/> whose identity equals the result, ascending.</summary>
+    public IReadOnlyList<int> PublishedLeavesIdentifiedBy(TestCaseResult result)
+    {
+        var positions = new SortedSet<int>();
+        AddPublished(positions, result.TestId);
+        AddPublished(positions, result.FullName);
+        return positions.ToList();
+    }
 
     public static NUnitIdentityIndex Build(IReadOnlyList<TestDiscoveredTest>? leaves) =>
         new(leaves ?? []);
@@ -78,16 +101,6 @@ internal sealed class NUnitIdentityIndex
             : NUnitIdentityHit.Unknown;
     }
 
-    public bool ExactIdentity(TestDiscoveredTest leaf, TestCaseResult result) =>
-        Identifies(leaf.TestId, leaf.FullName, result.TestId)
-        || Identifies(leaf.TestId, leaf.FullName, result.FullName);
-
-    public bool HostMatches(TestDiscoveredTest leaf, TestCaseResult result) =>
-        ExactIdentity(leaf, result)
-        || NUnitCollapsedSelection.Matches(leaf.TestId, result.TestId, result.FullName, result.ParentTestId)
-        || (leaf.FullName is { Length: > 0 }
-            && NUnitCollapsedSelection.Matches(leaf.FullName, result.TestId, result.FullName, result.ParentTestId));
-
     private void Index(TestDiscoveredTest test)
     {
         if (string.IsNullOrWhiteSpace(test.TestId))
@@ -100,6 +113,42 @@ internal sealed class NUnitIdentityIndex
 
         AddGroup(NUnitTestNameParser.GroupKey(
             test.TestId, test.MethodName, test.TypeName, test.Namespace), test);
+    }
+
+    private void Publish(TestDiscoveredTest test)
+    {
+        if (string.IsNullOrWhiteSpace(test.TestId) || !_byTestId.TryAdd(test.TestId, test))
+            return;
+
+        var position = _published.Count;
+        _published.Add(test);
+        AddPublishedName(test.TestId, position);
+        AddPublishedName(test.FullName, position);
+    }
+
+    private void AddPublishedName(string? name, int position)
+    {
+        if (name is not { Length: > 0 })
+            return;
+
+        var key = Canonicalize(name);
+        if (!_publishedByName.TryGetValue(key, out var positions))
+        {
+            positions = [];
+            _publishedByName[key] = positions;
+        }
+
+        if (positions.Count == 0 || positions[^1] != position)
+            positions.Add(position);
+    }
+
+    private void AddPublished(SortedSet<int> positions, string? name)
+    {
+        if (name is not { Length: > 0 })
+            return;
+
+        if (_publishedByName.TryGetValue(Canonicalize(name), out var found))
+            positions.UnionWith(found);
     }
 
     private bool TryExact(string uid, out TestDiscoveredTest test) =>
@@ -143,4 +192,100 @@ internal sealed class NUnitIdentityIndex
                 yield return id;
         }
     }
+}
+
+/// <summary>
+/// Host results of one fold, keyed once by canonical identity so a leaf finds its results
+/// by lookup. A stub id (<c>Class.Method</c>) also scans the results that start with its
+/// class before the full pattern runs, so the answers equal matching each result against the leaf one by one.
+/// </summary>
+internal sealed class NUnitHostResults
+{
+    private readonly IReadOnlyList<TestCaseResult> _results;
+    private readonly Dictionary<string, List<int>> _byIdOrName = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<int>> _byParent = new(StringComparer.Ordinal);
+
+    public NUnitHostResults(IReadOnlyList<TestCaseResult> results)
+    {
+        _results = results;
+        for (var i = 0; i < results.Count; i++)
+        {
+            Add(_byIdOrName, results[i].TestId, i);
+            Add(_byIdOrName, results[i].FullName, i);
+            Add(_byParent, results[i].ParentTestId, i);
+        }
+    }
+
+    public IReadOnlyList<int> ForLeaf(TestDiscoveredTest leaf)
+    {
+        var hits = new SortedSet<int>();
+        AddExact(hits, leaf.TestId);
+        AddExact(hits, leaf.FullName);
+        AddCollapsed(hits, leaf.TestId);
+        if (leaf.FullName is { Length: > 0 })
+            AddCollapsed(hits, leaf.FullName);
+        return hits.ToList();
+    }
+
+    public bool HasCollapsedMatch(string requestedId)
+    {
+        var hits = new SortedSet<int>();
+        AddCollapsed(hits, requestedId);
+        return hits.Count > 0;
+    }
+
+    private static void Add(Dictionary<string, List<int>> map, string? name, int position)
+    {
+        if (name is not { Length: > 0 })
+            return;
+
+        var key = Canonicalize(name);
+        if (!map.TryGetValue(key, out var positions))
+        {
+            positions = [];
+            map[key] = positions;
+        }
+
+        if (positions.Count == 0 || positions[^1] != position)
+            positions.Add(position);
+    }
+
+    private void AddExact(SortedSet<int> hits, string? name)
+    {
+        if (name is not { Length: > 0 })
+            return;
+
+        if (_byIdOrName.TryGetValue(Canonicalize(name), out var found))
+            hits.UnionWith(found);
+    }
+
+    private void AddCollapsed(SortedSet<int> hits, string? requestedId)
+    {
+        if (string.IsNullOrWhiteSpace(requestedId))
+            return;
+
+        var key = Canonicalize(requestedId!.Trim());
+        if (key.Length > 0)
+        {
+            if (_byIdOrName.TryGetValue(key, out var named))
+                hits.UnionWith(named);
+            if (_byParent.TryGetValue(key, out var parented))
+                hits.UnionWith(parented);
+        }
+
+        if (NUnitCollapsedSelection.ExpansionPrefix(requestedId) is not { } prefix)
+            return;
+
+        for (var i = 0; i < _results.Count; i++)
+        {
+            var result = _results[i];
+            if (!StartsWith(result.TestId, prefix) && !StartsWith(result.FullName, prefix))
+                continue;
+            if (NUnitCollapsedSelection.Matches(requestedId, result.TestId, result.FullName, result.ParentTestId))
+                hits.Add(i);
+        }
+    }
+
+    private static bool StartsWith(string? value, string prefix) =>
+        value is not null && value.StartsWith(prefix, StringComparison.Ordinal);
 }

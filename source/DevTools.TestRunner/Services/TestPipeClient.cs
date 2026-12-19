@@ -8,12 +8,11 @@ namespace DevTools.TestRunner.Services;
 
 public sealed class TestPipeClient : IAsyncDisposable
 {
-    private static readonly TimeSpan CancelSendTimeout = TimeSpan.FromSeconds(2);
 
     private readonly BridgePipeConnection _connection;
     private readonly Stream? _pipe;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<BridgeMessage>> _pending = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<Guid, IProgress<TestEvent>> _runProgress = new();
+    private readonly ConcurrentDictionary<Guid, Action<TestEvent>> _runEvents = new();
     private volatile bool _disconnected;
 
     private TestPipeClient(Stream? pipe, BridgePipeConnection connection)
@@ -56,9 +55,8 @@ public sealed class TestPipeClient : IAsyncDisposable
                 JsonSerializer.SerializeToElement(
                     new TestHelloRequest(frameworkId, TestingProtocol.Sender),
                     TestingJsonContext.Default.TestHelloRequest)),
-            progress: null,
+            onEvent: null,
             runId: null,
-            onWritten: null,
             ct).ConfigureAwait(false);
 
         var hello = response.Result!.Value.Deserialize(TestingJsonContext.Default.TestHelloResponse)
@@ -70,73 +68,54 @@ public sealed class TestPipeClient : IAsyncDisposable
         return hello;
     }
 
-    public Task<TestRunResponse> RunAsync(
+    /// <summary>
+    /// Sends <c>testing/run</c>. <paramref name="onEvent"/> runs on the read loop, in pipe
+    /// order, so every event is handled before the response completes the call.
+    /// </summary>
+    public async Task<TestRunResponse> RunAsync(
         TestRunRequest request,
-        IProgress<TestEvent>? progress,
-        CancellationToken ct = default) =>
-        SendRunAsync(request, progress, ct);
-
-    public Task CancelAsync(Guid runId, CancellationToken ct = default) =>
-        SendCancelAsync(runId, ct);
-
-    private async Task<TestRunResponse> SendRunAsync(
-        TestRunRequest request,
-        IProgress<TestEvent>? progress,
-        CancellationToken ct)
+        Action<TestEvent>? onEvent,
+        CancellationToken ct = default)
     {
         var requestId = CreateRequestId("run");
-        var runRequestSent = false;
-
-        try
-        {
-            var response = await SendCoreAsync(
+        var response = await SendCoreAsync(
+            requestId,
+            BridgeMessage.Request(
                 requestId,
-                BridgeMessage.Request(
-                    requestId,
-                    TestingProtocol.Run,
-                    JsonSerializer.SerializeToElement(request, TestingJsonContext.Default.TestRunRequest)),
-                progress,
-                request.RunId,
-                () => runRequestSent = true,
-                ct).ConfigureAwait(false);
+                TestingProtocol.Run,
+                JsonSerializer.SerializeToElement(request, TestingJsonContext.Default.TestRunRequest)),
+            onEvent,
+            request.RunId,
+            ct).ConfigureAwait(false);
 
-            return response.Result!.Value.Deserialize(TestingJsonContext.Default.TestRunResponse)
-                ?? throw new InvalidOperationException("Empty testing run response.");
-        }
-        catch (OperationCanceledException) when (runRequestSent)
-        {
-            await TrySendCancelBestEffortAsync(request.RunId).ConfigureAwait(false);
-            throw;
-        }
+        return response.Result!.Value.Deserialize(TestingJsonContext.Default.TestRunResponse)
+            ?? throw new InvalidOperationException("Empty testing run response.");
     }
-
     private async Task<BridgeMessage> SendCoreAsync(
         string id,
         BridgeMessage request,
-        IProgress<TestEvent>? progress,
+        Action<TestEvent>? onEvent,
         Guid? runId,
-        Action? onWritten,
         CancellationToken ct)
     {
         var waiter = new TaskCompletionSource<BridgeMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pending.TryAdd(id, waiter))
             throw new InvalidOperationException($"Duplicate test pipe request id '{id}'.");
 
-        if (runId is { } progressRun && progress is not null)
-            _runProgress[progressRun] = progress;
+        if (runId is { } eventRun && onEvent is not null)
+            _runEvents[eventRun] = onEvent;
 
         try
         {
             ThrowIfDisconnected();
             await _connection.WriteAsync(request, ct).ConfigureAwait(false);
-            onWritten?.Invoke();
             return await waiter.Task.WaitAsync(ct).ConfigureAwait(false);
         }
         finally
         {
             _pending.TryRemove(id, out _);
             if (runId is { } activeRun)
-                _runProgress.TryRemove(activeRun, out _);
+                _runEvents.TryRemove(activeRun, out _);
         }
     }
 
@@ -174,37 +153,10 @@ public sealed class TestPipeClient : IAsyncDisposable
         if (testingEvent is null)
             return true;
 
-        if (_runProgress.TryGetValue(testingEvent.RunId, out var progress))
-            progress.Report(testingEvent);
+        if (_runEvents.TryGetValue(testingEvent.RunId, out var onEvent))
+            onEvent(testingEvent);
 
         return true;
-    }
-
-    private async Task TrySendCancelBestEffortAsync(Guid runId)
-    {
-        try
-        {
-            await SendCancelAsync(runId, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch
-        {
-            // Best effort only.
-        }
-    }
-
-    private async Task SendCancelAsync(Guid runId, CancellationToken ct)
-    {
-        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeoutCts.CancelAfter(CancelSendTimeout);
-
-        await _connection.WriteAsync(
-            BridgeMessage.Request(
-                CreateRequestId("cancel"),
-                TestingProtocol.Cancel,
-                JsonSerializer.SerializeToElement(
-                    new TestCancelRequest(runId),
-                    TestingJsonContext.Default.TestCancelRequest)),
-            timeoutCts.Token).ConfigureAwait(false);
     }
 
     private void OnDisconnected()

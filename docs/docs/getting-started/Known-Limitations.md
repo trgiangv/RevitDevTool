@@ -26,7 +26,7 @@ Things RevitDevTool does not do, or does only under certain conditions, and what
 | --- | --- |
 | IronPython tests (`test_*_ipy.py`) use unittest semantics: no pytest fixtures and no PEP 723 dependency install | Use CPython tests when you need fixtures or packages |
 | One pytest run cannot mix a CPython and an IronPython `conftest.py` tree | Run them as separate pytest sessions against the same host |
-| Tests in one host instance do not run in parallel, because host API calls run on the main thread | Run slow suites in separate hosts if you need parallelism |
+| Tests in one host instance do not run in parallel, because host API calls run on the main thread. A second .NET run while one is in progress is refused with `Host testing session is busy.` | Run slow suites in separate hosts if you need parallelism |
 
 ## AI tools
 

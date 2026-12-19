@@ -106,7 +106,7 @@ The full list is in [MCP Protocol](/docs/mcp/MCP-Protocol).
 
 - Add the `RevitDevTool.TestAdapter` package, `0.3.0` or later, and pin NUnit, TUnit, or MSTest yourself. The add-in
   ships no test framework.
-- The adapter needs the add-in `4.0.0-beta.8` or later and the .NET 10 runtime on the machine that runs `dotnet test`.
+- The adapter needs the add-in `4.0.0-beta.8` or later and the .NET 10 runtime on the machine that runs the tests. Run them with `dotnet run --project <proj>`.
 - If a project already uses an adapter from `0.0.1` to `0.2.0` with a 4 beta, move it to `0.3.0` and add the
   framework package it runs.
 - Start with [Testing Overview](/docs/testing/Testing-Overview).

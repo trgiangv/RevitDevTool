@@ -20,6 +20,10 @@
         <PackageReference Include="FlaUI.UIA3" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(TargetFramework)' == 'net8.0-windows'">
+        <PackageReference Include="System.Text.Json" />
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\source\DevTools.UI\DevTools.UI.csproj" />
     </ItemGroup>

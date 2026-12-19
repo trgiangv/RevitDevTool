@@ -59,7 +59,7 @@ public sealed class BridgeHandlerRegistrationTests
         Assert.Contains(PytestBridgeMethods.IpyTestsRun, methods, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(TestingProtocol.Hello, methods, StringComparer.OrdinalIgnoreCase);
         Assert.Contains(TestingProtocol.Run, methods, StringComparer.OrdinalIgnoreCase);
-        Assert.Contains(TestingProtocol.Cancel, methods, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain("testing/cancel", methods, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("testing/discover", methods, StringComparer.OrdinalIgnoreCase);
         Assert.AreEqual(methods.Count, methods.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
@@ -97,10 +97,8 @@ public sealed class BridgeHandlerRegistrationTests
                 FrameworkId,
                 null,
                 Array.Empty<TestCaseResult>(),
-                TestCancellationState.None,
+                false,
                 null,
                 null);
-
-        public bool Cancel(Guid runId) => false;
     }
 }

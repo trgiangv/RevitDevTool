@@ -49,7 +49,7 @@ public sealed class TestingProtocolGoldenTests
             ["  spaced id  ", "xunit.v3://method/Theory(input: 1)/0"]);
         var invocation = new TestRunExecute(
             TestingProtocol.Sender,
-            new TestHostOptions("Revit", "2025", true, 60, 180, DebugParentPid: 4242),
+            new TestHostOptions("Revit", "2025", false, 60, 180, DebugParentPid: 4242, HostPid: 3400),
             request);
         var json = JsonSerializer.Serialize(invocation, TestingJsonContext.Default.TestRunExecute);
         var roundTrip = JsonSerializer.Deserialize(json, TestingJsonContext.Default.TestRunExecute);
@@ -61,17 +61,15 @@ public sealed class TestingProtocolGoldenTests
         Assert.AreEqual("Revit", roundTrip.Host.HostName);
         Assert.AreEqual(60, roundTrip.Host.PerTestTimeoutSeconds);
         Assert.AreEqual(4242, roundTrip.Host.DebugParentPid);
+        Assert.AreEqual(3400, roundTrip.Host.HostPid);
         Assert.Contains("\"run_id\":\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("testing/discover", json, StringComparison.Ordinal);
     }
 
     [TestMethod]
-    [DataRow(TestCancellationState.None)]
-    [DataRow(TestCancellationState.Requested)]
-    [DataRow(TestCancellationState.Acknowledged)]
-    [DataRow(TestCancellationState.Completed)]
-    [DataRow(TestCancellationState.Poisoned)]
-    public void Event_and_response_round_trip_every_cancellation_state(TestCancellationState state)
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Event_and_response_round_trip(bool cancelled)
     {
         var result = new TestCaseResult(
             "opaque-id",
@@ -86,17 +84,16 @@ public sealed class TestingProtocolGoldenTests
             [new TestAttachment("C:\\temp\\log.txt", "trace")]);
         var testingEvent = new TestEvent(
             SampleRunId,
-            TestEventKinds.Cancellation,
+            TestEventKinds.Case,
             result,
-            state.ToString(),
-            result.Attachments[0],
-            state);
+            "message",
+            result.Attachments[0]);
         var response = new TestRunResponse(
             SampleRunId,
             TestFrameworkId.TUnit,
             "gen-1",
             [result],
-            state,
+            cancelled,
             "future-provider/runtime_restart_required",
             "restart");
 
@@ -106,13 +103,13 @@ public sealed class TestingProtocolGoldenTests
         var responseRoundTrip = JsonSerializer.Deserialize(responseJson, TestingJsonContext.Default.TestRunResponse);
 
         Assert.IsNotNull(eventRoundTrip);
-        Assert.AreEqual(state, eventRoundTrip.CancellationState);
         Assert.AreEqual("opaque-id", eventRoundTrip.Case?.TestId);
         Assert.IsNotNull(responseRoundTrip);
-        Assert.AreEqual(state, responseRoundTrip.CancellationState);
+        Assert.AreEqual(cancelled, responseRoundTrip.Cancelled);
         Assert.AreEqual("gen-1", responseRoundTrip.GenerationId);
         Assert.AreEqual("future-provider/runtime_restart_required", responseRoundTrip.DiagnosticCode);
-        Assert.Contains("cancellation_state", eventJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("cancellation_state", eventJson, StringComparison.Ordinal);
+        Assert.Contains("\"cancelled\":" + (cancelled ? "true" : "false"), responseJson, StringComparison.Ordinal);
     }
 
     [TestMethod]
@@ -121,7 +118,6 @@ public sealed class TestingProtocolGoldenTests
 #pragma warning disable MSTEST0032 // const endpoint names document the transport contract.
         Assert.AreEqual("testing/hello", TestingProtocol.Hello);
         Assert.AreEqual("testing/run", TestingProtocol.Run);
-        Assert.AreEqual("testing/cancel", TestingProtocol.Cancel);
         Assert.AreEqual("testing/progress", TestingProtocol.Progress);
 #pragma warning restore MSTEST0032
 

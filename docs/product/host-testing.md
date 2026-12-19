@@ -17,8 +17,12 @@ NUnit-specific bridge protocol are not part of the supported product on
   [Framework versions](#framework-versions). Package props set
   `OutputType=Exe`. Declare `HostName`, `HostVersion`, optional `ForceLaunch`,
   `PerTestTimeout`, `LaunchTimeout`. `ForceLaunch=true` always starts a new host
-  (skip reuse). `PerTestTimeout` is the per-test budget after the host is ready; `testing/run`
-  pipe wait = budget × test count. `LaunchTimeout` waits for the host pipe after
+  (skip reuse). Without it the run reuses the oldest matching host process; the
+  `--pid <n>` option (or `HostPid`) runs in that one host process and never
+  launches. The host must start the run within `PerTestTimeout`; otherwise the run
+  fails with a sentence that names a dialog open in the host as the likely cause.
+  After the start, `PerTestTimeout` is the longest wait between two host events.
+  `LaunchTimeout` waits for the host pipe after
   process start. `TestingFramework` (`nunit` default, `tunit` or `mstest`
   opt-in) overrides the in-host engine without changing the NuGet. An `mstest`
   project uses `Sdk="MSTest.Sdk"`, or `Microsoft.NET.Sdk` with
@@ -30,19 +34,16 @@ NUnit-specific bridge protocol are not part of the supported product on
   `devtools` key in a `testconfig.json` beside the csproj overrides the csproj
   value for that key; author that file for `platformOptions` too. No
   `.runsettings`.
-- The machine that runs `dotnet test` needs the .NET 10 runtime or later: the
+- The machine that runs the tests needs the .NET 10 runtime or later: the
   package's `DevTools.TestRunner.exe` (under `tools/runner`) is framework-dependent
   and rolls forward to newer majors. Without it a run fails with
   "RevitDevTool.TestAdapter needs the .NET 10 runtime or later." A run always
   uses the package's runner; nothing overrides it.
-- `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in
-  `global.json`. Put that runner on the **repo root** when every `dotnet test`
-  project in the tree is MTP, or when the only VSTest leftover is isolated with
-  a nested `"runner": "VSTest"` (this repo: `samples/ricaun.NUnit.SampleTests`).
-  Scope MTP next to the test project only when many VSTest/`dotnet test` projects
-  still share the tree. Nearest `global.json` replaces the whole file (include
-  `sdk` in the nested file). `dotnet test` from a folder uses that cwd's file,
-  not the `--project` path.
+- Run tests with `dotnet run --project <proj> [-c <Config>] [-- <MTP options>]`, or the
+  built exe. No `global.json` key is needed, and the IDE Test Explorer is
+  unchanged. A consumer may still use `dotnet test` by adding
+  `"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`. Host test
+  projects run one after another, because a second runner meets a busy host.
 - Do not set `<RuntimeIdentifier>` on the test project. The package uses
   `OutputType=Exe`. A RID on net8 / net10 (Revit 2025+) nests testhost
   output under `win-x64`, which Test Explorer can bind instead of the
@@ -59,13 +60,13 @@ NUnit-specific bridge protocol are not part of the supported product on
 
 The framework in your test output is the copy that runs inside the host. The
 add-in ships no framework and no framework version. The adapter was built against
-one version of each framework: the baseline, listed in the
-[adapter README](../../source/DevTools.TestAdapter/README.md).
+one version of each framework, listed in the
+[adapter README](../../source/DevTools.TestAdapter/README.md). That version is
+only the "built against" text of the bind failure sentence below.
 
-- You may use the baseline or any newer version with the same major. A framework
-  update needs no add-in or adapter update, unless it changed an API the adapter
-  uses.
-- A lower version or another major is an error.
+- No framework version rule: any version of the framework you reference runs. A
+  framework update needs no add-in or adapter update, unless it changed an API the
+  adapter uses.
 - `TestingFramework=tunit` needs the `TUnit` package; `TUnit.Core` alone is not
   enough.
 - NUnit is one copy per host process. To run another NUnit version, restart the
@@ -77,15 +78,14 @@ name of the host, such as Revit or Civil 3D.
 
 | Case | When | Sentence |
 |---|---|---|
-| Another major | Build, run | `<Framework> <found> is not supported by RevitDevTool.TestAdapter <v> (built for <Framework> <major>.x). Update RevitDevTool.TestAdapter to a version for <Framework> <found major>.` |
-| Below the baseline | Build, run | `<Framework> <found> is older than the <baseline> that RevitDevTool.TestAdapter <v> was built against. Update <Framework> to <baseline> or later.` |
 | No `TUnit` package | Build | `RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core.` |
 | Adapter too old for the add-in | Run | `RevitDevTool.TestAdapter <v> is not compatible with RevitDevTool <v>. Update RevitDevTool.TestAdapter to the latest version.` |
 | Add-in and adapter ranges do not overlap | Run | `<A> is not compatible with <B>. <update message of the older side>` ([0055](../decisions/0055-product-version-wire-contracts-and-satellite-compatibility.md)) |
-| A newer framework changed an API the adapter uses | Run | `<Framework> <found> changed an API that RevitDevTool.TestAdapter <v> uses (built against <baseline>). Update RevitDevTool.TestAdapter, or use <Framework> <baseline>.` |
+| A newer framework changed an API the adapter uses | Run | `<Framework> <found> changed an API that RevitDevTool.TestAdapter <v> uses (built against <built-against>). Update RevitDevTool.TestAdapter, or use <Framework> <built-against>.` |
 | Second NUnit version in one host process | Run | `<Host> has NUnit <loaded> loaded from an earlier run. Restart <Host> to run tests with NUnit <requested>.` |
 
-Decision: [0060](../decisions/0060-framework-runtime-shims-ship-with-nettest.md).
+Decision: [0060](../decisions/0060-framework-runtime-shims-ship-with-nettest.md),
+amended by [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md).
 
 ## Discovery
 
@@ -154,13 +154,15 @@ Decision: [0060](../decisions/0060-framework-runtime-shims-ship-with-nettest.md)
 
 ## Run
 
-- Host launch/reuse only after execution request (`testing/hello`, `testing/run`,
-  `testing/cancel`). Cancel or launch timeout kills only a host this run spawned
+- Host launch/reuse only after execution request (`testing/hello`, `testing/run`).
+  Cancel closes the runner's pipe, which stops the run in the host. Cancel or launch timeout kills only a host this run spawned
   (not a reused instance). Visual Studio Stop Debugging during that wait cancels
   when the testhost PID (`--debug-parent-pid`) exits, then kills the in-flight
   host. Cancel while a breakpoint is hit in the reused host does not free the
-  idle thread until you Continue (or detach). The next `testing/hello` starts a
-  new session; it does not inherit a poisoned cancel from the dropped client.
+  idle thread until you Continue (or detach). The host keeps no cancel state
+  between clients. A second run while one is in progress fails at once with
+  "Host testing session is busy." A run whose framework session failed leaves no session
+  behind: the next run builds a new one.
 - Visual Studio Test Explorer **Debug** attaches the testhost; Runner then
   EnvDTE-attaches that Visual Studio instance to the Autodesk host
   ([0025](../decisions/0025-runner-owned-visual-studio-host-attach.md)). Rider
@@ -203,10 +205,8 @@ use NUnit attributes because NUnit is the default engine.
 It is not the product contract — do not use it as the verify path, and do not
 try to make it MTP.
 
-Run the generated test executable or use the Microsoft.Testing.Platform
-`dotnet test`/IDE surface. This repo puts the MTP runner on the root
-`global.json`; `samples/ricaun.NUnit.SampleTests` overrides with `"runner":
-"VSTest"` and must be run from that folder. The adapter copies the selected
+Run the generated test executable, `dotnet run --project`, or the IDE Test Explorer.
+`samples/ricaun.NUnit.SampleTests` is the only VSTest project. The adapter copies the selected
 sibling (`DevTools.NUnit.MTP.dll`, `DevTools.TUnit.MTP.dll`, or
 `DevTools.MSTest.MTP.dll`) next to the test exe. Consumers reference the
 framework package; they do not add that sibling as a ProjectReference.

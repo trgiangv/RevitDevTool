@@ -8,6 +8,9 @@ public sealed record TestingGenerationPlan(
     IReadOnlyList<(string SourcePath, string RelativePath)> Files,
     string RuntimeAssemblyRelativePath)
 {
+    /// <summary>Relative paths of the managed identities, when the policy already read them.</summary>
+    public IReadOnlyCollection<string>? ManagedRelativePaths { get; init; }
+
     public void ValidateShape()
     {
         if (!Enum.IsDefined(FrameworkId))
@@ -47,8 +50,9 @@ public sealed record TestingGenerationPlan(
             shadowDirectory,
             Resolve(sourceFile.RelativePath),
             Resolve(RuntimeAssemblyRelativePath),
-            Files.Where(file => TestingGenerationFiles.IsManagedIdentity(file.SourcePath))
-                .Select(file => Resolve(file.RelativePath))
+            (ManagedRelativePaths ?? Files.Where(file => TestingGenerationFiles.IsManagedIdentity(file.SourcePath))
+                    .Select(file => file.RelativePath))
+                .Select(Resolve)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToList());
 

@@ -85,7 +85,7 @@ public sealed class RequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Bad_argument_does_not_poison()
+    public async Task Bad_argument_allows_next_run()
     {
         var handler = CreateHandler(out var provider);
         provider.RunException = new ArgumentException("bad filter");
@@ -100,7 +100,6 @@ public sealed class RequestHandlerTests
 
         Assert.IsTrue(failed.IsError);
         Assert.AreEqual(TestingErrorCodes.InvalidRequest, failed.ErrorDetail!.Code);
-        Assert.AreNotEqual(TestCancellationState.Poisoned, handler.CancellationState);
 
         provider.RunException = null;
         var run = await Handle(
@@ -114,7 +113,7 @@ public sealed class RequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Runtime_stop_does_not_poison()
+    public async Task Runtime_stop_allows_next_run()
     {
         var handler = CreateHandler(out var provider);
         const string sentence = "NUnit is older than what the adapter needs.";
@@ -131,10 +130,9 @@ public sealed class RequestHandlerTests
         Assert.IsTrue(failed.IsError);
         Assert.AreEqual(TestingErrorCodes.ProtocolIncompatible, failed.ErrorDetail!.Code);
         Assert.AreEqual(sentence, failed.ErrorMessage);
-        Assert.AreNotEqual(TestCancellationState.Poisoned, handler.CancellationState);
 
         provider.RunException = null;
-        provider.OnRun = request => new TestRunResponse(request.RunId, request.FrameworkId, "gen", [], TestCancellationState.None, null, null);
+        provider.OnRun = request => new TestRunResponse(request.RunId, request.FrameworkId, "gen", [], false, null, null);
         var next = await Handle(
             handler,
             "2",
@@ -147,7 +145,7 @@ public sealed class RequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Provider_exception_poisons_session()
+    public async Task Provider_failure_allows_next_run()
     {
         var handler = CreateHandler(out var provider);
         provider.RunException = new InvalidOperationException("provider crashed");
@@ -162,49 +160,11 @@ public sealed class RequestHandlerTests
 
         Assert.IsTrue(failed.IsError);
         Assert.AreEqual(TestingErrorCodes.ProviderFailed, failed.ErrorDetail!.Code);
-        Assert.AreEqual(TestCancellationState.Poisoned, handler.CancellationState);
-
-        var poisoned = await Handle(
-            handler,
-            "2",
-            TestingProtocol.Run,
-            JsonSerializer.SerializeToElement(
-                CreateRunRequest(),
-                TestingJsonContext.Default.TestRunRequest));
-
-        Assert.IsTrue(poisoned.IsError);
-        Assert.AreEqual(TestingErrorCodes.SessionPoisoned, poisoned.ErrorDetail!.Code);
-    }
-
-    [TestMethod]
-    public async Task Hello_resets_poisoned_session()
-    {
-        var handler = CreateHandler(out var provider);
-        provider.RunException = new InvalidOperationException("provider crashed");
-
-        await Handle(
-            handler,
-            "1",
-            TestingProtocol.Run,
-            JsonSerializer.SerializeToElement(
-                CreateRunRequest(),
-                TestingJsonContext.Default.TestRunRequest));
-        Assert.AreEqual(TestCancellationState.Poisoned, handler.CancellationState);
 
         provider.RunException = null;
-        var hello = await Handle(
-            handler,
-            "2",
-            TestingProtocol.Hello,
-            JsonSerializer.SerializeToElement(
-                new TestHelloRequest(TestFrameworkId.NUnit, TestingProtocol.Sender),
-                TestingJsonContext.Default.TestHelloRequest));
-        Assert.IsFalse(hello.IsError);
-        Assert.AreEqual(TestCancellationState.None, handler.CancellationState);
-
         var run = await Handle(
             handler,
-            "3",
+            "2",
             TestingProtocol.Run,
             JsonSerializer.SerializeToElement(
                 CreateRunRequest(),
@@ -213,7 +173,7 @@ public sealed class RequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Client_disconnect_does_not_poison()
+    public async Task Client_disconnect_allows_next_run()
     {
         var handler = CreateHandler(out var provider);
         provider.RunException = new OperationCanceledException();
@@ -230,7 +190,6 @@ public sealed class RequestHandlerTests
 
         Assert.IsTrue(cancelled.IsError);
         Assert.AreEqual(IpcErrorCodes.InternalError, cancelled.ErrorDetail!.Code);
-        Assert.AreNotEqual(TestCancellationState.Poisoned, handler.CancellationState);
 
         provider.RunException = null;
         var run = await Handle(
@@ -244,29 +203,50 @@ public sealed class RequestHandlerTests
     }
 
     [TestMethod]
-    public async Task Cancel_acknowledges_through_provider()
+    public async Task Run_reserved_before_queue_makes_second_run_busy()
     {
-        var handler = CreateHandler(out var provider);
-        var runId = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-        Guid? cancelled = null;
-        provider.OnCancel = id =>
-        {
-            cancelled = id;
-            return true;
-        };
-
-        var response = await Handle(handler,
+        var handler = CreateHandler(out _);
+        var queued = new TaskCompletionSource<Func<BridgeMessage>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = handler.HandleRunAsync(
             "1",
-            TestingProtocol.Cancel,
-            JsonSerializer.SerializeToElement(
-                new TestCancelRequest(runId),
-                TestingJsonContext.Default.TestCancelRequest));
+            RunParams(),
+            async run =>
+            {
+                queued.SetResult(run);
+                await release.Task;
+                return run();
+            },
+            CancellationToken.None);
 
-        Assert.IsFalse(response.IsError);
-        Assert.AreEqual(runId, cancelled);
-        Assert.AreEqual(TestCancellationState.Acknowledged, handler.CancellationState);
+        var second = await Handle(handler, "2", TestingProtocol.Run, RunParams());
+        var hello = (await Hello(handler, TestingProtocol.Sender)).Result!.Value
+            .Deserialize(TestingJsonContext.Default.TestHelloResponse)!;
+
+        Assert.IsTrue(second.IsError);
+        Assert.AreEqual(TestingErrorCodes.Busy, second.ErrorDetail!.Code);
+        Assert.AreEqual(TestingProtocol.BusyMessage, second.ErrorMessage);
+        Assert.IsTrue(hello.IsBusy);
+
+        await queued.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
+        release.SetResult();
+        Assert.IsFalse((await first.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken)).IsError);
+        Assert.IsFalse((await Handle(handler, "3", TestingProtocol.Run, RunParams())).IsError);
     }
 
+    [TestMethod]
+    public async Task Run_publishes_started_before_any_case()
+    {
+        var handler = CreateHandler(out _);
+        var kinds = new List<string>();
+        handler.NotificationSender = (_, payload) =>
+            kinds.Add(payload!.Value.Deserialize(TestingJsonContext.Default.TestEvent)!.Kind);
+
+        var run = await Handle(handler, "1", TestingProtocol.Run, RunParams());
+
+        Assert.IsFalse(run.IsError);
+        Assert.AreEqual(TestEventKinds.Started, kinds.First());
+    }
     [TestMethod]
     public void Supported_methods_are_testing_only()
     {
@@ -276,7 +256,7 @@ public sealed class RequestHandlerTests
             "2025");
 
         Assert.AreSequenceEqual(
-            new[] { TestingProtocol.Hello, TestingProtocol.Run, TestingProtocol.Cancel },
+            new[] { TestingProtocol.Hello, TestingProtocol.Run },
             handler.SupportedMethods.ToArray());
     }
 
@@ -295,6 +275,9 @@ public sealed class RequestHandlerTests
             TestFrameworkId.NUnit,
             new TestAssemblyReference(@"C:\tests\Sample.dll"),
             TestSelection.FromTestIds(["id-1"]));
+
+    static JsonElement RunParams() =>
+        JsonSerializer.SerializeToElement(CreateRunRequest(), TestingJsonContext.Default.TestRunRequest);
 
     static ProtocolSender Sender(string version, int current, int min) => new(version, new ProtocolRange(current, min));
 

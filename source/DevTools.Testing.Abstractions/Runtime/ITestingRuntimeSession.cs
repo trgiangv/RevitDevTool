@@ -15,6 +15,4 @@ public interface ITestingRuntimeSession : IDisposable
         TestRunRequest request,
         ITestEventSink eventSink,
         CancellationToken cancellationToken);
-
-    void Cancel(Guid runId);
 }

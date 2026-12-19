@@ -149,10 +149,10 @@ Partial:
 
 In-repo testhosts are MTP executables (`tests/Directory.Build.props`). Run
 `dotnet run --project tests/<project>/<project>.csproj` (optional
-`-- --filter ClassName`), or `dotnet test --project` from the repo root, where
-`global.json` selects MTP. `samples/ricaun.NUnit.SampleTests` is the only VSTest
-project; its own `global.json` sets `"runner": "VSTest"`, so `cd` there first.
-It is for comparison only.
+`-- --filter ClassName`). `samples/ricaun.NUnit.SampleTests` is the only VSTest
+project; it is for comparison only. A consumer may use `dotnet test` by adding
+`"test": { "runner": "Microsoft.Testing.Platform" }` to `global.json`; host test
+projects run one after another.
 
 ## Pytest bridge
 

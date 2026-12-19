@@ -26,7 +26,6 @@ public sealed class TestingProviderRegistry
                     $"Duplicate host-test framework id '{provider.FrameworkId}'.",
                     nameof(providers));
             }
-
         }
     }
 
@@ -35,17 +34,5 @@ public sealed class TestingProviderRegistry
         return _providers.TryGetValue(frameworkId, out var provider)
             ? provider
             : throw new KeyNotFoundException($"No host-test provider is registered for '{frameworkId}'.");
-    }
-
-    public bool Cancel(Guid runId)
-    {
-        var acknowledged = false;
-        foreach (var provider in _providers.Values)
-        {
-            if (provider.Cancel(runId))
-                acknowledged = true;
-        }
-
-        return acknowledged;
     }
 }

@@ -16,7 +16,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
     private readonly ITestRunnerTransport? _injectedTransport;
     private readonly ICommandLineOptions? _commandLine;
     private readonly IConfiguration? _configuration;
-    private TestRunSession? _session;
+    private ITestRunnerTransport? _transport;
     private ITestRunnerTransport? _ownedTransport;
     private TestRunSettings? _settings;
 
@@ -76,9 +76,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
 
     public Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context)
     {
-        _session?.Cancel();
         _ownedTransport?.Dispose();
-        _session = null;
+        _transport = null;
         _ownedTransport = null;
         return Task.FromResult(new CloseTestSessionResult { IsSuccess = true });
     }
@@ -130,7 +129,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
     {
         try
         {
-            var session = EnsureSession();
+            var transport = EnsureTransport();
             var options = ApplyDebugParent(_settings!.Host);
             var filter = ResolveExecutionSelection(assemblyPath, request.Filter);
             var bridge = RequireBridge();
@@ -156,9 +155,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
             }
 
             if (!TryRunHost(
-                    session,
+                    transport,
                     publish,
-                    ScaleForRun(options, testCount),
+                    options,
                     hostSelection,
                     out var response,
                     out var runError))
@@ -200,7 +199,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
     }
 
     private bool TryRunHost(
-        TestRunSession session,
+        ITestRunnerTransport transport,
         RunPublish publish,
         TestHostOptions runOptions,
         TestSelection hostSelection,
@@ -210,13 +209,16 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
         try
         {
             var discoveredIds = publish.Cases.Select(test => test.TestId).ToHashSet(StringComparer.Ordinal);
-            using (publish.Context.CancellationToken.Register(session.Cancel))
+            var request = new TestRunRequest(
+                Guid.NewGuid(),
+                _settings!.FrameworkId,
+                new TestAssemblyReference(Path.GetFullPath(publish.AssemblyPath)),
+                hostSelection);
+            using (publish.Context.CancellationToken.Register(() => transport.Cancel(request.RunId)))
             {
-                response = session.Run(
-                    publish.AssemblyPath,
+                response = transport.Run(
+                    request,
                     runOptions,
-                    _settings!.FrameworkId,
-                    hostSelection,
                     testingEvent => PublishStreamedCase(publish, discoveredIds, testingEvent));
             }
 
@@ -296,10 +298,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
     private static string? DiagnosticOverlay(TestRunResponse response)
     {
         var overlay = response.DiagnosticMessage ?? response.DiagnosticCode;
-        if (response.CancellationState is TestCancellationState.Completed
-            or TestCancellationState.Poisoned)
+        if (response.Cancelled)
         {
-            overlay ??= $"Run ended with cancellation state {response.CancellationState}.";
+            overlay ??= "The run was cancelled.";
         }
 
         return overlay;
@@ -327,19 +328,6 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
                 .ConfigureAwait(false);
         }
     }
-
-    /// <summary>
-    /// Csproj <c>PerTestTimeout</c> is per test. <see cref="TestHostOptions.RequestTimeoutSeconds"/>
-    /// is the pipe wait for this run (<c>PerTestTimeout × test count</c>) and is
-    /// sent separately so the per-test field does not change meaning.
-    /// </summary>
-    internal static TestHostOptions ScaleForRun(TestHostOptions options, int testCount) =>
-        options with
-        {
-            RequestTimeoutSeconds = TestHostTiming.ScalePerTestTimeoutSeconds(
-                options.PerTestTimeoutSeconds,
-                testCount),
-        };
 
     private static TestHostOptions ApplyDebugParent(TestHostOptions options) =>
         Debugger.IsAttached
@@ -434,22 +422,21 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
 
     private static ITestDiscoverer RequireDiscoverer() => RequireBridge().Discoverer;
 
-    private TestRunSession EnsureSession()
+    private ITestRunnerTransport EnsureTransport()
     {
-        if (_session is not null)
-            return _session;
+        if (_transport is not null)
+            return _transport;
 
-        _settings = TestRunSettingsLoader.Load(RequireConfiguration(), System.Reflection.Assembly.GetEntryAssembly());
+        _settings = TestRunSettingsLoader.Load(
+            RequireConfiguration(),
+            System.Reflection.Assembly.GetEntryAssembly(),
+            ReadOption(TestCommandLineProvider.PidOptionName));
         if (_injectedTransport is not null)
-        {
-            _session = new TestRunSession(_injectedTransport);
-            return _session;
-        }
+            return _transport = _injectedTransport;
 
         var runnerPath = TestingRunnerPaths.ResolveRunnerPath(_settings.RunnerPath);
         _ownedTransport = new ProcessTestRunnerClient(runnerPath);
-        _session = new TestRunSession(_ownedTransport);
-        return _session;
+        return _transport = _ownedTransport;
     }
 
     private static string ResolveTestAssemblyPath()

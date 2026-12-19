@@ -1,6 +1,6 @@
 # Project setup
 
-Consumer `csproj` and `global.json` for
+Consumer `csproj` for
 [RevitDevTool.TestAdapter](https://www.nuget.org/packages/RevitDevTool.TestAdapter).
 Run commands are in [SKILL.md](../SKILL.md).
 
@@ -22,9 +22,9 @@ Run commands are in [SKILL.md](../SKILL.md).
 </ItemGroup>
 ```
 
-The adapter does not pull NUnit, TUnit, or MSTest. Reference the baseline in the
-[adapter README](../../../../source/DevTools.TestAdapter/README.md) or newer in the same
-major. A lower version or another major is an error that names the fix
+The adapter does not pull NUnit, TUnit, or MSTest. Reference the framework you test with;
+no framework version rule applies. A framework change that breaks what the runtime uses
+stops the run with one sentence
 ([Framework versions](../../../../docs/product/host-testing.md#framework-versions)).
 `Microsoft.Testing.Platform.MSBuild` comes transitively from the adapter, so leave
 `Microsoft.Testing.Platform` out of the compile packages and keep the adapter's
@@ -36,7 +36,8 @@ MTP.MSBuild version.
 |----------|------|
 | `HostName` | `Revit`, `AutoCad`, `Civil3D`, `Plant3D`, `AcadArch`, `AcadMech`, `AcadElec`, `AcadMep`, `AcadMap3D` |
 | `HostVersion` | Year, e.g. `2025` |
-| `ForceLaunch` | `false` reuses a matching host and starts one if none. `true` always starts a new one |
+| `ForceLaunch` | `false` reuses a matching host (the oldest process) and starts one if none. `true` always starts a new one |
+| `HostPid` | Optional. Runs in that running host process only; never launches. Usually passed per run as `--pid` ([SKILL.md](../SKILL.md#run)) |
 | `PerTestTimeout` | Per-test budget in seconds. The pipe wait is about this times the tests in the run |
 | `LaunchTimeout` | Seconds to wait for a launched host's pipe |
 | `TestingFramework` | Default `nunit`. Set `tunit` or `mstest` |
@@ -67,30 +68,12 @@ Leave `<RuntimeIdentifier>` unset on net8 and net10 test projects: nested
 RID is present anyway. On net48 a project may set `win-x64` when the SDK requires
 it for x64 (`NETSDK1047`).
 
-## global.json
+## Command
 
-`dotnet test` defaults to VSTest. MTP needs:
-
-```json
-{
-  "sdk": {
-    "version": "10.0.0",
-    "rollForward": "latestMinor"
-  },
-  "test": {
-    "runner": "Microsoft.Testing.Platform"
-  }
-}
-```
-
-The nearest `global.json` replaces the whole file (no merge), and it is chosen
-by the current directory, not by `--project`.
-
-| Repo layout | Where to put MTP |
-|-------------|------------------|
-| All `dotnet test` projects are MTP | Root `global.json` |
-| One leftover VSTest project | Root MTP plus a nested `global.json` with `"runner": "VSTest"` (include `sdk`); `cd` there before testing it |
-| Many VSTest projects remain | An MTP `global.json` next to each MTP test project |
+Run tests with `dotnet run --project <proj> [-c <Config>] [-- <MTP options>]`, or the
+built exe. No `global.json` key is needed. `dotnet test` works only when `global.json`
+has `"test": { "runner": "Microsoft.Testing.Platform" }`. Host test projects run one
+after another: a second runner that meets a busy host fails.
 
 Use a .NET 10 SDK. Match `-c` to configurations that set `HostVersion` and
 `TargetFramework` for your host year.
@@ -108,7 +91,7 @@ writes that path into the test assembly as `devtools.runnerPath`, and the adapte
 runs only that copy; no environment variable or `testconfig.json` key overrides it.
 A missing file fails with one sentence naming the path and asking for a restore.
 
-The runner is framework-dependent: the machine running `dotnet test` needs the
+The runner is framework-dependent: the machine running the tests needs the
 .NET 10 runtime or later, else `"RevitDevTool.TestAdapter needs the .NET 10 runtime or later."`.
 
 The host add-in comes from [RevitDevTool releases](https://github.com/trgiangv/RevitDevTool).

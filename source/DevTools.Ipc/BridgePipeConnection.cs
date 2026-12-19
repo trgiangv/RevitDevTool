@@ -32,8 +32,7 @@ public sealed class BridgePipeConnection(Stream stream) : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         var body = JsonSerializer.SerializeToUtf8Bytes(message, IpcJsonContext.Default.BridgeMessage);
         if (body.Length > MaxFrameBytes)
-            throw new InvalidOperationException(
-                $"Test pipe frame is {body.Length} bytes. The limit is {MaxFrameBytes}.");
+            throw new BridgeFrameTooLargeException(body.Length);
 
         var header = BitConverter.GetBytes(body.Length);
 
@@ -155,4 +154,11 @@ public sealed class BridgePipeConnection(Stream stream) : IDisposable
         public static MessageRead Bad(string fault) => new() { Fault = fault };
         public static MessageRead End() => new();
     }
+}
+
+/// <summary>A message over <see cref="BridgePipeConnection.MaxFrameBytes"/>; nothing was written.</summary>
+public sealed class BridgeFrameTooLargeException(int frameBytes)
+    : InvalidOperationException($"Test pipe frame is {frameBytes} bytes. The limit is {BridgePipeConnection.MaxFrameBytes}.")
+{
+    public int FrameBytes { get; } = frameBytes;
 }

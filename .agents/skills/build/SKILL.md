@@ -57,15 +57,15 @@ dotnet build source/RevitDevTool/RevitDevTool.csproj -c Debug.Autodesk.2025 -p:D
 
 ## 2. Test
 
-Everything in-repo runs on Microsoft Testing Platform (MTP); root `global.json`
-selects it. Filter with MTP syntax (`--filter ClassName`); VSTest expressions
+Everything in-repo runs on Microsoft Testing Platform (MTP) through `dotnet run`.
+Filter with MTP syntax (`--filter ClassName`); VSTest expressions
 such as `FullyQualifiedName~` match nothing.
 
 | Surface | Command |
 |---------|---------|
-| In-repo `tests/*.Tests.csproj` | `dotnet run --project tests/<proj>/<proj>.csproj`, optionally `-- --filter ClassName`. `dotnet test --project` from the repo root also works. Coverage: [test-matrix.md](../../../docs/agents/test-matrix.md#line-coverage) |
-| Product samples (`samples/DevTools.*.SampleTests`) | `dotnet test --project samples/…` from the repo root |
-| `samples/ricaun.NUnit.SampleTests` | Third-party VSTest comparison, not a verify path. Its own `global.json` sets VSTest; `cd` to that folder first |
+| In-repo `tests/*.Tests.csproj` | `dotnet run --project tests/<proj>/<proj>.csproj`, optionally `-- --filter ClassName`. Coverage: [test-matrix.md](../../../docs/agents/test-matrix.md#line-coverage) |
+| Product samples (`samples/DevTools.*.SampleTests`) | `dotnet run --project samples/…/<proj>.csproj [-c <Config>] [-- --filter MethodName]`. Host test projects run one after another |
+| `samples/ricaun.NUnit.SampleTests` | Third-party VSTest comparison, not a verify path |
 
 ```powershell
 dotnet run --project tests/DevTools.Mcp.Core.Tests/DevTools.Mcp.Core.Tests.csproj

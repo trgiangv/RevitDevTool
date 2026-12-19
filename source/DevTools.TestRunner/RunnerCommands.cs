@@ -1,4 +1,5 @@
 using ConsoleAppFramework;
+using DevTools.Hosting;
 using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Transport;
 using DevTools.TestRunner.Debugging;
@@ -9,10 +10,12 @@ using System.Text.Json;
 namespace DevTools.TestRunner;
 
 public sealed class RunnerCommands(
-    ITestCoordinator execution,
+    ITestSession session,
     IDebuggerAttach debugger,
     IRunInput runInput)
 {
+    private static readonly Lock StdoutGate = new();
+
     /// <summary>
     /// Adapter → Runner entry. Stdin is one <see cref="TestRunExecute"/>
     /// JSON document; <see cref="TestRunRequest.RunId"/> is preserved to the host.
@@ -53,85 +56,136 @@ public sealed class RunnerCommands(
             return RunnerExitCode.CliError;
         }
 
-        if (RunnerCommandContext.TryCreate(
-                execute.Host.HostName,
-                execute.Host.HostVersion,
-                execute.Host.ForceLaunch,
-                execute.Host.PerTestTimeoutSeconds,
-                execute.Host.LaunchTimeoutSeconds,
-                execute.Host.DebugParentPid is > 0,
-                execute.Host.DebugParentPid,
-                execute.Host.EffectiveRequestTimeoutSeconds,
-                out var context,
-                out var error))
-            return await Execute(execute, context!, cancellationToken).ConfigureAwait(false);
+        if (Invalid(execute.Host) is { } error)
+        {
+            await Console.Error.WriteLineAsync(error).ConfigureAwait(false);
+            return RunnerExitCode.CliError;
+        }
 
-        await Console.Error.WriteLineAsync(error ?? "Invalid run JSON.").ConfigureAwait(false);
-        return RunnerExitCode.CliError;
+        var host = execute.Host with { HostName = execute.Host.HostName.Trim(), HostVersion = execute.Host.HostVersion.Trim() };
+        return await Execute(execute with { Host = host }, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<int> Execute(
-        TestRunExecute execute,
-        RunnerCommandContext context,
-        CancellationToken cancellationToken)
+    private async Task<int> Execute(TestRunExecute execute, CancellationToken cancellationToken)
     {
         using var cancelSignal = TestCancelSignal.Create(execute.Run.RunId);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         using var stopCancelMonitor = new CancellationTokenSource();
+        if (cancelSignal.WaitOne(0))
+            linked.Cancel();
+
         var cancelMonitor = MonitorCancelSignalAsync(cancelSignal, linked, stopCancelMonitor.Token);
-
-        var progress = new Progress<TestEvent>(testingEvent =>
-            WriteStream(new TestRunnerStreamMessage(Event: testingEvent)));
-
-        ExecutionResult<TestRunResponse> result;
         try
         {
-            result = await execution.ExecuteAsync(
-                    context,
-                    debugger,
-                    async (pipe, requestCancellationToken) =>
-                    {
-                        await using var client = await TestPipeClient.ConnectAsync(
-                                pipe.PipeName,
-                                TimeSpan.FromSeconds(TestHostTiming.HostPipeConnectTimeoutSeconds),
-                                requestCancellationToken)
-                            .ConfigureAwait(false);
-                        try
-                        {
-                            var hello = await client.HelloAsync(execute.Run.FrameworkId, requestCancellationToken)
-                                .ConfigureAwait(false);
-                            EnsureHelloMatches(hello, execute);
-                            return await client.RunAsync(execute.Run, progress, requestCancellationToken)
-                                .ConfigureAwait(false);
-                        }
-                        catch (HostIncompatibleException stop)
-                        {
-                            return Incompatible(execute.Run, stop.Message);
-                        }
-                    },
-                    linked.Token)
-                .ConfigureAwait(false);
+            return await ExecuteOnHost(execute, linked.Token).ConfigureAwait(false);
         }
         finally
         {
             await stopCancelMonitor.CancelAsync().ConfigureAwait(false);
             await cancelMonitor.ConfigureAwait(false);
         }
+    }
 
-        if (!result.Succeeded)
+    private async Task<int> ExecuteOnHost(TestRunExecute execute, CancellationToken cancellationToken)
+    {
+        var host = execute.Host;
+        if (!Enum.TryParse(host.HostName, ignoreCase: true, out HostApp hostApp))
+            return await Fail(RunnerExitCode.CliError, $"Unsupported host '{host.HostName}'.").ConfigureAwait(false);
+
+        TestHostPipe pipe;
+        try
         {
-            await Console.Error.WriteLineAsync(result.Error ?? "Host execution failed.").ConfigureAwait(false);
-            return result.Failure switch
-            {
-                ExecutionFailure.InvalidHost => RunnerExitCode.CliError,
-                ExecutionFailure.TimedOut => RunnerExitCode.RequestTimeout,
-                _ => RunnerExitCode.NoHost
-            };
+            pipe = await session.EnsurePipeAsync(
+                    hostApp,
+                    host.HostVersion,
+                    host.ForceLaunch,
+                    host.HostPid,
+                    TimeSpan.FromSeconds(host.LaunchTimeoutSeconds),
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            return await Fail(RunnerExitCode.NoHost, exception.Message).ConfigureAwait(false);
         }
 
-        WriteStream(new TestRunnerStreamMessage(Response: result.Value));
+        if (host.DebugParentPid is > 0)
+            debugger.TryAttach(new AttachTarget(pipe.ProcessId, host.DebugParentPid), Console.Error);
 
-        return HasRunFailure(result.Value!) ? RunnerExitCode.TestFailure : RunnerExitCode.Ok;
+        var budget = TimeSpan.FromSeconds(host.PerTestTimeoutSeconds);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        idle.CancelAfter(budget);
+        var started = false;
+        try
+        {
+            await using var client = await TestPipeClient.ConnectAsync(
+                    pipe.PipeName,
+                    TimeSpan.FromSeconds(TestHostTiming.HostPipeConnectTimeoutSeconds),
+                    idle.Token)
+                .ConfigureAwait(false);
+            var hello = await client.HelloAsync(execute.Run.FrameworkId, idle.Token).ConfigureAwait(false);
+            EnsureHelloMatches(hello, execute);
+            idle.CancelAfter(budget);
+            var response = await client.RunAsync(
+                    execute.Run,
+                    testingEvent =>
+                    {
+                        Volatile.Write(ref started, true);
+                        idle.CancelAfter(budget);
+                        WriteStream(new TestRunnerStreamMessage(Event: testingEvent));
+                    },
+                    idle.Token)
+                .ConfigureAwait(false);
+            return Complete(response);
+        }
+        catch (HostIncompatibleException stop)
+        {
+            return Complete(Incompatible(execute.Run, stop.Message));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await Fail(
+                    RunnerExitCode.RequestTimeout,
+                    Volatile.Read(ref started)
+                        ? $"The host sent nothing for {host.PerTestTimeoutSeconds}s."
+                        : $"The host did not start the run within {host.PerTestTimeoutSeconds}s; a dialog open in the host is the likely cause.")
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            return await Fail(RunnerExitCode.NoHost, exception.Message).ConfigureAwait(false);
+        }
+    }
+
+    private static int Complete(TestRunResponse response)
+    {
+        WriteStream(new TestRunnerStreamMessage(Response: response));
+        return HasRunFailure(response) ? RunnerExitCode.TestFailure : RunnerExitCode.Ok;
+    }
+
+    private static async Task<int> Fail(int exitCode, string error)
+    {
+        await Console.Error.WriteLineAsync(error).ConfigureAwait(false);
+        return exitCode;
+    }
+
+    internal static string? Invalid(TestHostOptions host)
+    {
+        if (string.IsNullOrWhiteSpace(host.HostName))
+            return "Host name is required.";
+        if (string.IsNullOrWhiteSpace(host.HostVersion))
+            return "Host version is required.";
+        if (host.DebugParentPid is <= 0)
+            return "Debug parent pid requires a positive process id.";
+        if (host.HostPid is <= 0)
+            return "Host pid requires a positive process id.";
+        if (host.HostPid is not null && host.ForceLaunch)
+            return "Host pid selects a running host and cannot be combined with ForceLaunch.";
+        if (host.PerTestTimeoutSeconds <= 0)
+            return "Per-test timeout must be positive.";
+        if (host.LaunchTimeoutSeconds <= 0)
+            return "Launch timeout must be positive.";
+        return null;
     }
 
     private static TestRunResponse Incompatible(TestRunRequest run, string sentence) =>
@@ -140,13 +194,16 @@ public sealed class RunnerCommands(
             run.FrameworkId,
             string.Empty,
             [],
-            TestCancellationState.None,
+            false,
             TestingProtocol.IncompatibleCode,
             sentence);
 
-    private static void WriteStream(TestRunnerStreamMessage message) =>
-        Console.WriteLine(
-            JsonSerializer.Serialize(message, TestingJsonContext.Default.TestRunnerStreamMessage));
+    private static void WriteStream(TestRunnerStreamMessage message)
+    {
+        var line = JsonSerializer.Serialize(message, TestingJsonContext.Default.TestRunnerStreamMessage);
+        lock (StdoutGate)
+            Console.WriteLine(line);
+    }
 
     private static async Task MonitorCancelSignalAsync(
         EventWaitHandle cancelSignal,
@@ -200,7 +257,7 @@ public sealed class RunnerCommands(
         }
 
         if (hello.IsBusy)
-            throw new InvalidOperationException("Host testing session is busy.");
+            throw new InvalidOperationException(TestingProtocol.BusyMessage);
     }
 
     private static bool HasRunFailure(TestRunResponse response)
@@ -208,8 +265,7 @@ public sealed class RunnerCommands(
         if (!string.IsNullOrWhiteSpace(response.DiagnosticCode))
             return true;
 
-        if (response.CancellationState is TestCancellationState.Completed
-            or TestCancellationState.Poisoned)
+        if (response.Cancelled)
             return true;
 
         return response.Results.Any(result =>

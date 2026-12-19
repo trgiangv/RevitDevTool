@@ -47,19 +47,17 @@ public sealed class OutputRunTests
     }
 
     [TestMethod]
-    public void Old_framework_publishes_nothing()
+    public void Run_binds_framework_below_the_manifest_version()
     {
         using var workspace = new Workspace();
-        workspace.WriteOutput(found: new Version(Floor.Major, Floor.Minor - 1, 0, 0));
+        var older = new Version(Floor.Major, Floor.Minor - 1, 0, 0);
+        workspace.WriteOutput(found: older);
         using var manager = workspace.CreateManager();
 
-        var stop = Assert.ThrowsExactly<TestingRuntimeIncompatibleException>(() =>
-            manager.Run(workspace.Request(), NullTestEventSink.Instance));
+        var response = manager.Run(workspace.Request(), NullTestEventSink.Instance);
 
-        Assert.Contains($"was built against. Update MSTest to {Floor.ToString(3)} or later.", stop.Message, StringComparison.Ordinal);
-        Assert.AreEqual(0, workspace.PublishedGenerationCount);
+        Assert.AreEqual(older.ToString(), response.DiagnosticMessage);
     }
-
     [TestMethod]
     public void Activation_bind_failure_stops_with_sentence()
     {
@@ -113,7 +111,6 @@ public sealed class OutputRunTests
         var stopped = await handler.HandleAsync("1", TestingProtocol.Run, workspace.RunParams());
         Assert.IsTrue(stopped.IsError);
         Assert.AreEqual(TestingErrorCodes.ProtocolIncompatible, stopped.ErrorDetail!.Code);
-        Assert.AreEqual(TestCancellationState.None, handler.CancellationState);
 
         File.WriteAllText(workspace.ManifestPath, manifest);
 
@@ -150,7 +147,7 @@ public sealed class OutputRunTests
 
         var response = manager.Run(workspace.Request(), NullTestEventSink.Instance);
 
-        Assert.AreEqual(TestCancellationState.None, response.CancellationState);
+        Assert.IsFalse(response.Cancelled);
         Assert.AreEqual(Floor.ToString(), response.DiagnosticMessage);
     }
 
@@ -160,8 +157,6 @@ public sealed class OutputRunTests
 
         public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, CancellationToken cancellationToken) =>
             manager.Run(request, eventSink, cancellationToken);
-
-        public bool Cancel(Guid runId) => manager.Cancel(runId);
     }
 
     private sealed class RecordingLogger : ILogger
@@ -239,7 +234,7 @@ public sealed class OutputRunTests
         }
 
         public OutputSessionFactory CreateFactory(ILogger? logger = null) =>
-            new(TestFrameworkId.MSTest, logger ?? NullLogger.Instance);
+            new(TestFrameworkId.MSTest, logger ?? NullLogger.Instance, []);
 
         public TestingRuntimeSessionManager CreateManager(ILogger? logger = null) =>
             new(new TestingGenerationStore(Generations), new OutputGeneration(TestFrameworkId.MSTest), CreateFactory(logger));
@@ -303,7 +298,7 @@ public sealed class OutputRunTests
                       protected override TestRunResponse Execute(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken)
                       {
                           {{runBody}}
-                          return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, new TestCaseResult[0], TestCancellationState.None, null, Marker.Version());
+                          return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, new TestCaseResult[0], false, null, Marker.Version());
                       }
 
                       [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -317,7 +312,6 @@ public sealed class OutputRunTests
             namespace DevTools.Testing.Abstractions.Contracts
             {
                 public enum TestFrameworkId { NUnit, TUnit, MSTest }
-                public enum TestCancellationState { None, Requested, Acknowledged, Completed, Poisoned }
                 public sealed record TestAssemblyReference(string Path);
                 public sealed record TestSelection;
                 public sealed record TestEvent;
@@ -334,7 +328,7 @@ public sealed class OutputRunTests
                     TestFrameworkId FrameworkId,
                     string GenerationId,
                     System.Collections.Generic.IReadOnlyList<TestCaseResult> Results,
-                    TestCancellationState CancellationState,
+                    bool Cancelled,
                     string DiagnosticCode,
                     string DiagnosticMessage);
             }
@@ -346,7 +340,6 @@ public sealed class OutputRunTests
                 {
                     string GenerationId { get; }
                     TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken);
-                    void Cancel(System.Guid runId);
                 }
                 public abstract class CancellableRuntimeSession : ITestingRuntimeSession
                 {
@@ -354,7 +347,6 @@ public sealed class OutputRunTests
                     public string GenerationId => throw null;
                     public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken) => throw null;
                     protected abstract TestRunResponse Execute(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken);
-                    public void Cancel(System.Guid runId) => throw null;
                     public void Dispose() => throw null;
                 }
             }

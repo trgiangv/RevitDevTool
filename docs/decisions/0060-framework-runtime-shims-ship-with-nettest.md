@@ -16,6 +16,10 @@ Shipped adapters and add-ins are not carried forward (0059).
 Amended 2026-11-07: §3 `version` is the package version, compared with the product
 version of the user's framework assembly; §8 defines `PublicAPI.Shipped.txt` as the last stable `addin` surface ([plan](../plans/completed/2026-11-07-testadapter-build-cleanup-and-compat-hardening.md)).
 
+Amended 2026-12-19 by [0082](0082-test-engine-core-contract-and-dotnet-run.md): the
+framework version rule (§2 second row, the floor in §3, §4 steps 3 and 4, §7, the
+floor in §9 and §10) is removed; the bind failure sentence is the only framework check.
+
 ## Goal
 
 A framework update with no breaking change needs no add-in update and no adapter
