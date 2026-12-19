@@ -2,7 +2,7 @@
 
 Run MSTest tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** MSTest `4.5.3` (`MSTest.Sdk`)
+- **Framework:** MSTest (`MSTest.Sdk`). The adapter is built against `4.5.3`; other versions run too
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
 - **Microsoft.Testing.Platform:** `2.5.3`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); the project SDK and attributes differ
@@ -91,7 +91,8 @@ Attach Visual Studio, Rider or C# Dev Kit to the Autodesk host process before ru
 | --- | --- |
 | Zero tests discovered | `TestingFramework` is `mstest`, the project is `MSTest.Sdk` (or `EnableMSTestRunner` is true), and the project runs through `dotnet run` |
 | Host does not start | `HostName`, `HostVersion`, installation path and `LaunchTimeout` |
-| Test times out | Modal dialogs, document state and `PerTestTimeout` |
-| `ChainStep` stays 0 on a single test | The installed host is older than the adapter that closes `[DependsOn]`; redeploy RevitDevTool and restart the host |
+| `The host did not start the run` | A modal dialog is open in the host; close it and run again |
+| `The host sent nothing for` *n* `s` | A test or class setup ran longer than `PerTestTimeout`; raise it or check document state |
+| `Host testing session is busy.` | Another test run is still using that host; wait for it, or pick another host with `--pid` |
 
 See [Testing Overview](/docs/testing/Testing-Overview) for the shared pipe and lifecycle model.

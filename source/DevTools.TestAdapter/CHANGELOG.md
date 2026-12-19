@@ -5,10 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Breaking
+
+- Needs a RevitDevTool add-in with `testing.runtime` 2. An older add-in, or an older adapter on a newer add-in, stops the run with one sentence that names the update.
+- Run tests with `dotnet run --project <proj>` or the built exe. The package no longer sets `TestingPlatformDotnetTestSupport`. `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`.
+
 ### Changed
 
 - No framework version rule: any NUnit, TUnit, or MSTest version builds and runs. The build no longer stops on a lower version or another major. If a member the runtime uses changed, the run stops with one sentence that names the framework version found and the version the runtime was built against.
-- Run tests with `dotnet run --project <proj>` or the built exe. The package no longer sets `TestingPlatformDotnetTestSupport`. `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`, and host test projects run one after another.
+- `PerTestTimeout` no longer scales with the test count. The host must start the run within it; after that it is the longest wait between two host events. A run that never starts names a dialog open in the host as the likely cause.
+- A cancel closes the runner's pipe, and the host stops the run at the next test. A second run while one is in progress fails at once with `Host testing session is busy.` Host test projects run one after another.
+- Built against `NUnit` 5.0.0, `TUnit` 1.95.7, and `MSTest` 4.5.3 on Microsoft Testing Platform 2.5.3. These are not minimum versions.
 
 ### Added
 
@@ -20,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A cancel sent before the test runner is ready is no longer lost: the adapter creates the cancel event before it starts the runner.
 - Mapping NUnit results onto discovered tests takes time linear in the test count.
 - A test that loads WPF content from the DevTools.UI theme no longer fails in the host with a `XamlParseException`. The host now binds DevTools.UI to its own loaded copy instead of a second copy from the test output.
+- An Inconclusive result is reported as skipped, and an Inconclusive `[Explicit]` NUnit test shows its own message.
 
 ## [0.3.0]
 

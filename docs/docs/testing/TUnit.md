@@ -2,7 +2,7 @@
 
 Run TUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** TUnit `1.95.7`
+- **Framework:** TUnit. The adapter is built against `1.95.7`; other versions run too
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); only the framework and attributes differ
 
@@ -82,6 +82,8 @@ dotnet run --project .\MyHostTests.csproj -c Debug -- --filter Revit_application
 | Build error asking for `HostName` or `HostVersion` | Set both in the `.csproj` |
 | TUnit tests are not discovered | `<TestingFramework>tunit</TestingFramework>` and the TUnit package are present |
 | MTP starts but host calls fail | Host year, API references and active document preconditions |
-| Test hangs | A modal host dialog or an unfinished transaction |
+| `The host did not start the run` | A modal dialog is open in the host; close it and run again |
+| `The host sent nothing for` *n* `s` | A test or fixture setup ran longer than `PerTestTimeout`, or an unfinished transaction |
+| `Host testing session is busy.` | Another test run is still using that host; wait for it, or pick another host with `--pid` |
 
 See [Testing Overview](/docs/testing/Testing-Overview) for the shared lifecycle and pipe details.

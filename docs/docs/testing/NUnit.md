@@ -2,7 +2,7 @@
 
 Run NUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** NUnit `5.0.0`, the default engine
+- **Framework:** NUnit, the default engine. The adapter is built against `5.0.0`; other versions run too
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
 - **Other frameworks:** [TUnit](/docs/testing/TUnit) and [MSTest](/docs/testing/MSTest) are opt-in
 
@@ -73,7 +73,9 @@ Attach Visual Studio, Rider or C# Dev Kit to the Autodesk host process before ru
 | --- | --- |
 | Zero tests discovered | MTP packages and NUnit references are present; no VSTest adapters |
 | Host does not start | `HostName`, `HostVersion`, installation path and `LaunchTimeout` |
-| Test times out | Modal dialogs, document state and `PerTestTimeout` |
+| `The host did not start the run` | A modal dialog is open in the host; close it and run again |
+| `The host sent nothing for` *n* `s` | A test or fixture setup ran longer than `PerTestTimeout`; raise it or check document state |
+| `Host testing session is busy.` | Another test run is still using that host; wait for it, or pick another host with `--pid` |
 | API call fails | The test runs inside the expected host and target framework |
 
 See [Testing Overview](/docs/testing/Testing-Overview) for the shared pipe and lifecycle model.

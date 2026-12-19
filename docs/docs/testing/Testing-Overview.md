@@ -55,7 +55,7 @@ The package versions on these pages are the ones that work with the latest Revit
 - Add the [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) package. It runs NUnit, TUnit and MSTest inside the host through Microsoft Testing Platform `2.5.3`.
 - It needs the RevitDevTool add-in `4.0.0-beta.8` or later and the .NET 10 runtime on the machine that runs the tests. The add-in ships no test framework.
 - NUnit is the default. Set `TestingFramework` to `tunit` or `mstest` to opt in.
-- Pin the framework package yourself; the adapter does not pull it.
+- Pin the framework package yourself; the adapter does not pull it. Any version runs. If a framework release changes an API the adapter uses, the run stops with one sentence that names the version found.
 
 ---
 
@@ -69,7 +69,7 @@ Every test run needs to know which host to use. The settings are the same for .N
 | Version | `HostVersion` | `--host-version` / `host_version` | The Autodesk year. For .NET it must match the API references used to compile the tests | none; required for .NET and with force launch |
 | Fresh host | `ForceLaunch` | `--force-launch` / `force_launch` | Start a new host instead of reusing a running one | `false` |
 | Launch timeout | `LaunchTimeout` | `--launch-timeout` / `launch_timeout` | Seconds to wait for the host to start | `180` for .NET, `120` for pytest |
-| Test timeout | `PerTestTimeout` | `--per-test-timeout` / `per_test_timeout` | Seconds allowed per test | `60` |
+| Test timeout | `PerTestTimeout` | `--per-test-timeout` / `per_test_timeout` | .NET: seconds for the host to start the run, then the longest wait between two test events. pytest: seconds allowed per test | `60` |
 | Known host | not available | `--host-pipe` / `host_pipe` | Connect to a specific running host by pipe name | none |
 
 Use these values to pick the product:

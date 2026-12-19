@@ -4,19 +4,20 @@
 
 ### Breaking
 
-- RevitDevTool.TestAdapter needs an add-in with `testing.runtime` 2. An older add-in is told to update.
+- Host testing speaks `testing.runtime` 2 and needs a RevitDevTool.TestAdapter with `testing.runtime` 2. An older adapter stops the run with one sentence that names the update.
 
 ### Changed
 
-- `PerTestTimeout` no longer scales with the test count. The host must start the run within it, then it is the longest wait between two host events. A run that never starts names a dialog open in the host as the likely cause.
-- Cancel closes the runner's pipe; the host stops the run when the pipe closes. A second run while one is in progress fails at once with `Host testing session is busy.`
-- A test framework version is no longer compared with the version the runtime was built against. Any NUnit, TUnit, or MSTest version runs; if a member the runtime uses changed, the run stops with one sentence that names the version found.
-- Tests run with `dotnet run --project <proj>` or the built exe. `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`, and host test projects run one after another.
+- A repeat test run on an unchanged output reuses its copy without reading the files, so the host no longer freezes for the copy on every run. Test copies live in a folder per host process and are removed when it closes.
+- A test framework version is no longer compared with the version its runtime was built against. If a member the runtime uses changed, the run stops with one sentence that names the version found.
+- The host stops a test run when the runner's pipe closes, and a second run while one is in progress is refused at once with `Host testing session is busy.`
+- A run that fails in the framework is retired, so the next run starts a fresh session.
 
 ### Fixed
 
-- A cancel sent before the test runner is ready is no longer lost.
-- Mapping NUnit results onto discovered tests takes time linear in the test count.
+- A pipe response over 16 MB returns an error at once instead of a timeout.
+- The net48 add-in loads again after the testing assemblies were repacked.
+- Tests that load the DevTools.UI theme bind to the host's own copy, so they no longer fail with a `XamlParseException`.
 
 ## [4.0.0-beta.9]
 
