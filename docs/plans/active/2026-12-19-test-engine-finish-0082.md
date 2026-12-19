@@ -1,13 +1,12 @@
 # Test engine finish (0082)
 
 Branch `update/test-engine`. Decision: [0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md).
-Goal: finish the test engine, merge to `develop`, then into the Model Query branch.
+Goal: finish the test engine and merge to `develop`.
 
 ## Baseline
 
-- 6 test commits from `feature/model-context-panel` are on the branch.
-- Package bumps are uncommitted: Microsoft.* 11.0.1, MTP 2.5.3, MSTest.Sdk 4.5.3,
-  TUnit 1.95.7. NUnit stays at 5.0.0, the latest stable.
+- Package bumps: Microsoft.* 10.0.16 (11.x has no net8 asset for System.Text.Json), MTP 2.5.3,
+  MSTest.Sdk 4.5.3, TUnit 1.95.7. NUnit stays at 5.0.0, the latest stable.
 
 ## Phases
 
@@ -18,7 +17,7 @@ Each phase builds the touched projects, runs their focused tests with
 |---|-------|-------|-------|----------|
 | P1 | Drop the framework version rule (0082 §1) | adapter `build/*.targets` `CheckFrameworkVersion`, `RuntimeCompatChecker`, `FrameworkVersion`, the bind failure sentence, `RuntimeManifest` users | TestAdapter.Tests, Testing.Host.Tests, Testing.Transport.Tests; a consumer below the old floor builds | nettest + addin |
 | P2 | `dotnet run` standard (0082 §2) | `global.json`, `samples/ricaun.NUnit.SampleTests/global.json`, `RevitDevTool.TestAdapter.props`, docs and skills listed in 0082 Follow-Up | `scripts/test-adapter-matrix.ps1`; samples run with `dotnet run` | nettest |
-| P3 | One-pass generation and cleanup (0082 §3) | `Testing.Host/Loading/TestingGenerationStore.cs`, `Generation/TestingGenerationPublisher.cs`, `TestingGenerationFiles.cs`, `TestingGenerationPlan.cs`, `FrameworkProvider.cs` | Testing.Host.Tests; stopwatch on `Build` before and after with the Model Query test output; live repeat run on one host | addin |
+| P3 | One-pass generation and cleanup (0082 §3) | `Testing.Host/Loading/TestingGenerationStore.cs`, `Generation/TestingGenerationPublisher.cs`, `TestingGenerationFiles.cs`, `TestingGenerationPlan.cs`, `FrameworkProvider.cs` | Testing.Host.Tests; stopwatch on `Build` before and after with a large test output; live repeat run on one host | addin |
 | P4 | Early cancel (0082 §4) | `Testing.Transport/ProcessTestRunnerClient.cs`, `TestingProtocol.cs`, `TestRunner/RunnerCommands.cs` | TestRunner.Tests, Testing.Transport.Tests | nettest |
 | P5 | Retire a failed session (0082 §4) | `Testing.Host/TestingRequestHandler.cs`, `TestingCancellation.cs` (delete), `Runtime/TestingRuntimeSessionManager.cs` | Testing.Host.Tests | addin |
 | P6 | Oversize response error (0082 §4) | `DevTools.Execution/External/DevToolsPipeServer.cs` (shared with pytest: platform-change skill) | Execution tests; pytest bridge unchanged | addin |
@@ -30,4 +29,4 @@ P1, P2, P4, P7 touch nettest only (pack). P3, P5, P6 need an add-in deploy.
 
 ## Open
 
-- Net48 add-in load after the merge into the Model Query branch (the last net48 break came from a merge).
+- Net48 add-in load after each merge (the last net48 break came from a merge).
