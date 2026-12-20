@@ -1,0 +1,31 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DevTools.Daemon.Desktop.NoticeWindow"
+        AutomationProperties.AutomationId="NoticeWindow"
+        Width="320"
+        Background="Transparent"
+        CanResize="False"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        SizeToContent="Height"
+        Topmost="True"
+        WindowDecorations="None">
+    <Border x:Name="Frame"
+            Padding="12"
+            Background="{DynamicResource RegionBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="4">
+        <StackPanel Spacing="4">
+            <TextBlock x:Name="TitleText"
+                       AutomationProperties.AutomationId="NoticeTitleText"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       TextWrapping="Wrap" />
+            <TextBlock x:Name="MessageText"
+                       AutomationProperties.AutomationId="NoticeMessageText"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+    </Border>
+</Window>

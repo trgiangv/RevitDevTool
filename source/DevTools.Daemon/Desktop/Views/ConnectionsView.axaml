@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="using:DevTools.Mcp.Engine.Contracts"
+             xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
+             x:Class="DevTools.Daemon.Desktop.ConnectionsView"
+             x:DataType="vm:ShellViewModel">
+    <Grid Margin="5" RowDefinitions="Auto,*">
+        <Grid Margin="10,0,10,4"
+              ColumnDefinitions="*,*,80,120"
+              TextElement.Foreground="{DynamicResource SecondaryTextBrush}">
+            <TextBlock Text="Host" />
+            <TextBlock Grid.Column="1" Text="Version" />
+            <TextBlock Grid.Column="2" Text="PID" />
+            <TextBlock Grid.Column="3" Text="Status" />
+        </Grid>
+
+        <ListBox Grid.Row="1"
+                 AutomationProperties.AutomationId="HostList"
+                 ItemsSource="{Binding Connections.Rows}"
+                 Theme="{StaticResource ListBox.Small}">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="contracts:HostRow">
+                    <Grid ColumnDefinitions="*,*,80,120">
+                        <TextBlock VerticalAlignment="Center" Text="{Binding HostApp}" />
+                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Version}" />
+                        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ProcessId}" />
+                        <Label Grid.Column="3"
+                               HorizontalAlignment="Left"
+                               Content="Connected"
+                               IsVisible="{Binding Connected}"
+                               Theme="{StaticResource LabelSuccess.Small}" />
+                        <Label Grid.Column="3"
+                               HorizontalAlignment="Left"
+                               Content="Idle"
+                               IsVisible="{Binding !Connected}"
+                               Theme="{StaticResource LabelDefault.Small}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

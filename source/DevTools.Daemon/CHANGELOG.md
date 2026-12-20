@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The Daemon is a native (AOT) app with a new Avalonia window and tray. Update notices appear as a corner card instead of
+  a Windows balloon.
+- `code_mode` runs JavaScript instead of C#.
+- `list_processes` is now `list_hosts`. It returns one `hosts` list with `hostApp`, `processId`, `version`, and
+  `connected` for each host. `launch_host` no longer returns `bridgeConnected`.
+- The Daemon connects to hosts only while it is signed in and online. The Connections tab still lists every running
+  host.
+- The update shutdown event is `DevToolsMcp_Shutdown` (`REVITDEVTOOL_MCP_SHUTDOWN_EVENT` overrides it).
+
+### Added
+
+- `DevTools.Mcp.exe`, a native MCP server for stdio clients, installed beside the Daemon. It needs no .NET runtime.
+
+### Removed
+
+- `DevTools.Daemon.exe --stdio`.
+
+### Upgrade
+
+- Point your MCP client at `%LOCALAPPDATA%\RevitDevTool\current\DevTools.Mcp.exe` with no arguments.
+
 ## [4.0.0-beta.8]
 
 ### Changed

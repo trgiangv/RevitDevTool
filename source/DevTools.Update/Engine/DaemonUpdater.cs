@@ -1,7 +1,6 @@
 using DevTools.Ipc;
 using DevTools.Update.Installations;
 using DevTools.Update.Releases;
-using System.Diagnostics;
 using Velopack;
 using Velopack.Locators;
 
@@ -10,7 +9,7 @@ namespace DevTools.Update.Engine;
 /// <summary>
 ///     Updates the Daemon package with Velopack (0052, 0053). It operates only when Velopack installed the Daemon.
 /// </summary>
-public class DaemonUpdater(ReleaseReader reader)
+public class DaemonUpdater(ReleaseReader reader, McpShutdown mcp)
 {
     public const string PrereleaseChannel = "prerelease";
     public const string StableChannel = "win";
@@ -24,6 +23,14 @@ public class DaemonUpdater(ReleaseReader reader)
             : null;
 
     public bool IsInstalled => InstalledVersion is not null;
+
+    public bool HoldsMajor(Installation installation, string target) =>
+        InstalledVersion is { } installed
+        && Versions.Major(target) > Versions.Major(installed)
+        && installation.Payloads.Any(payload => payload.PendingVersion is { } pending && Versions.Major(pending) == Versions.Major(target));
+
+    public bool RequiresNewer(UpdateManifest manifest) =>
+        InstalledVersion is { } installed && manifest.MinUpdaterVersion is { } minimum && Versions.IsNewer(minimum, installed);
 
     /// <summary>
     ///     The update channel of the install: <c>prerelease</c> for a Setup from a prerelease, else <c>stable</c> (0054).
@@ -50,41 +57,31 @@ public class DaemonUpdater(ReleaseReader reader)
     }
 
     /// <summary>
-    ///     Gets the other Daemon processes in the install root. MCP clients start them with <c>--stdio</c>.
-    ///     The swap waits until none runs (0052).
+    ///     Stops the <c>DevTools.Mcp</c> processes of the install, then gives the update to Velopack. Velopack waits for this process to stop, swaps the files, and starts the Daemon again.
+    ///     The Daemon opens the Updates tab if <paramref name="showUpdates"/> is true, else it starts in the background.
     /// </summary>
-    public virtual IReadOnlyList<int> GetBlockingProcesses()
+    public virtual void ApplyOnExit(bool showUpdates)
     {
-        var root = VelopackLocator.Current.RootAppDir!;
-        var processes = Process.GetProcessesByName("DevTools.Daemon");
-        try
-        {
-            return processes
-                .Where(process => process.Id != Environment.ProcessId)
-                .Where(process => process.MainModule!.FileName.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                .Select(process => process.Id)
-                .ToArray();
-        }
-        finally
-        {
-            foreach (var process in processes) process.Dispose();
-        }
+        mcp.Run();
+        HandOffOnExit(RestartArg(showUpdates));
     }
 
     /// <summary>
-    ///     Gives the update to Velopack. Velopack waits for this process to stop, swaps the files, and starts the Daemon again.
-    ///     The Daemon opens the Updates tab if <paramref name="showUpdates"/> is true, else it starts in the background.
-    /// </summary>
-    public virtual void ApplyOnExit(bool showUpdates) =>
-        _manager!.WaitExitThenApplyUpdates(_pending!.TargetFullRelease, silent: true, restart: true, [RestartArg(showUpdates)]);
-
-    /// <summary>
-    ///     Applies the update now and opens the Updates tab. Velopack stops all processes in the install root, also the MCP <c>--stdio</c> processes.
+    ///     Stops the <c>DevTools.Mcp</c> processes of the install, applies the update now, and opens the Updates tab.
     /// </summary>
     public virtual void ApplyNow()
     {
-        if (_pending is not null) _manager!.ApplyUpdatesAndRestart(_pending.TargetFullRelease, [RestartArg(showUpdates: true)]);
+        if (_pending is null) return;
+
+        mcp.Run();
+        HandOffNow(RestartArg(showUpdates: true));
     }
+
+    protected virtual void HandOffOnExit(string restartArg) =>
+        _manager!.WaitExitThenApplyUpdates(_pending!.TargetFullRelease, silent: true, restart: true, [restartArg]);
+
+    protected virtual void HandOffNow(string restartArg) =>
+        _manager!.ApplyUpdatesAndRestart(_pending!.TargetFullRelease, [restartArg]);
 
     private static string RestartArg(bool showUpdates) => showUpdates ? IpcConstants.DaemonArgs.ShowUpdates : IpcConstants.DaemonArgs.Background;
 }

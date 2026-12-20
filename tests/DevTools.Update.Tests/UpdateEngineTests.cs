@@ -531,10 +531,10 @@ public sealed class UpdateEngineTests
                 new ChannelIndexSource(reader, FakeChannels.IndexUrl),
                 reader,
                 new PayloadInstaller(Temp.Bundles, FolderLock, reader),
-                daemon?.Invoke(reader) ?? new DaemonUpdater(reader),
-                Notifier,
+                daemon?.Invoke(reader) ?? new DaemonUpdater(reader, NoMcp.Stop()),
                 [new FixedResolver(installed)],
                 NullLogger<UpdateEngine>.Instance);
+            Notifier.Watch(Engine);
         }
 
         public TempPlugins Temp { get; } = new();

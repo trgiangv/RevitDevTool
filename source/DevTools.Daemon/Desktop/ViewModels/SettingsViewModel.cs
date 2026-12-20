@@ -1,9 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using DevTools.Daemon.Control;
-using DevTools.Daemon.Desktop.Helpers;
-using DevTools.Daemon.Desktop.Models;
+using DevTools.Daemon.Core.Control;
+using DevTools.Daemon.Core.Settings;
 using DevTools.Settings.Configs;
-using Microsoft.Win32;
 
 namespace DevTools.Daemon.Desktop.ViewModels;
 
@@ -11,7 +9,8 @@ public partial class SettingsViewModel : ObservableObject
 {
     private readonly UserSettingsStore _settings;
     private readonly StartupRegistration _startup;
-    private bool _suppressAutoStartSync;
+    private readonly AppThemes _themes;
+    private bool _loading;
 
     [ObservableProperty]
     public partial bool AutoStartEnabled { get; set; }
@@ -21,27 +20,27 @@ public partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<AppTheme> Themes { get; } = Enum.GetValues<AppTheme>();
 
-    public SettingsViewModel(UserSettingsStore settings, StartupRegistration startup)
+    public SettingsViewModel(UserSettingsStore settings, StartupRegistration startup, AppThemes themes)
     {
         _settings = settings;
         _startup = startup;
+        _themes = themes;
+        _loading = true;
         Theme = settings.Current.Theme;
-
+        _loading = false;
         ReloadAutoStart();
-        ThemeHelper.Apply(Theme);
-        SystemEvents.UserPreferenceChanged += OnSystemThemeChanged;
     }
 
     public void ReloadAutoStart()
     {
-        _suppressAutoStartSync = true;
+        _loading = true;
         AutoStartEnabled = _startup.IsEnabled;
-        _suppressAutoStartSync = false;
+        _loading = false;
     }
 
     partial void OnAutoStartEnabledChanged(bool value)
     {
-        if (_suppressAutoStartSync)
+        if (_loading)
             return;
 
         if (value)
@@ -54,17 +53,10 @@ public partial class SettingsViewModel : ObservableObject
 
     partial void OnThemeChanged(AppTheme value)
     {
+        if (_loading)
+            return;
+
         _settings.Update(s => s.Theme = value);
-        ThemeHelper.Apply(value);
-    }
-
-    private void OnSystemThemeChanged(object sender, UserPreferenceChangedEventArgs e)
-    {
-        if (e.Category != UserPreferenceCategory.General)
-            return;
-        if (Theme != AppTheme.Auto)
-            return;
-
-        UiDispatchHelper.Post(() => ThemeHelper.Apply(AppTheme.Auto));
+        _themes.Apply(value);
     }
 }

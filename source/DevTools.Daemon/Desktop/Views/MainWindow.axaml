@@ -1,0 +1,65 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:desktop="using:DevTools.Daemon.Desktop"
+        xmlns:hc="https://handyorg.github.io/handycontrol"
+        xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
+        x:Class="DevTools.Daemon.Desktop.MainWindow"
+        x:DataType="vm:ShellViewModel"
+        AutomationProperties.AutomationId="MainWindow"
+        Title="{Binding Title}"
+        Width="400"
+        Height="400"
+        MinWidth="300"
+        MinHeight="300"
+        Background="{DynamicResource SecondaryRegionBrush}"
+        ShowInTaskbar="True"
+        WindowStartupLocation="CenterScreen">
+    <TabControl AutomationProperties.AutomationId="MainTabs" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+        <TabItem AutomationProperties.AutomationId="AccountTab">
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="16" Height="16" Data="{DynamicResource AccountIcon}" />
+                    <TextBlock Text="Account" />
+                </StackPanel>
+            </TabItem.Header>
+            <desktop:AccountView />
+        </TabItem>
+        <TabItem AutomationProperties.AutomationId="ConnectionsTab">
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="16" Height="16" Data="{DynamicResource ConnectionsIcon}" />
+                    <TextBlock Text="Connections" />
+                    <Label AutomationProperties.AutomationId="ConnectionsCount"
+                           Content="{Binding Connections.Count}"
+                           IsVisible="{Binding Connections.Count, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=0}"
+                           Theme="{StaticResource LabelPrimary.Small}" />
+                </StackPanel>
+            </TabItem.Header>
+            <desktop:ConnectionsView />
+        </TabItem>
+        <TabItem AutomationProperties.AutomationId="UpdatesTab">
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <hc:Badge Margin="0,0,2,0"
+                              BadgeMargin="0,-3,-3,0"
+                              ShowBadge="{Binding Updater.HasUpdate}"
+                              Status="Dot"
+                              Theme="{StaticResource BadgeDanger}">
+                        <PathIcon Width="16" Height="16" Data="{DynamicResource UpdatesIcon}" />
+                    </hc:Badge>
+                    <TextBlock Text="Updates" />
+                </StackPanel>
+            </TabItem.Header>
+            <desktop:UpdatesView />
+        </TabItem>
+        <TabItem AutomationProperties.AutomationId="SettingsTab">
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Width="16" Height="16" Data="{DynamicResource SettingsIcon}" />
+                    <TextBlock Text="Settings" />
+                </StackPanel>
+            </TabItem.Header>
+            <desktop:SettingsView />
+        </TabItem>
+    </TabControl>
+</Window>

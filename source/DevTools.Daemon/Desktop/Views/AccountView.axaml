@@ -1,0 +1,70 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:desktop="using:DevTools.Daemon.Desktop"
+             xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
+             x:Class="DevTools.Daemon.Desktop.AccountView"
+             x:DataType="vm:ShellViewModel">
+    <StackPanel Margin="16" Spacing="20">
+        <StackPanel Orientation="Horizontal" Spacing="12">
+            <Panel Width="48" Height="48">
+                <Border Background="{DynamicResource RegionBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="24">
+                    <PathIcon Width="24"
+                              Height="24"
+                              Data="{DynamicResource AccountIcon}"
+                              Foreground="{DynamicResource ThirdlyTextBrush}" />
+                </Border>
+                <Ellipse IsVisible="{Binding Account.IsAuthenticated}">
+                    <Ellipse.Fill>
+                        <ImageBrush Source="{Binding Account.AvatarImage}" Stretch="UniformToFill" />
+                    </Ellipse.Fill>
+                </Ellipse>
+            </Panel>
+            <StackPanel VerticalAlignment="Center" IsVisible="{Binding Account.IsAuthenticated}">
+                <TextBlock AutomationProperties.AutomationId="DisplayNameText"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           Text="{Binding Account.DisplayName}" />
+                <TextBlock AutomationProperties.AutomationId="EmailText"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Text="{Binding Account.Email}" />
+            </StackPanel>
+            <Button AutomationProperties.AutomationId="SignInButton"
+                    VerticalAlignment="Center"
+                    Command="{Binding Account.SignInCommand}"
+                    Content="Sign in"
+                    IsVisible="{Binding !Account.IsAuthenticated}"
+                    Theme="{StaticResource ButtonPrimary}" />
+        </StackPanel>
+        <Grid ColumnDefinitions="72,*" RowDefinitions="Auto,Auto" RowSpacing="12">
+            <TextBlock VerticalAlignment="Center"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       Text="Remote" />
+            <Label Grid.Column="1"
+                   HorizontalAlignment="Left"
+                   AutomationProperties.AutomationId="RemoteLabel"
+                   Content="{Binding Account.Remote.Text}"
+                   Theme="{Binding Account.Remote.Tone, Converter={x:Static desktop:ToneThemeConverter.Instance}}" />
+
+            <TextBlock Grid.Row="1"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       Text="Device" />
+            <StackPanel Grid.Row="1"
+                        Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="8">
+                <PathIcon Width="18"
+                          Height="18"
+                          Data="{DynamicResource DeviceIcon}"
+                          Foreground="{DynamicResource PrimaryTextBrush}" />
+                <TextBlock AutomationProperties.AutomationId="DeviceNameText"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource PrimaryTextBrush}"
+                           Text="{Binding Account.MachineName}" />
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>

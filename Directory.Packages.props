@@ -59,6 +59,10 @@
         <!--UI-->
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+        <!--Avalonia-->
+        <PackageVersion Include="Avalonia" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
         <!--BuildTools-->
         <PackageVersion Include="ILRepack" Version="2.0.48" />
         <PackageVersion Include="Sourcy.DotNet" Version="1.1.1" />

@@ -1,33 +1,70 @@
-using DevTools.Daemon.Auth;
-using DevTools.Daemon.Control;
+using DevTools.Daemon.Core.Auth;
+using DevTools.Daemon.Core.Control;
+using DevTools.Daemon.Core.Tunnel;
+using DevTools.Daemon.Desktop;
+using DevTools.Daemon.Desktop.Updates;
 using DevTools.Daemon.Desktop.ViewModels;
-using DevTools.Daemon.Desktop.Views;
 using DevTools.Daemon.Tests.Support;
-using DevTools.Daemon.Tunnel;
+using DevTools.Tests.Daemon;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using System.Threading.Channels;
+using Moq;
 
 namespace DevTools.Daemon.Tests;
 
+[DoNotParallelize]
 [TestClass]
 public sealed class DaemonHostIntegrationTests
 {
-    public TestContext TestContext { get; set; } = null!;
-
     [TestMethod]
     public void CreateDesktop_RegistersDesktopServices()
     {
-        WpfApplicationTestBase.RunShared(() =>
+        HeadlessUi.Run(() =>
         {
-            using var host = AppHostBuilder.CreateDesktop();
+            using var host = DesktopHost.Create();
             Assert.IsNotNull(host.Services.GetService<ControlHandler>());
             Assert.IsNotNull(host.Services.GetService<TunnelHostedService>());
             Assert.IsNotNull(host.Services.GetService<ITunnelStatusProvider>());
             Assert.IsNotNull(host.Services.GetRequiredService<TrayMenu>().Updates);
-            Assert.IsNotNull(host.Services.GetRequiredService<ShellViewModel>().Updater);
+            Assert.IsNull(host.Services.GetRequiredService<DesktopWindows>().Main);
+        });
+    }
+
+    [TestMethod]
+    public void Tray_start_builds_no_shell()
+    {
+        HeadlessUi.Run(async () =>
+        {
+            await using var services = ValidatedServices(ServiceDoubles.CreateAuthService().Object);
+
+            var windows = services.GetRequiredService<DesktopWindows>();
+            _ = services.GetRequiredService<TrayMenu>();
+            _ = services.GetRequiredService<UpdateTray>();
+
+            Assert.IsNull(windows.Shell);
+            Assert.ThrowsExactly<InvalidOperationException>(() => services.GetRequiredService<ShellViewModel>());
+        });
+    }
+
+    [TestMethod]
+    public void Closing_window_releases_shell()
+    {
+        var auth = ServiceDoubles.CreateAuthService();
+        HeadlessUi.Run(async () =>
+        {
+            await using var services = ValidatedServices(auth.Object);
+            var windows = services.GetRequiredService<DesktopWindows>();
+
+            windows.ShowMain();
+            var first = windows.Shell;
+            Assert.IsNotNull(first);
+            windows.Main!.Close();
+
+            Assert.IsNull(windows.Shell);
+            auth.VerifyRemove(a => a.StateChanged -= It.IsAny<EventHandler<AuthStateArgs>>(), Times.Once);
+            windows.ShowMain();
+            Assert.AreNotSame(first, windows.Shell);
+            windows.Main!.Close();
         });
     }
 
@@ -35,9 +72,9 @@ public sealed class DaemonHostIntegrationTests
     public async Task CreateDesktop_StartsControlAndGatewayServices()
     {
         var host = default(IHost);
-        WpfApplicationTestBase.RunShared(() =>
+        HeadlessUi.Run(() =>
         {
-            host = AppHostBuilder.CreateDesktop();
+            host = DesktopHost.Create();
             _ = host.Services.GetRequiredService<TrayMenu>();
         });
         var lifetime = host!.Services.GetRequiredService<IHostApplicationLifetime>();
@@ -50,50 +87,10 @@ public sealed class DaemonHostIntegrationTests
         host.Dispose();
     }
 
-    [TestMethod]
-    public async Task TunnelHostedService_ReactsToAuthStateChanges()
+    private static ServiceProvider ValidatedServices(IAuthService auth)
     {
-        using var host = AppHostBuilder.CreateStdioHostForTests();
-        var auth = DaemonTestDoubles.CreateAuthService(authenticated: true, accessToken: "token");
-        var gateway = new TunnelHostedService(
-            auth.Object,
-            host.Services.GetRequiredService<DevTools.Daemon.Mcp.Hosting.McpEngine>(),
-            host.Services.GetRequiredService<DevTools.Daemon.Mcp.Processes.IMcpPipeScanner>(),
-            Options.Create(new GatewayOptions { Url = "ws://127.0.0.1:9/tunnel" }),
-            NullLoggerFactory.Instance,
-            host.Services,
-            NullLogger<TunnelHostedService>.Instance);
-
-        var statuses = Channel.CreateUnbounded<TunnelStatus>();
-        gateway.StatusChanged += (_, args) => statuses.Writer.TryWrite(args.Status);
-
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-        await gateway.StartAsync(cts.Token);
-        await WaitForStatusAsync(statuses.Reader, TunnelStatus.Connecting);
-
-        auth.Raise(a => a.StateChanged += null!, new object(), new AuthStateArgs(false));
-        await WaitForStatusAsync(statuses.Reader, TunnelStatus.Disconnected);
-
-        auth.Raise(a => a.StateChanged += null!, new object(), new AuthStateArgs(true));
-        await WaitForStatusAsync(statuses.Reader, TunnelStatus.Connecting);
-
-        await gateway.StopAsync(CancellationToken.None);
-        Assert.AreEqual(TunnelStatus.Disconnected, gateway.Status);
-    }
-
-    private async Task WaitForStatusAsync(ChannelReader<TunnelStatus> statuses, TunnelStatus expected)
-    {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
-        try
-        {
-            while (await statuses.ReadAsync(timeout.Token) != expected)
-            {
-            }
-        }
-        catch (OperationCanceledException) when (!TestContext.CancellationToken.IsCancellationRequested)
-        {
-            Assert.Fail($"The tunnel never reported {expected}.");
-        }
+        var builder = DesktopHost.CreateBuilder();
+        builder.Services.AddSingleton(auth);
+        return builder.Services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 }
