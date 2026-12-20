@@ -29,6 +29,8 @@
 - A toolset reload that hangs, such as a slow Python dependency resolve, no longer blocks MCP tool calls, `add_tools`,
   or the registry pane.
 - A second Python start in the same host process no longer takes the add-in's own interpreter for one the host owns.
+- A Daemon that stops listening for catalog changes no longer leaves an `OperationCanceledException` warning for
+  `subscriptions/listen` in the host log.
 - The autocomplete caret is visible in the dark theme, and clicking the color picker header closes an open dropdown.
 
 ### Upgrade
