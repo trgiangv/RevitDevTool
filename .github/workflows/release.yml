@@ -266,7 +266,7 @@ jobs:
           if (-not $mcp.WaitForExit(60000)) { $mcp.Kill(); throw 'DevTools.Mcp.exe did not stop when its input ended.' }
           if ($mcp.ExitCode -ne 0) { throw "DevTools.Mcp.exe exited with $($mcp.ExitCode)." }
           foreach ($tool in 'code_mode', 'launch_host', 'list_hosts', 'read_file_info') {
-            if ($tools -notcontains $tool) { throw "tools/list has no $tool: $($tools -join ', ')" }
+            if ($tools -notcontains $tool) { throw "tools/list has no ${tool}: $($tools -join ', ')" }
           }
       - name: Report a failure
         if: failure()
