@@ -19,7 +19,7 @@ This page lists what to do when you move from `3.x` to `4.0.0-beta.8` or later. 
 | Versions | One version for everything | Four products with their own versions: Daemon, add-in, `RevitDevTool.TestAdapter`, `revitdevtool-pytest` |
 | MCP tools | `list_host_instances`, `launch_host`, `open_model`, `read_file_info` | `list_hosts`, `launch_host`, `read_file_info`, `code_mode` |
 | .NET tests | Not available | NUnit, TUnit, or MSTest through `RevitDevTool.TestAdapter` |
-| pytest | `revitdevtool_pytest` from its own repository | `revitdevtool-pytest` `0.6.1`, built from this repository |
+| pytest | `revitdevtool_pytest` from its own repository | `revitdevtool-pytest` `0.6.2`, built from this repository |
 
 ## 1. Remove 3.x
 
@@ -36,9 +36,9 @@ The 4 installer does not remove a 3.x install. Do it first, so the old Daemon an
 1. Download `RevitDevTool-Setup.exe` from the newest `daemon/v...` release on
    [GitHub Releases](https://github.com/trgiangv/RevitDevTool/releases?q=daemon) and run it.
 2. Open the Daemon window and go to the **Updates** tab.
-3. Tick **Include pre-releases** while 4 is in beta.
-4. Tick each host and version you use, then choose **Update**. Each row installs the add-in for that host and version.
-5. Start the host. The panel title shows the installed version, for example `DevTools 4.0.0-beta.8`.
+3. Check **Include pre-releases** while 4 is in beta.
+4. Check each host and version you use, then choose **Update**. Each row installs the add-in for that host and version.
+5. Start the host. The panel title shows the installed version, for example `DevTools 4.0.0-beta.10`.
 
 See [Installation](/docs/getting-started/installation) for the ribbon buttons and a first script.
 
@@ -89,7 +89,7 @@ The full list is in [MCP Protocol](/docs/mcp/MCP-Protocol).
 
 ### pytest
 
-- Install `revitdevtool-pytest` `0.6.1` (see [pytest](/docs/testing/pytest)).
+- Install `revitdevtool-pytest` `0.6.2` (see [pytest](/docs/testing/pytest)).
 - Renamed options:
 
 | Old option | New option |
@@ -103,10 +103,10 @@ The full list is in [MCP Protocol](/docs/mcp/MCP-Protocol).
 
 ### .NET tests (new)
 
-- Add the `RevitDevTool.TestAdapter` package, `0.3.0` or later, and pin NUnit, TUnit, or MSTest yourself. The add-in
+- Add the `RevitDevTool.TestAdapter` package, `0.4.0` or later, and pin NUnit, TUnit, or MSTest yourself. The add-in
   ships no test framework.
-- The adapter needs the add-in `4.0.0-beta.8` or later and the .NET 10 runtime on the machine that runs the tests. Run them with `dotnet run --project <proj>`.
-- If a project already uses an adapter from `0.0.1` to `0.2.0` with a 4 beta, move it to `0.3.0` and add the
+- The adapter needs the add-in `4.0.0-beta.10` or later and the .NET 10 runtime on the machine that runs the tests. Run them with `dotnet run --project <proj>`.
+- If a project already uses an adapter from `0.0.1` to `0.3.0` with a 4 beta, move it to `0.4.0` and add the
   framework package it runs.
 - Start with [Testing Overview](/docs/testing/Testing-Overview).
 

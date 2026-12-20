@@ -1,21 +1,26 @@
 # Changelog
 
-## [Unreleased]
-
-### Changed
-
-- The Daemon is a native (AOT) app with a new Avalonia window and tray. Update notices appear as a corner card instead of
-  a Windows balloon.
-- `code_mode` runs JavaScript instead of C#.
-- `list_processes` is now `list_hosts`. It returns one `hosts` list with `hostApp`, `processId`, `version`, and
-  `connected` for each host. `launch_host` no longer returns `bridgeConnected`.
-- The Daemon connects to hosts only while it is signed in and online. The Connections tab still lists every running
-  host.
-- The update shutdown event is `DevToolsMcp_Shutdown` (`REVITDEVTOOL_MCP_SHUTDOWN_EVENT` overrides it).
+## [4.0.0-beta.9]
 
 ### Added
 
-- `DevTools.Mcp.exe`, a native MCP server for stdio clients, installed beside the Daemon. It needs no .NET runtime.
+- `DevTools.Mcp.exe`, a native MCP server for stdio clients, installed beside the Daemon. MCP clients start it with no
+  arguments. It needs no .NET runtime.
+- The Account tab shows the device name. The Connections tab shows the host count beside its title. The Updates tab
+  shows a loading line while it checks for updates. The Settings tab has **Start at login**.
+
+### Changed
+
+- `DevTools.Daemon.exe` is a native (AOT) app with a new Avalonia window and tray, and uses much less memory. Update
+  notices appear as a corner card instead of a Windows balloon.
+- `code_mode` runs JavaScript instead of C#, with time, statement, memory, and recursion limits.
+- `list_processes` is now `list_hosts`. It returns one `hosts` list with `hostApp`, `processId`, `version`, and
+  `connected` for each host. `launch_host` no longer returns `bridgeConnected`.
+- `launch_host` waits up to 10 minutes for the host to connect, instead of 2.
+- The Daemon connects to hosts only while it is signed in and online. The Connections tab still lists every running
+  host.
+- Before an update is applied, the Daemon stops `DevTools.Mcp.exe` through the `DevToolsMcp_Shutdown` event
+  (`REVITDEVTOOL_MCP_SHUTDOWN_EVENT` overrides the name).
 
 ### Removed
 
@@ -24,6 +29,7 @@
 ### Upgrade
 
 - Point your MCP client at `%LOCALAPPDATA%\RevitDevTool\current\DevTools.Mcp.exe` with no arguments.
+- Add-in `4.0.0-beta.10` and later need this Daemon; the Updates tab installs it before the add-in.
 
 ## [4.0.0-beta.8]
 

@@ -1,13 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [4.0.0-beta.10]
 
 ### Breaking
 
-- Host testing speaks `testing.runtime` 2 and needs a RevitDevTool.TestAdapter with `testing.runtime` 2. An older adapter stops the run with one sentence that names the update.
+- Host testing speaks `testing.runtime` 2 and needs `RevitDevTool.TestAdapter` 0.4.0 or later. An older adapter stops the run with one sentence that names the update.
+
+### Added
+
+- `close_document` closes the active document from `code_mode`. Unsaved changes are discarded unless `save` is true.
 
 ### Changed
 
+- The MCP settings snippet points at `DevTools.Mcp.exe` with no arguments, instead of `DevTools.Daemon.exe --stdio`.
+- The Python runtime installs its own packages (`mcp` 2.4.0 or later, `pytest`, `debugpy`, `packaging`) from PyPI. An
+  existing runtime moves them from conda the next time it starts.
 - A repeat test run on an unchanged output reuses its copy without reading the files, so the host no longer freezes for the copy on every run. Test copies live in a folder per host process and are removed when it closes.
 - A test framework version is no longer compared with the version its runtime was built against. If a member the runtime uses changed, the run stops with one sentence that names the version found.
 - The host stops a test run when the runner's pipe closes, and a second run while one is in progress is refused at once with `Host testing session is busy.`
@@ -18,6 +25,17 @@
 - A pipe response over 16 MB returns an error at once instead of a timeout.
 - The net48 add-in loads again after the testing assemblies were repacked.
 - Tests that load the DevTools.UI theme bind to the host's own copy, so they no longer fail with a `XamlParseException`.
+- Two MCP toolset loads at startup no longer run at the same time, which could stop the add-in from starting.
+- A toolset reload that hangs, such as a slow Python dependency resolve, no longer blocks MCP tool calls, `add_tools`,
+  or the registry pane.
+- A second Python start in the same host process no longer takes the add-in's own interpreter for one the host owns.
+- The autocomplete caret is visible in the dark theme, and clicking the color picker header closes an open dropdown.
+
+### Upgrade
+
+- Needs RevitDevTool (Daemon) `4.0.0-beta.9` or later, which ships `DevTools.Mcp.exe`. The Updates tab installs it
+  before the add-in.
+- Use `RevitDevTool.TestAdapter` 0.4.0 or later.
 
 ## [4.0.0-beta.9]
 
