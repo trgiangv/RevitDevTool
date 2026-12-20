@@ -11,14 +11,14 @@ namespace DevTools.Execution.Providers.Python;
 /// <summary>Process-scoped Python home, DLL lookup, and require-package specs.</summary>
 public abstract class PyEnvironmentProvider
 {
-    /// <summary>Pinned require specs (name → Pixi <c>requested_spec</c>).</summary>
+    /// <summary>Pinned require specs from PyPI (name → <c>requested_spec</c>).</summary>
     public static IReadOnlyDictionary<string, string> RequirePackages { get; } =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["mcp"] = ">=2.3.0,<3",
-            ["pytest"] = ">=9.1.1,<10",
+            ["mcp"] = ">=2.4.0,<3",
+            ["pytest"] = ">=9.2.0,<10",
             ["debugpy"] = ">=1.8.22,<2",
-            ["packaging"] = ">=26.3,<27",
+            ["packaging"] = ">=26.4,<27",
         };
 
     private string? _pythonHome;

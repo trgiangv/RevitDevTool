@@ -6,7 +6,9 @@ platforms = ["win-64"]
 
 [dependencies]
 python = "3.14.*"
-mcp = ">=2.3.0,<3"
-pytest = ">=9.1.1,<10"
+
+[pypi-dependencies]
+mcp = ">=2.4.0,<3"
+pytest = ">=9.2.0,<10"
 debugpy = ">=1.8.22,<2"
-packaging = ">=26.3,<27"
+packaging = ">=26.4,<27"

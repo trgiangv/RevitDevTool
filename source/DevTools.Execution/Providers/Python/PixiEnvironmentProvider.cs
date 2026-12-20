@@ -50,8 +50,8 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
     }
 
     /// <summary>
-    /// <see cref="PyEnvironmentProvider.RequirePackages"/> specs whose <c>requested_spec</c>
-    /// from <c>pixi list --explicit --json</c> is not yet that value.
+    /// <see cref="PyEnvironmentProvider.RequirePackages"/> specs that are not yet a PyPI
+    /// dependency with that <c>requested_spec</c> in <c>pixi list --explicit --json</c>.
     /// Empty or unreadable JSON syncs every require spec.
     /// </summary>
     internal static List<string> RequireSpecsToSync(
@@ -62,7 +62,8 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
         var pending = new List<string>();
         foreach (var pair in required)
         {
-            if (listed.TryGetValue(pair.Key, out var current) && current == pair.Value)
+            if (listed.TryGetValue(pair.Key, out var current) && current.Kind == "pypi" &&
+                SameSpec(current.Spec, pair.Value))
                 continue;
 
             pending.Add(pair.Key + pair.Value);
@@ -70,6 +71,21 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
 
         return pending;
     }
+
+    /// <summary>Require packages that an older runtime still lists as conda dependencies.</summary>
+    internal static List<string> CondaRequireNames(
+        string explicitListJson,
+        IReadOnlyDictionary<string, string> required) =>
+        ParseRequestedSpecs(explicitListJson)
+            .Where(pair => pair.Value.Kind == "conda" && required.ContainsKey(pair.Key))
+            .Select(pair => pair.Key)
+            .ToList();
+
+    private static bool SameSpec(string listed, string required) =>
+        string.Equals(Compact(listed), Compact(required), StringComparison.OrdinalIgnoreCase);
+
+    private static string Compact(string spec) =>
+        new(spec.Where(ch => ch != '"' && !char.IsWhiteSpace(ch)).ToArray());
 
     private async Task<List<string>> SyncRequirePackagesAsync()
     {
@@ -79,17 +95,20 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
         if (pending.Count == 0)
             return pending;
 
+        foreach (var name in CondaRequireNames(json, RequirePackages))
+            await RunPixiLoggedAsync(PixiArgs.Remove(name)).ConfigureAwait(false);
+
         logger.ZLogInformation($"Syncing RequirePackages: {string.Join(", ", pending)}");
-        var exit = await RunPixiLoggedAsync(PixiArgs.Add(pending)).ConfigureAwait(false);
+        var exit = await RunPixiLoggedAsync(PixiArgs.Add(pending, pypi: true)).ConfigureAwait(false);
         if (exit != 0)
             logger.ZLogWarning($"pixi add of RequirePackages failed (exit {exit}); pixi install will retry.");
 
         return pending;
     }
 
-    private static Dictionary<string, string> ParseRequestedSpecs(string json)
+    private static Dictionary<string, (string Kind, string Spec)> ParseRequestedSpecs(string json)
     {
-        var listed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var listed = new Dictionary<string, (string Kind, string Spec)>(StringComparer.OrdinalIgnoreCase);
         if (string.IsNullOrWhiteSpace(json))
             return listed;
 
@@ -105,14 +124,18 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
                     nameProp.GetString() is not { Length: > 0 } name)
                     continue;
 
-                listed[name] = item.TryGetProperty("requested_spec", out var specProp) && specProp.ValueKind == JsonValueKind.String
+                var spec = item.TryGetProperty("requested_spec", out var specProp) && specProp.ValueKind == JsonValueKind.String
                     ? specProp.GetString() ?? string.Empty
                     : string.Empty;
+                var kind = item.TryGetProperty("kind", out var kindProp) && kindProp.ValueKind == JsonValueKind.String
+                    ? kindProp.GetString() ?? string.Empty
+                    : string.Empty;
+                listed[name] = (kind, spec);
             }
         }
         catch (JsonException)
         {
-            return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            return new Dictionary<string, (string Kind, string Spec)>(StringComparer.OrdinalIgnoreCase);
         }
 
         return listed;
