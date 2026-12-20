@@ -16,9 +16,6 @@ public sealed class PixiEnvironmentSmokeTests
 {
     public TestContext TestContext { get; set; } = null!;
 
-    private static readonly Lock InitLock = new();
-    private static bool _pythonNetInitialized;
-
     [TestMethod]
     public async Task SetupEnvironment_ThenPythonNetCanImportSys()
     {
@@ -36,8 +33,8 @@ public sealed class PixiEnvironmentSmokeTests
         await provider.SetupEnvironmentAsync();
         Assert.IsTrue(provider.IsEnvironmentReady());
 
-        InitializePythonNet(provider);
-        Assert.IsTrue(PythonEngine.IsInitialized);
+        var initializer = await ExecutionTestHelpers.EnsurePixiPythonInitializedAsync();
+        Assert.IsTrue(initializer.IsInitialized);
 
         using (Py.GIL())
         {
@@ -75,27 +72,5 @@ public sealed class PixiEnvironmentSmokeTests
             .ExecuteAsync(TestContext.CancellationToken);
         Assert.AreEqual(0, help.ExitCode);
         Assert.Contains("Usage", helpStdout.ToString(), StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static void InitializePythonNet(PyEnvironmentProvider provider)
-    {
-        lock (InitLock)
-        {
-            if (_pythonNetInitialized || PythonEngine.IsInitialized)
-            {
-                _pythonNetInitialized = true;
-                return;
-            }
-
-            var pythonHome = provider.PythonHome;
-            PythonNativeEnvironment.PrepareProcess(pythonHome);
-
-            Runtime.PythonDLL = provider.GetPythonDllPath();
-            PythonEngine.PythonHome = pythonHome;
-            PythonEngine.ProgramName = "DevTools.Execution.Tests";
-            PythonEngine.Initialize();
-            PythonEngine.BeginAllowThreads();
-            _pythonNetInitialized = true;
-        }
     }
 }

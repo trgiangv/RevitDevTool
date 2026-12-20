@@ -1,7 +1,4 @@
 using DevTools.Execution.Models;
-using DevTools.Execution.Providers.Python;
-using DevTools.Hosting;
-using Microsoft.Extensions.Logging.Abstractions;
 using Python.Runtime;
 
 namespace DevTools.Execution.Tests;
@@ -12,22 +9,12 @@ public sealed class PythonInitializerTests
     [TestMethod]
     public async Task InitializeAsync_WithPixi_SetsProviderAndGlobalScope()
     {
-        PythonEmbedded.Configure(HostApp.Revit);
-        await PixiInstaller.SetupPixiAsync(NullLogger.Instance);
-
-        var pixi = new PixiEnvironmentProvider(NullLogger<PixiEnvironmentProvider>.Instance);
-        if (!pixi.IsEnvironmentReady())
-            await pixi.SetupEnvironmentAsync();
-
-        var initializer = ExecutionTestHelpers.CreatePythonInitializer(pixi: pixi);
-
-        await initializer.InitializeAsync();
-        ExecutionTestHelpers.EnsureDevtoolNamespace(initializer);
+        var initializer = await ExecutionTestHelpers.EnsurePixiPythonInitializedAsync();
 
         Assert.IsTrue(initializer.IsInitialized);
         Assert.IsNotNull(initializer.Provider);
-        if (!initializer.HostOwnsInterpreter)
-            Assert.AreEqual(PythonBackend.Pixi, initializer.Provider.Backend);
+        Assert.IsFalse(initializer.HostOwnsInterpreter);
+        Assert.AreEqual(PythonBackend.Pixi, initializer.Provider.Backend);
         Assert.IsNotNull(initializer.GlobalScope);
         Assert.IsTrue(PythonEngine.IsInitialized);
     }

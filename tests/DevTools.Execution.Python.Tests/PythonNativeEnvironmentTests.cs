@@ -1,6 +1,7 @@
 using DevTools.Execution.Providers.Python;
 using Microsoft.Extensions.Logging;
 using Moq;
+using Python.Runtime;
 
 namespace DevTools.Execution.Tests;
 
@@ -258,7 +259,8 @@ public sealed class PythonNativeEnvironmentTests
         {
             var initializer = await ExecutionTestHelpers.EnsurePixiPythonInitializedAsync();
             var home = initializer.Provider!.PythonHome;
-            PythonNativeEnvironment.AddPythonDllDirectories(home);
+            using (Py.GIL())
+                PythonNativeEnvironment.AddPythonDllDirectories(home);
         }
     }
 

@@ -18,6 +18,9 @@ public sealed class PythonInitializer(
     ILogger<PythonInitializer> logger,
     DebugEndpoints endpoints)
 {
+    /// <summary>Host probe taken before pythonnet starts; afterwards our own python3xx.dll is loaded too.</summary>
+    private static string? _processHostDll;
+
     private readonly SemaphoreSlim _initLock = new(1, 1);
 
     public void ReserveDebugPort() => endpoints.CPython.Reserve(PythonDebugger.PreferredPort);
@@ -36,7 +39,9 @@ public sealed class PythonInitializer(
         {
             if (IsInitialized) return;
 
-            var hostDll = PythonNativeEnvironment.TryGetHostPythonDll(out var d) ? d : null;
+            var hostDll = PythonEngine.IsInitialized
+                ? _processHostDll
+                : _processHostDll = PythonNativeEnvironment.TryGetHostPythonDll(out var d) ? d : null;
             HostOwnsInterpreter = hostDll is not null;
 
             if (hostDll is not null)
