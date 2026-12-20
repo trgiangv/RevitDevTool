@@ -15,7 +15,7 @@ using Sourcy.DotNet;
 namespace Build.Modules;
 
 /// <summary>
-///     Publish DevTools.Daemon self-contained and pack it with Velopack (<c>vpk</c> from the repo tool manifest).
+///     Publish DevTools.Daemon and DevTools.Mcp as Native AOT into one folder and pack it with Velopack (<c>vpk</c> from the repo tool manifest).
 ///     The TestRunner ships in RevitDevTool.TestAdapter, not here.
 ///     Output goes to <c>output/daemon</c>: <c>RevitDevTool-Setup.exe</c>, the full and delta packages of this version, the release feed.
 /// </summary>
@@ -34,6 +34,7 @@ public sealed class PackDaemonModule(
     IOptions<UpdateOptions> updateOptions) : Module<string>
 {
     private const string DaemonExecutable = "DevTools.Daemon.exe";
+    private const string Runtime = "win-x64";
     private const string NonReleaseCore = "0.0.0-";
     private const string VelopackLowestCore = "0.0.1-";
     private static readonly string[] VelopackArtifacts = ["*.nupkg", "releases.*.json", "assets.*.json", "*-Setup.exe"];
@@ -56,10 +57,12 @@ public sealed class PackDaemonModule(
         }
 
         await PublishAsync(context, Projects.DevTools_Daemon.FullName, publishPath, version, cancellationToken);
+        await PublishAsync(context, Projects.DevTools_Mcp.FullName, publishPath, version, cancellationToken);
+        if (ReleaseAssets.DaemonLayoutProblem(RelativeFiles(publishPath)) is { } problem) throw new InvalidOperationException(problem);
 
         await ModuleShell.DotNetAsync(context, run.Root, ["tool", "restore"], cancellationToken);
 
-        var icon = Path.Combine(daemonFolder, "..", "DevTools.UI", "Resources", "icons", "DevTools-32-Dark.ico");
+        var icon = Path.Combine(daemonFolder, "Assets", "Dark.ico");
         await ModuleShell.DotNetAsync(context, run.Root,
         [
             "vpk", "pack",
@@ -90,9 +93,9 @@ public sealed class PackDaemonModule(
             ProjectSolution = project,
             Configuration = "Release",
             Output = output,
+            Runtime = Runtime,
             Properties =
             [
-                ("VelopackPublish", "true"),
                 ("Version", version),
                 ("BuildProjectReferences", "false")
             ]
@@ -104,6 +107,9 @@ public sealed class PackDaemonModule(
     /// </summary>
     private static string VelopackVersion(string version) =>
         version.StartsWith(NonReleaseCore, StringComparison.Ordinal) ? VelopackLowestCore + version[NonReleaseCore.Length..] : version;
+
+    private static IEnumerable<string> RelativeFiles(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(folder, file));
 
     private static void DeleteVelopackArtifacts(string outputPath)
     {

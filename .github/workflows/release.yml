@@ -246,11 +246,28 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item empty.txt -ItemType File -Force | Out-Null
-          $mcp = Start-Process (Join-Path $env:APP 'DevTools.Daemon.exe') -ArgumentList '--stdio' -PassThru -RedirectStandardInput empty.txt -RedirectStandardOutput mcp.out.txt -RedirectStandardError mcp.err.txt
-          if (-not $mcp.WaitForExit(60000)) { $mcp.Kill(); throw 'DevTools.Daemon.exe --stdio did not stop when its input ended.' }
-          if ($mcp.ExitCode -ne 0) { Get-Content mcp.err.txt; throw "DevTools.Daemon.exe --stdio exited with $($mcp.ExitCode)." }
-
+          foreach ($exe in 'DevTools.Daemon.exe', 'DevTools.Mcp.exe') {
+            if (-not (Test-Path (Join-Path $env:APP $exe))) { throw "$exe is not in $env:APP." }
+          }
+          $info = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $env:APP 'DevTools.Mcp.exe'))
+          $info.RedirectStandardInput = $true
+          $info.RedirectStandardOutput = $true
+          $info.UseShellExecute = $false
+          $mcp = [System.Diagnostics.Process]::Start($info)
+          $mcp.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release-smoke","version":"1"}}}')
+          $initialize = $mcp.StandardOutput.ReadLineAsync()
+          if (-not $initialize.Wait(60000)) { $mcp.Kill(); throw 'DevTools.Mcp.exe did not answer initialize within 60 s.' }
+          $mcp.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+          $mcp.StandardInput.WriteLine('{"jsonrpc":"2.0","id":2,"method":"tools/list"}')
+          $list = $mcp.StandardOutput.ReadLineAsync()
+          if (-not $list.Wait(60000)) { $mcp.Kill(); throw 'DevTools.Mcp.exe did not answer tools/list within 60 s.' }
+          $tools = @(($list.Result | ConvertFrom-Json).result.tools.name)
+          $mcp.StandardInput.Close()
+          if (-not $mcp.WaitForExit(60000)) { $mcp.Kill(); throw 'DevTools.Mcp.exe did not stop when its input ended.' }
+          if ($mcp.ExitCode -ne 0) { throw "DevTools.Mcp.exe exited with $($mcp.ExitCode)." }
+          foreach ($tool in 'code_mode', 'launch_host', 'list_hosts', 'read_file_info') {
+            if ($tools -notcontains $tool) { throw "tools/list has no $tool: $($tools -join ', ')" }
+          }
       - name: Report a failure
         if: failure()
         shell: pwsh

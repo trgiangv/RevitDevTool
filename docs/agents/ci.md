@@ -28,7 +28,7 @@ all ──► result
 
 | Product | Job | Command | Cache |
 |---------|-----|---------|-------|
-| `daemon` | `daemon` | `ci daemon`, then `pack daemon` on push | `daemon` |
+| `daemon` | `daemon` | `ci daemon` (runs the AOT publish and warning checks of `DevTools.Daemon.Tests` and `DevTools.Mcp.Tests`), then `pack daemon` on push (publishes both exes as Native AOT, checks the folder, packs with Velopack) | `daemon` |
 | `addin` | `addin tests` | `test addin` | `addin-tests` |
 | `addin` | `Autodesk <v>`, one per `Release.Autodesk.*` in `RevitDevTool.slnx` | `compile addin --host-version <v>`; on push uploads `output/hosts` as `addin-<v>` | `autodesk-<v>` |
 | `nettest` | `nettest` | `ci nettest`, then `pack nettest` on every event (ADR 0059: the `0.0.0-ci` nupkg) | `nettest` |
@@ -42,6 +42,11 @@ all ──► result
 - Each test project belongs to one product; see [build-matrix.md](build-matrix.md#commands).
 - Files that every .NET product lists (`build/**`, `props/**`, `Directory.*.props`, `global.json`, `tests/*`, both
   generated files) start every .NET job.
+
+## Native AOT
+
+- Daemon jobs and `release.yml` run on `windows-latest`, whose image has the Visual Studio C++ tools that ILCompiler links with. `props/NativeAot.targets` adds the Visual Studio Installer folder (`vswhere`) to `PATH` for the publish.
+- A new third-party AOT warning fails the `daemon` job; add it to `tests/DevTools.Mcp.Tests/aot.known.txt` only with a reason ([code-rules.md](code-rules.md)).
 
 ## Caches
 

@@ -83,7 +83,7 @@ testhost is live fails with `MSB3027` on `tests/*/bin`; wait for it or skip that
 |------|---------|
 | Reload the Revit add-in | `scripts/build-host.ps1 -HostApp Revit -Year 2025` |
 | Several hosts or years | `scripts/build-host.ps1 -HostApp Revit,AutoCAD -Year 2025,2026` ([build-matrix.md](../../../docs/agents/build-matrix.md#host-build-script)) |
-| Reload the Daemon (MCP stdio) | `dotnet publish source/DevTools.Daemon -c Release` (stops it and deploys to the bundle) |
+| Reload the Daemon | `dotnet publish source/DevTools.Daemon -c Release -p:DeployDaemon=true` (Native AOT; stops it and deploys the exe and its native libraries to the bundle) |
 
 `scripts/build-host.ps1` stops only the `-HostApp` and `-Year` it builds. Never
 stop every Revit process: other running versions may hold someone's work.
