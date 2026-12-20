@@ -2,7 +2,7 @@ namespace DevTools.Ipc;
 
 public static class IpcBridgeMethods
 {
-    public const string InstanceInfo = "instance/info";
+    public const string HostInfo = "instance/info";
 }
 
 public static class IpcErrorCodes

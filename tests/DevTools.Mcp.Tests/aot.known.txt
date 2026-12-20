@@ -1,0 +1,4 @@
+Jint | IL2104 | Jint trims unused CLR interop code | Js_runs_like_jit | ADR 0083
+Jint | IL3053 | Jint compiles unused CLR interop code ahead of time | Js_runs_like_jit | ADR 0083
+Jint | IL2026 | AllowClr stays off, so NamespaceReference and delegate building never run | Js_runs_like_jit | ADR 0083
+ACadSharp | IL2104 | ACadSharp reads DWG through code the trimmer cannot see into | Dwg_reads_like_jit | ADR 0083

@@ -16,14 +16,4 @@ public static class McpProtocol
 
     public static bool IsCurrent(string? protocolVersion) =>
         string.Equals(protocolVersion, McpSpecKeys.ProtocolVersions.Current, StringComparison.Ordinal);
-
-    /// <summary>
-    /// Ensures per-request <c>_meta/io.modelcontextprotocol/protocolVersion</c> is set for host wire calls.
-    /// </summary>
-    public static void EnsureCurrentProtocolMeta(RequestParams parameters)
-    {
-        parameters.Meta ??= new JsonObject();
-        parameters.Meta[MetaKeys.ProtocolVersion] ??= McpSpecKeys.ProtocolVersions.Current;
-        parameters.Meta[MetaKeys.ClientCapabilities] ??= new JsonObject();
-    }
 }

@@ -118,8 +118,7 @@ const claims: Claim[] = [
   "mcpServers": {
     "revitdevtool": {
       "type": "stdio",
-      "command": "DevTools.Daemon.exe",
-      "args": ["--stdio"]
+      "command": "DevTools.Mcp.exe"
     }
   }
 }`,

@@ -181,5 +181,5 @@ public sealed class ScoringTests
         Assert.AreEqual(0, Scoring.Score([], hit, corpus));
     }
 
-    private static CatalogItem Item(string target, string? description = null, Tool? tool = null) => new(CatalogType.Tool, target, description, 1, null!, tool);
+    private static CatalogItem Item(string target, string? description = null, Tool? tool = null) => new(PrimitiveType.Tool, target, description, 1, null!, tool);
 }

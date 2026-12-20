@@ -33,6 +33,8 @@
         <!--FSharp-->
         <PackageVersion Include="FSharp.Core" Version="11.0.102" />
         <PackageVersion Include="FSharp.Compiler.Service" Version="43.14.102" />
+        <!--JavaScript-->
+        <PackageVersion Include="Jint" Version="4.18.2" />
         <!--CSharp-->
         <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
         <!--Telemetry-->

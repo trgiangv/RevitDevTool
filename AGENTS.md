@@ -30,6 +30,7 @@ and `docs/agents/`. Read only the layer the task needs.
 | MTP host tests | `.agents/skills/revit-test/SKILL.md`, `docs/agents/host-testing.md` |
 | pytest host tests | `.agents/skills/revit-pytest/SKILL.md` |
 | Platform, IPC, or packaging edit | `.agents/skills/platform-change/SKILL.md` |
+| Code shape limits, a known-list line, or the AOT gate | `docs/agents/code-rules.md` |
 | Formatting and lint | `docs/agents/formatting-linting.md` |
 | CI workflow edit or a failed CI run | `.agents/skills/ci-change/SKILL.md`, `docs/agents/ci.md` |
 | Release a product | `docs/agents/release.md` |

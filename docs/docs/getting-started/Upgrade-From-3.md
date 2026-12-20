@@ -14,10 +14,10 @@ This page lists what to do when you move from `3.x` to `4.0.0-beta.8` or later. 
 | --- | --- | --- |
 | Installer | Inno Setup, with an uninstall entry in Windows **Apps** | `RevitDevTool-Setup.exe` from a `daemon/v...` release; no administrator rights |
 | Add-in | One `RevitDevTool.bundle` for every host | `RevitDevTool.bundle` for Revit and `AcadDevTool.bundle` for the AutoCAD family; only the hosts you select |
-| Daemon and MCP server | Inside the add-in bundle | `%LOCALAPPDATA%\RevitDevTool\current\DevTools.Daemon.exe` |
+| Daemon and MCP server | Inside the add-in bundle | `%LOCALAPPDATA%\RevitDevTool\current\DevTools.Daemon.exe` and `DevTools.Mcp.exe`, both native |
 | Updates | Download and run a new installer | **Updates** tab in the Daemon window; the Daemon and the add-in update separately |
 | Versions | One version for everything | Four products with their own versions: Daemon, add-in, `RevitDevTool.TestAdapter`, `revitdevtool-pytest` |
-| MCP tools | `list_host_instances`, `launch_host`, `open_model`, `read_file_info` | `list_processes`, `launch_host`, `read_file_info`, `code_mode` |
+| MCP tools | `list_host_instances`, `launch_host`, `open_model`, `read_file_info` | `list_hosts`, `launch_host`, `read_file_info`, `code_mode` |
 | .NET tests | Not available | NUnit, TUnit, or MSTest through `RevitDevTool.TestAdapter` |
 | pytest | `revitdevtool_pytest` from its own repository | `revitdevtool-pytest` `0.6.1`, built from this repository |
 
@@ -53,15 +53,14 @@ See [Installation](/docs/getting-started/installation) for the ribbon buttons an
 
 ## 4. Point your AI client at the new server
 
-The MCP server is the Daemon itself. Replace the old command in your client's MCP configuration:
+The MCP server is DevTools.Mcp.exe, installed beside the Daemon. Point your client's MCP configuration at it, with no arguments:
 
 ```json title="mcp.json"
 {
   "mcpServers": {
     "revitdevtool": {
       "type": "stdio",
-      "command": "%LOCALAPPDATA%/RevitDevTool/current/DevTools.Daemon.exe",
-      "args": ["--stdio"]
+      "command": "%LOCALAPPDATA%/RevitDevTool/current/DevTools.Mcp.exe"
     }
   }
 }
@@ -71,9 +70,9 @@ Tools that changed:
 
 | 3.x | 4 |
 | --- | --- |
-| `list_host_instances` | `list_processes` |
+| `list_host_instances` | `list_hosts` |
 | `open_model` | `open_document`, called inside the host through `code_mode` |
-| Searching and calling host tools one by one | `code_mode`: the client writes one short C# program that searches, describes, invokes, and reads host capabilities |
+| Searching and calling host tools one by one | `code_mode`: the client writes one short JavaScript program that searches, describes, invokes, and reads host capabilities |
 
 The full list is in [MCP Protocol](/docs/mcp/MCP-Protocol).
 

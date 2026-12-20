@@ -13,7 +13,7 @@ Two MCP servers work together:
 
 | Server | Role | Tools |
 |--------|------|-------|
-| `revitdevtool` | Run code in live Revit | `list_processes`, `launch_host`, `read_file_info`, `code_mode` |
+| `revitdevtool` | Run code in live Revit | `list_hosts`, `launch_host`, `read_file_info`, `code_mode` |
 | `rvtdocs-mcp` | Revit API documentation | `rvtdocs_search`, `rvtdocs_scan`, `rvtdocs_diff`, `rvtdocs_fetch` |
 
 `revitdevtool` is the server key in the MCP client config that the RevitDevTool
@@ -21,14 +21,14 @@ settings panel shows; a client may use another key. The server lists only those
 four tools. The Revit tools
 (`execute_csharp_code`, `execute_python_code`, `navigate_history`,
 `view_screenshot`) and resources (`revit://model/context`, …) are reached from
-a `code_mode` program, a C# async method body with these calls:
+a `code_mode` program, a JavaScript async function body with these calls:
 
 | Call | Returns |
 |------|---------|
-| `SearchAsync(query, limit, processId, primitiveType)` | Ranked `Name`, `Description`, `ProcessId`, `PrimitiveType` (`tool`, `resource`, `resource_template`) |
-| `DescribeAsync(name, processId)` | The tool's `InputSchema` and annotations |
-| `InvokeAsync(name, arguments, processId)` | The host `CallToolResult` |
-| `ReadAsync(name, arguments, processId)` | The `ReadResourceResult` |
+| `search(query, {limit, processId, primitiveType})` | Ranked `name`, `description`, `processId`, `primitiveType` (`tool`, `resource`, `resource_template`) |
+| `describe(name, processId)` | The tool's `inputSchema` and annotations |
+| `invoke(name, args, processId)` | The host result `{content, isError}` |
+| `read(name, args, processId)` | The resource result `{contents}` |
 
 Only the program's `return` value reaches you, so return a projection, or the
 image block when you need to see it.
@@ -38,11 +38,11 @@ image block when you need to see it.
 ```
 1. rvtdocs_search("wall create curve")      → discover API
 2. rvtdocs_fetch(url)                        → read method signature
-3. code_mode: DescribeAsync("execute_csharp_code") → entry pattern is in its description
-4. code_mode: ReadAsync("revit://model/context")   → live model state
-5. code_mode: InvokeAsync("execute_csharp_code", {code}) → run in Revit
-6. code_mode: InvokeAsync("view_screenshot")        → verify visually
-7. code_mode: InvokeAsync("navigate_history", {direction:"back"}) → undo if wrong
+3. code_mode: describe("execute_csharp_code") → entry pattern is in its description
+4. code_mode: read("revit://model/context")   → live model state
+5. code_mode: invoke("execute_csharp_code", {code}) → run in Revit
+6. code_mode: invoke("view_screenshot")        → verify visually
+7. code_mode: invoke("navigate_history", {direction:"back"}) → undo if wrong
 ```
 
 ## API discovery (rvtdocs-mcp)
@@ -77,19 +77,19 @@ rvtdocs_fetch(url="https://rvtdocs.com/2025/Autodesk.Revit.DB.Wall.Create")
 
 ## Code execution (revitdevtool)
 
-Revit must be running with the DevTools add-in; `list_processes` confirms the
+Revit must be running with the DevTools add-in; `list_hosts` confirms the
 connection and gives the `processId`. The `execute_csharp_code` /
 `execute_python_code` descriptions carry the entry pattern.
 
-From `code_mode`, the host source is one C# verbatim string, with each `"`
-written as `""`:
+From `code_mode`, the host source is one JavaScript string (a template
+literal keeps quotes and line breaks):
 
-```csharp
-var code = @"
+```javascript
+const code = `
 <entry pattern from the execute_csharp_code description>
-";
-var result = await InvokeAsync("execute_csharp_code", new Dictionary<string, object> { ["code"] = code }, 80740);
-return new { result.IsError, text = result.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text };
+`;
+const result = await invoke("execute_csharp_code", { code }, 80740);
+return { isError: result.isError, text: result.content.find(block => block.type === "text")?.text };
 ```
 
 `execute_csharp_code` compiles and runs an `IExternalCommand.Execute` body:
@@ -121,12 +121,12 @@ C# takes NuGet references with `#r "nuget: NetTopologySuite, 2.6.0"`.
 | Result | Action |
 |--------|--------|
 | `[COMPILATION ERROR]` | Fix the code and retry |
-| `[RUNTIME ERROR]` | Read the details, fix the logic, retry; undo with `InvokeAsync("navigate_history", new { direction = "back", steps = 1 }, pid)` |
+| `[RUNTIME ERROR]` | Read the details, fix the logic, retry; undo with `invoke("navigate_history", { direction: "back", steps: 1 }, pid)` |
 | `[ROLLBACK]` | A constraint violation was auto-resolved; check warnings |
 
 ## Resources and screenshot
 
-Read resources with `ReadAsync(uri, null, pid)`:
+Read resources with `read(uri, null, pid)`:
 
 | Resource | When to read |
 |----------|-------------|
@@ -138,9 +138,9 @@ Read resources with `ReadAsync(uri, null, pid)`:
 The screenshot is the `view_screenshot` tool, not a resource. It captures the
 active view as a 1280 px PNG; return the image block so you can see it:
 
-```csharp
-var shot = await InvokeAsync("view_screenshot", null, 80740);
-return shot.Content.OfType<ImageContentBlock>().First();
+```javascript
+const shot = await invoke("view_screenshot", null, 80740);
+return shot.content.find(block => block.type === "image");
 ```
 
 ## Several hosts
@@ -150,8 +150,8 @@ name exists on each process, and a call without `processId` is rejected as
 ambiguous:
 
 ```
-list_processes → see all PIDs
-code_mode → SearchAsync, then InvokeAsync or ReadAsync with the chosen processId
+list_hosts → see all PIDs
+code_mode → search, then invoke or read with the chosen processId
 ```
 
 ## Version compatibility

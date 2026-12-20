@@ -27,6 +27,23 @@ public sealed class ReleaseAssetsTests
     }
 
     [TestMethod]
+    public void Daemon_layout_accepts_both_exes_and_natives()
+    {
+        Assert.IsNull(ReleaseAssets.DaemonLayoutProblem(ReleaseAssets.DaemonFiles));
+    }
+
+    [TestMethod]
+    public void Daemon_layout_rejects_missing_mcp_and_symbols()
+    {
+        var files = ReleaseAssets.DaemonFiles.Where(file => file != "DevTools.Mcp.exe").Append("DevTools.Daemon.pdb");
+
+        var problem = ReleaseAssets.DaemonLayoutProblem(files);
+
+        StringAssert.Contains(problem, "DevTools.Mcp.exe");
+        StringAssert.Contains(problem, "DevTools.Daemon.pdb");
+    }
+
+    [TestMethod]
     public void Addin_assets_per_host()
     {
         var (payloads, feeds) = ReleaseAssets.Split(AddinStable,

@@ -11,7 +11,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\source\DevTools.Daemon\DevTools.Daemon.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.Mcp.Engine\DevTools.Mcp.Engine.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Mcp.Catalog\DevTools.Mcp.Catalog.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.FileMetadata.Revit\DevTools.FileMetadata.Revit.csproj"/>
@@ -24,7 +24,6 @@
         <Using Include="DevTools.Mcp.Core"/>
         <Using Include="DevTools.Mcp.Core.Models"/>
         <Using Include="DevTools.Mcp.Core.Protocol"/>
-        <Using Include="DevTools.Mcp.Core.Results"/>
         <Using Include="DevTools.Mcp.Core.Utils"/>
     </ItemGroup>
 

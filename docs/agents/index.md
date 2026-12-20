@@ -17,6 +17,7 @@ is [`AGENTS.md`](../../AGENTS.md); work shape is [`WORKFLOW.md`](../WORKFLOW.md)
 | Shared vs host code | [host-boundaries.md](host-boundaries.md) | `DevTools.*`, hosts |
 | Revit API and live execute | `revit-developer` skill, `docs/architecture/MCP/workflows.md` | MCP, rvtdocs-mcp |
 | Platform, IPC, packaging | `platform-change` skill | `source/DevTools.*`, `build/` |
+| Code shape rules, known lists, AOT build gate | [code-rules.md](code-rules.md) | `source/DevTools.Daemon*`, `tests/DevTools.Daemon.Tests/Architecture` |
 | Formatting and lint | [formatting-linting.md](formatting-linting.md) | `.editorconfig`, `scripts/format-lint.ps1` |
 | Change CI or debug a CI run | `ci-change` skill, [ci.md](ci.md) | `.github/`, `build/Products/`, `build/Cli/` |
 | Release a product | [release.md](release.md) | `build/`, `.github/workflows/release.yml` |

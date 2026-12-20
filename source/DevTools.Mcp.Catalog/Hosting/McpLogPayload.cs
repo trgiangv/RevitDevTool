@@ -65,7 +65,7 @@ internal static class McpLogPayload
     private static bool TryParseResourceContents(string? text, out LogReadResourceResult resource)
     {
         resource = new LogReadResourceResult([]);
-        if (text is null || string.IsNullOrWhiteSpace(text))
+        if (text is null || !text.TrimStart().StartsWith("{", StringComparison.Ordinal))
             return false;
 
         try

@@ -94,7 +94,7 @@ public sealed class McpLogFiltersIntegrationTests
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(LoggerFactory.Create(builder => builder.AddProvider(new ListLoggerProvider(logger))));
         using var provider = services.BuildServiceProvider();
-        McpServerConfigurator.Apply(options, provider);
+        McpLogFilters.Attach(options, provider.GetRequiredService<ILoggerFactory>());
         return options;
     }
 

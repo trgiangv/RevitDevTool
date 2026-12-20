@@ -32,5 +32,4 @@ Things RevitDevTool does not do, or does only under certain conditions, and what
 
 | Limitation | What to do |
 | --- | --- |
-| The MCP server needs the [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0); without it, AI tools are unavailable even when a host is running | Install the runtime |
 | The server finds only hosts that have loaded RevitDevTool. If the add-in crashes at startup, no MCP pipe exists | Check the `crash_*` logs in [Troubleshooting](/docs/getting-started/Troubleshooting) |

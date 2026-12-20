@@ -4,7 +4,7 @@ namespace DevTools.Ipc;
 
 [JsonSerializable(typeof(BridgeMessage))]
 [JsonSerializable(typeof(BridgeError))]
-[JsonSerializable(typeof(InstanceInfo))]
+[JsonSerializable(typeof(HostInfo))]
 [JsonSerializable(typeof(ProtocolRange))]
 [JsonSourceGenerationOptions(
     PropertyNameCaseInsensitive = true,

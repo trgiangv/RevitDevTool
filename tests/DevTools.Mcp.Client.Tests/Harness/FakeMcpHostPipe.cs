@@ -138,7 +138,22 @@ internal sealed class FakeMcpHostPipe : IAsyncDisposable
         McpServerTool.Create(
             () =>
             {
-                throw new InputRequiredException(requestState: "client-round1");
+                throw new InputRequiredException(
+                    inputRequests: new Dictionary<string, InputRequest>
+                    {
+                        ["confirm"] = InputRequest.ForElicitation(new ElicitRequestParams
+                        {
+                            Message = "Confirm?",
+                            RequestedSchema = new ElicitRequestParams.RequestSchema
+                            {
+                                Properties = new Dictionary<string, ElicitRequestParams.PrimitiveSchemaDefinition>
+                                {
+                                    ["confirm"] = new ElicitRequestParams.BooleanSchema { Description = "Confirm" },
+                                },
+                            },
+                        }),
+                    },
+                    requestState: "client-round1");
 #pragma warning disable CS0162
                 return "";
 #pragma warning restore CS0162

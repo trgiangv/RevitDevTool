@@ -44,8 +44,8 @@ Do **not** invent a private MCP package version — pin centrally in `Directory.
 ## Resource Templates
 
 Parameterized reads for one element or schedule without a dedicated tool. In a `code_mode`
-program, find them with `SearchAsync(query, primitiveType: "resource_template")` and read
-them with `ReadAsync(<URI template>, <arguments>, processId)`. Several reads can share one program.
+program, find them with `search(query, {primitiveType: "resource_template"})` and read
+them with `read(<URI template>, <arguments>, processId)`. Several reads can share one program.
 
 | URI template | MIME | Purpose |
 |--------------|------|---------|
@@ -54,11 +54,11 @@ them with `ReadAsync(<URI template>, <arguments>, processId)`. Several reads can
 
 **Chaining example** (after `revit_find_elements` returns IDs):
 
-```csharp
-var hits = await SearchAsync("element", primitiveType: "resource_template");
-var element = await ReadAsync("revit://element/{elementId}", new Dictionary<string, object> { ["elementId"] = 12345 }, pid);
-var selection = await ReadAsync("revit://model/selection", null, pid);
-return new { element, selection };
+```javascript
+const hits = await search("element", { primitiveType: "resource_template" });
+const element = await read("revit://element/{elementId}", { elementId: 12345 }, pid);
+const selection = await read("revit://model/selection", null, pid);
+return { element, selection };
 ```
 
 One `code_mode` program returns the template hit, the element summary, and the

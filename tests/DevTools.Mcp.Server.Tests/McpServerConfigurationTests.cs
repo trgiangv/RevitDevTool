@@ -1,4 +1,4 @@
-using DevTools.Daemon.Mcp;
+using DevTools.Mcp.Engine;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -21,25 +21,38 @@ public sealed class McpServerConfigurationTests
     }
 
     [TestMethod]
-    public void McpServerConfigurator_AppliesRegisteredOptionsBeforeLoggingFilters()
+    public async Task Options_apply_registered_filters_before_the_log_filter()
     {
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
+        services.AddLogging();
+        services.AddSingleton(Mock.Of<DevTools.Hosting.IHostLaunchService>());
+        services.AddSingleton(Mock.Of<DevTools.FileMetadata.Core.IFileReaderCatalog>());
         services.AddMcp();
         services.AddSingleton<IConfigureOptions<McpServerOptions>>(new MarkerFilterConfigurer());
-        using var provider = services.BuildServiceProvider();
-        var options = new McpServerOptions();
+        await using var provider = services.BuildServiceProvider();
 
-        McpServerConfigurator.Apply(options, provider);
+        var filters = provider.GetRequiredService<McpEngine>().Options().Filters.Request.CallToolFilters;
 
-        Assert.AreSame(MarkerFilterConfigurer.Filter, options.Filters.Request.CallToolFilters[0]);
-        Assert.AreEqual(2, options.Filters.Request.CallToolFilters.Count);
+        Assert.AreEqual(3, filters.Count);
+        Assert.AreSame(MarkerFilterConfigurer.Filter, filters[1]);
     }
 
     [TestMethod]
-    public void ConfigureDaemonOptions_DisablesExternalListChanged()
+    public void Options_hold_the_engine_tools_and_prompts()
     {
-        var options = CreateDaemonOptions();
+        var options = CreateOptions();
+
+        CollectionAssert.AreEquivalent(
+            new[] { "code_mode", "launch_host", "list_hosts", "read_file_info" },
+            options.ToolCollection!.Select(tool => tool.ProtocolTool.Name).ToArray());
+        Assert.AreEqual(2, options.PromptCollection!.Count);
+    }
+
+    [TestMethod]
+    public void ConfigureOptions_DisablesExternalListChanged()
+    {
+        var options = CreateOptions();
 
         Assert.IsFalse(options.Capabilities?.Tools?.ListChanged);
         Assert.IsFalse(options.Capabilities?.Prompts?.ListChanged);
@@ -50,9 +63,9 @@ public sealed class McpServerConfigurationTests
     }
 
     [TestMethod]
-    public void ConfigureDaemonOptions_AdvertisesTasksExtension()
+    public void ConfigureOptions_AdvertisesTasksExtension()
     {
-        var options = CreateDaemonOptions();
+        var options = CreateOptions();
 
         Assert.IsNotNull(options.Capabilities?.Extensions);
         Assert.Contains("io.modelcontextprotocol/tasks", options.Capabilities.Extensions!.Keys);
@@ -60,8 +73,8 @@ public sealed class McpServerConfigurationTests
         Assert.Contains(handler => handler.Method == "tasks/get", options.RequestHandlers);
     }
 
-    internal static McpServerOptions CreateDaemonOptions() =>
-        McpServerFactory.CreateOptions([], [], TestMcpAppServices.Create());
+    internal static McpServerOptions CreateOptions() =>
+        TestMcpAppServices.Create().GetRequiredService<McpEngine>().Options();
 
     internal static RequestContext<CallToolRequestParams> CreateToolRequest(McpServerTool tool)
     {

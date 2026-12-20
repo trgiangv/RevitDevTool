@@ -1,5 +1,7 @@
-using DevTools.Daemon.Mcp.Tools;
+using DevTools.Ipc;
+using DevTools.Mcp.Engine.Tools;
 using DevTools.Mcp.Server.Tests.Harness;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 
 namespace DevTools.Mcp.Server.Tests;
@@ -8,18 +10,21 @@ namespace DevTools.Mcp.Server.Tests;
 public sealed class StructuredOutputTests
 {
     [TestMethod]
-    public async Task ListInstances_EmitsStructuredContent()
+    public async Task List_hosts_emits_rows()
     {
-        var broker = new Mock<IHostConnections>();
-        broker.Setup(b => b.Catalog).Returns(new ProcessCatalogs());
         var scanner = new Mock<IMcpPipeScanner>();
-        scanner.Setup(s => s.Discover()).Returns([]);
+        scanner.Setup(s => s.Scan()).Returns([HostPipeName.FormatMcp("Revit", "2026", 4242), "DevToolsMcp_bad"]);
+        await using var sessions = new HostSessions(scanner.Object, NullLogger<HostSessions>.Instance, NullLoggerFactory.Instance);
 
-        var tool = ListProcessesTool.Create(broker.Object, scanner.Object);
-        var result = await McpToolInvoke.Invoke(tool, "list_processes", new { });
+        var tool = ListHostsTool.Create(sessions);
+        var result = await McpToolInvoke.Invoke(tool, ListHostsTool.Name, new { });
 
         Assert.IsNotNull(result.StructuredContent);
         Assert.IsNull(tool.ProtocolTool.OutputSchema);
-        Assert.AreEqual(0, result.StructuredContent!.Value.GetProperty("totalConnected").GetInt32());
+        var row = result.StructuredContent!.Value.GetProperty("hosts").EnumerateArray().Single();
+        Assert.AreEqual("Revit", row.GetProperty("hostApp").GetString());
+        Assert.AreEqual(4242, row.GetProperty("processId").GetInt32());
+        Assert.AreEqual("2026", row.GetProperty("version").GetString());
+        Assert.IsFalse(row.GetProperty("connected").GetBoolean());
     }
 }

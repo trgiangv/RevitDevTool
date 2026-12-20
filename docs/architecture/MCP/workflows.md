@@ -1,32 +1,31 @@
 # MCP Workflow Patterns
 
 Practical patterns for agents using RevitDevTool's fixed Daemon MCP surface.
-Host tools are discovered and called from a C# program sent to `code_mode`.
+Host tools are discovered and called from a JavaScript program sent to `code_mode`.
 
 ## Search, inspect, and invoke
 
-`SearchAsync` returns ranked candidates from the in-memory catalog. Choose a
+`search` returns ranked candidates from the in-memory catalog. Choose a
 candidate based on the task and its description; inspect its schema before
 building arguments when necessary. Do not invoke the first result blindly.
 
-```csharp
-var candidates = await SearchAsync("find walls by category", processId: 80740);
-var selected = candidates.First(match => match.Name == "revit_find_elements");
-var tool = await DescribeAsync(selected.Name, selected.ProcessId);
-return new { selected.Name, tool.InputSchema };
+```javascript
+const candidates = await search("find walls by category", { processId: 80740 });
+const selected = candidates.find(match => match.name === "revit_find_elements");
+const tool = await describe(selected.name, selected.processId);
+return { name: selected.name, inputSchema: tool.inputSchema };
 ```
 
 After checking the schema and arguments, call the capability inside the same
 program:
 
-```csharp
-var arguments = new System.Collections.Generic.Dictionary<string, object?>();
-// Populate arguments from tool.InputSchema before invoking.
-return await InvokeAsync("revit_find_elements", arguments, processId: 80740);
+```javascript
+const args = { filters: { filters: [{ type: "category", names: ["Walls"] }] } };
+return await invoke("revit_find_elements", args, 80740);
 ```
 
-`SearchAsync` and `DescribeAsync` use the Daemon catalog and do not open a host
-pipe. `InvokeAsync` crosses the pipe to call a tool. Generic C# and Python
+`search` and `describe` use the Daemon catalog and do not open a host
+pipe. `invoke` crosses the pipe to call a tool. Generic C# and Python
 execution are fallback capabilities; use them when no suitable specialized
 tool exists, or when execution is explicitly requested. See the search policy
 in [decision 0040](../../decisions/0040-bm25f-search-and-hit-annotations.md).
@@ -34,29 +33,26 @@ in [decision 0040](../../decisions/0040-bm25f-search-and-hit-annotations.md).
 ## Read resources
 
 Search with `primitiveType: "resource"` or `"resource_template"`, then call
-`ReadAsync` with the selected name and process id. Resource reads do not use
-`InvokeAsync`.
+`read` with the selected name and process id. Resource reads do not use
+`invoke`.
 
-```csharp
-var matches = await SearchAsync(
-    "model context",
-    processId: 80740,
-    primitiveType: "resource");
-return await ReadAsync(matches[0].Name, processId: matches[0].ProcessId);
+```javascript
+const matches = await search("model context", { processId: 80740, primitiveType: "resource" });
+return await read(matches[0].name, null, matches[0].processId);
 ```
 
 ## Verify and recover
 
 Use `view_screenshot` to inspect visual results and `navigate_history` to undo
-or redo host operations. Discover those host tools through `SearchAsync`, then
+or redo host operations. Discover those host tools through `search`, then
 inspect and invoke them like other capabilities. Read `revit://model/context`
 before model operations when current document state matters.
 
 ```mermaid
 flowchart LR
-    A[Task] --> B[SearchAsync]
+    A[Task] --> B[search]
     B --> C[Inspect candidate and schema]
-    C --> D[InvokeAsync or ReadAsync]
+    C --> D[invoke or read]
     D --> E{Result correct?}
     E -->|Yes| F[Return a concise projection]
     E -->|No| G[Inspect error or model state]
@@ -66,8 +62,8 @@ flowchart LR
 
 ## Multiple host instances
 
-Use `list_processes` to identify connected process ids. Pass `processId` to
-`SearchAsync`, `DescribeAsync`, `InvokeAsync`, or `ReadAsync` when the target
+Use `list_hosts` to identify connected process ids. Pass `processId` to
+`search`, `describe`, `invoke`, or `read` when the target
 host must be explicit. The Daemon does not add host tools to `tools/list`; the
 external surface remains fixed.
 

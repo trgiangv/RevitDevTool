@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+    <PropertyGroup Condition="'$(EnableNativeAot)' == 'true'">
+        <IsAotCompatible>true</IsAotCompatible>
+        <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+        <EnableAotAnalyzer>true</EnableAotAnalyzer>
+        <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+        <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+        <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2046;IL2057;IL2067;IL2070;IL2072;IL2075;IL2080;IL2087;IL2091;IL2104;IL3050;IL3051;IL3053</WarningsAsErrors>
+    </PropertyGroup>
+
+
+    <UsingTask TaskName="AddFolderToPath" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+        <ParameterGroup>
+            <Folder ParameterType="System.String" Required="true"/>
+        </ParameterGroup>
+        <Task>
+            <Using Namespace="System"/>
+            <Using Namespace="System.Linq"/>
+            <Code Type="Fragment" Language="cs"><![CDATA[
+                var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+                if (!path.Split(';').Contains(Folder, StringComparer.OrdinalIgnoreCase))
+                    Environment.SetEnvironmentVariable("PATH", Folder + ";" + path);
+            ]]></Code>
+        </Task>
+    </UsingTask>
+
+    <PropertyGroup>
+        <VsInstallerFolder>$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer</VsInstallerFolder>
+    </PropertyGroup>
+
+    <Target Name="AddVsInstallerToPath" BeforeTargets="SetupOSSpecificProps" Condition="'$(PublishAot)' == 'true' And Exists('$(VsInstallerFolder)\vswhere.exe')">
+        <AddFolderToPath Folder="$(VsInstallerFolder)"/>
+    </Target>
+</Project>

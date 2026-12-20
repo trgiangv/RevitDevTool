@@ -18,7 +18,7 @@ public sealed class GoldenWireTests
     public void Progress_roundtrips() => AssertRoundtrip<PytestCaseResult>("progress_notification.json");
 
     [TestMethod]
-    public void Instance_info_roundtrips() => AssertRoundtrip<InstanceInfo>("instance_info.json");
+    public void Instance_info_roundtrips() => AssertRoundtrip<HostInfo>("instance_info.json");
 
     private static void AssertRoundtrip<T>(string name)
     {

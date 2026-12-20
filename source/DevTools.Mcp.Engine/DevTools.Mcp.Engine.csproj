@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <EnableNativeAot>true</EnableNativeAot>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <RootNamespace>DevTools.Mcp.Engine</RootNamespace>
+        <AssemblyName>DevTools.Mcp.Engine</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
+        <PackageReference Include="Microsoft.Extensions.Hosting"/>
+        <PackageReference Include="Jint"/>
+        <PackageReference Include="ZLogger"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="DevTools.Mcp.Engine.Tests"/>
+        <InternalsVisibleTo Include="DevTools.Mcp.Client.Tests"/>
+        <InternalsVisibleTo Include="DevTools.Mcp.Server.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DevTools.Ipc\DevTools.Ipc.csproj"/>
+        <ProjectReference Include="..\DevTools.Mcp.Catalog\DevTools.Mcp.Catalog.csproj" SetTargetFramework="TargetFramework=$(TargetFramework)"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Revit\DevTools.FileMetadata.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Acad\DevTools.FileMetadata.Acad.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting\DevTools.Hosting.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Revit\DevTools.Hosting.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Acad\DevTools.Hosting.Acad.csproj"/>
+        <ProjectReference Include="..\DevTools.Utilities\DevTools.Utilities.csproj"/>
+    </ItemGroup>
+</Project>

@@ -151,7 +151,7 @@ public sealed class AdapterArchitectureTests
         var forbidden = new[]
         {
             "HostLocator",
-            "IProcessSession",
+            "IHostSession",
             "ITestSession",
             "Revit.exe",
             "acad.exe",

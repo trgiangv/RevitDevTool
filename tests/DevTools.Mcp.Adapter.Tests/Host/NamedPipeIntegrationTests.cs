@@ -258,6 +258,53 @@ public sealed class NamedPipeIntegrationTests
     }
 
     [TestMethod]
+    public async Task McpPipeServer_serves_more_than_eight_clients_at_once()
+    {
+        var version = Guid.NewGuid().ToString("N");
+        var processId = Process.GetCurrentProcess().Id;
+        var hostInfo = Mock.Of<IHostAppInfo>(info =>
+            info.Host == HostApp.Revit
+            && info.VersionNumber == version
+            && info.ProcessId == processId);
+        var (_, source, catalogStore, appServices) = McpHostTestHarness.CreateServerOptionsWithTool("ping");
+        using var server = new McpPipeServer(
+            catalogStore,
+            [source],
+            new Mock<IConnectTracker>().Object,
+            new McpAssemblyContextManager(NullLogger<McpAssemblyContextManager>.Instance),
+            appServices.GetRequiredService<IHostContextExecutor>(),
+            hostInfo,
+            appServices,
+            NullLogger<McpPipeServer>.Instance);
+        var pipeName = HostPipeName.FormatMcp(hostInfo.Host.ToString(), version, processId);
+        await server.StartAsync(TestContext.CancellationToken);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+
+        var clients = await Task.WhenAll(Enumerable.Range(0, 12).Select(async _ =>
+        {
+            var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(timeout.Token);
+            var mcp = await McpClient.CreateAsync(
+                new StreamClientTransport(pipe, pipe, NullLoggerFactory.Instance),
+                loggerFactory: NullLoggerFactory.Instance,
+                cancellationToken: timeout.Token);
+            return (pipe, mcp);
+        }));
+        var lists = await Task.WhenAll(clients.Select(client => client.mcp.ListToolsAsync(cancellationToken: timeout.Token).AsTask()));
+
+        Assert.IsTrue(lists.All(tools => tools.Any(tool => tool.Name == "ping")));
+        foreach (var (pipe, mcp) in clients)
+        {
+            await mcp.DisposeAsync();
+            await pipe.DisposeAsync();
+        }
+
+        await server.StopAsync(TestContext.CancellationToken);
+        appServices.Dispose();
+    }
+
+    [TestMethod]
     public async Task PipeEndpoint_client_leaving_with_an_open_listen_logs_no_cancellation()
     {
         var pipeName = HostPipeName.FormatMcp("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);

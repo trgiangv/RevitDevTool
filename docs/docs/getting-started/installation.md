@@ -10,7 +10,6 @@ RevitDevTool installs as an add-in bundle for Revit and AutoCAD-based products. 
 
 - Windows 10 or 11
 - Autodesk Revit, AutoCAD, Civil 3D or Plant 3D, 2022–2027
-- [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0), only if you connect an AI client through MCP
   :::
 
 ## Install
@@ -99,8 +98,7 @@ Point any MCP v2 client that supports stdio (Cursor, Claude, GitHub Copilot, …
   "mcpServers": {
     "revitdevtool": {
       "type": "stdio",
-      "command": "%LOCALAPPDATA%/RevitDevTool/current/DevTools.Daemon.exe",
-      "args": ["--stdio"]
+      "command": "%LOCALAPPDATA%/RevitDevTool/current/DevTools.Mcp.exe"
     }
   }
 }
