@@ -3,11 +3,11 @@
 All notable changes to `RevitDevTool.TestAdapter` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0]
 
 ### Breaking
 
-- Needs a RevitDevTool add-in with `testing.runtime` 2. An older add-in, or an older adapter on a newer add-in, stops the run with one sentence that names the update.
+- Needs the RevitDevTool `4.0.0-beta.10` add-in or later (`testing.runtime` 2). An older add-in, or an older adapter on a newer add-in, stops the run with one sentence that names the update.
 - Run tests with `dotnet run --project <proj>` or the built exe. The package no longer sets `TestingPlatformDotnetTestSupport`. `dotnet test` needs `"test": { "runner": "Microsoft.Testing.Platform" }` in `global.json`.
 
 ### Changed

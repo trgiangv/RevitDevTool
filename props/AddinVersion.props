@@ -1,7 +1,7 @@
 <Project>
     <PropertyGroup>
-        <Version>4.0.0-beta.9</Version>
-        <MinUpdaterVersion>4.0.0-beta.8</MinUpdaterVersion>
+        <Version>4.0.0-beta.10</Version>
+        <MinUpdaterVersion>4.0.0-beta.9</MinUpdaterVersion>
     </PropertyGroup>
     <PropertyGroup Condition="'$(AddinVersion)' != ''">
         <Version>$(AddinVersion)</Version>

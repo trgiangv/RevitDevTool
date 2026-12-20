@@ -3,7 +3,7 @@
 Run MSTest tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
 - **Framework:** MSTest (`MSTest.Sdk`). The adapter is built against `4.5.3`; other versions run too
-- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.3.0) `0.3.0`
+- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0`
 - **Microsoft.Testing.Platform:** `2.5.3`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); the project SDK and attributes differ
 
@@ -20,7 +20,7 @@ Use `Sdk="MSTest.Sdk"` so the MSTest runner is on:
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.3.0" />
+    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
     <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
   </ItemGroup>
 </Project>
