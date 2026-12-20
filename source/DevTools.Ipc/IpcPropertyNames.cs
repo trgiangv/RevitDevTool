@@ -19,10 +19,8 @@ public static class IpcPropertyNames
 
     // Shared message fields (used by DTOs across layers)
     public const string Arguments = "arguments";
-    public const string BridgeConnected = "bridgeConnected";
     public const string HostApp = "hostApp";
     public const string Name = "name";
-    public const string PipeName = "pipeName";
     public const string ProcessId = "processId";
     public const string ProductVersion = "productVersion";
     public const string Protocols = "protocols";

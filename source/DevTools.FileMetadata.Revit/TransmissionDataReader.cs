@@ -1,12 +1,11 @@
 using System.Text;
-using System.Xml.Serialization;
+using System.Xml.Linq;
 
 namespace DevTools.FileMetadata.Revit;
 
 internal static class TransmissionDataReader
 {
     private const string StreamName = "TransmissionData";
-    private static readonly XmlSerializer Serializer = new(typeof(TransmissionData));
 
     public static TransmissionData? Read(RevitCompoundFile file)
     {
@@ -17,24 +16,44 @@ internal static class TransmissionDataReader
         var length = reader.ReadInt32();
         var xml = new string(reader.ReadChars(length));
 
-        using var textReader = new StringReader(xml);
-        return Serializer.Deserialize(textReader) as TransmissionData;
+        return Parse(XDocument.Parse(xml).Root);
     }
+
+    private static TransmissionData? Parse(XElement? root) =>
+        root is null
+            ? null
+            : new TransmissionData
+            {
+                IsTransmitted = (bool?)root.Attribute("isTransmitted") ?? false,
+                UserData = (string?)root.Attribute("userData"),
+                Version = (int?)root.Attribute("version") ?? 0,
+                ExternalFileReferences = root.Elements("ExternalFileReference").Select(ParseReference).ToList()
+            };
+
+    private static ExternalFileReference ParseReference(XElement element) => new()
+    {
+        ElementId = (int?)element.Element(nameof(ExternalFileReference.ElementId)) ?? 0,
+        ExternalFileReferenceType = (string?)element.Element(nameof(ExternalFileReference.ExternalFileReferenceType)),
+        LastSavedPath = (string?)element.Element(nameof(ExternalFileReference.LastSavedPath)),
+        LastSavedAbsolutePath = (string?)element.Element(nameof(ExternalFileReference.LastSavedAbsolutePath)),
+        LastSavedCentralServerLocation = (string?)element.Element(nameof(ExternalFileReference.LastSavedCentralServerLocation)),
+        LastSavedPathType = (string?)element.Element(nameof(ExternalFileReference.LastSavedPathType)),
+        LastSavedLoadState = (string?)element.Element(nameof(ExternalFileReference.LastSavedLoadState)),
+        DesiredPath = (string?)element.Element(nameof(ExternalFileReference.DesiredPath)),
+        DesiredCentralServerLocation = (string?)element.Element(nameof(ExternalFileReference.DesiredCentralServerLocation)),
+        DesiredPathType = (string?)element.Element(nameof(ExternalFileReference.DesiredPathType)),
+        DesiredLoadState = (string?)element.Element(nameof(ExternalFileReference.DesiredLoadState))
+    };
 }
 
-[XmlRoot("TransmissionData")]
 public sealed record TransmissionData
 {
-    [XmlAttribute("isTransmitted")]
     public bool IsTransmitted { get; set; }
 
-    [XmlAttribute("userData")]
     public string? UserData { get; set; }
 
-    [XmlAttribute("version")]
     public int Version { get; set; }
 
-    [XmlElement("ExternalFileReference")]
     public List<ExternalFileReference> ExternalFileReferences { get; set; } = [];
 }
 

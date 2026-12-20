@@ -65,7 +65,6 @@ Check:
 Check:
 
 - At least one host instance is running with RevitDevTool loaded
-- [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) is installed
 - If hosts disappeared after a rebuild, read the newest `crash_*` log before assuming the MCP server failed
 
 **MCP client config** should follow the installation instructions for your client and point to the RevitDevTool MCP server.
@@ -78,4 +77,4 @@ The stdio MCP server writes to:
 %APPDATA%\RevitDevTool\logs\
 ```
 
-Useful when the AI client times out or `list_processes` returns empty.
+Useful when the AI client times out or `list_hosts` returns empty.

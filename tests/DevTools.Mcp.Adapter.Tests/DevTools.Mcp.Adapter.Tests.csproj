@@ -26,7 +26,6 @@
         <Using Include="DevTools.Mcp.Core.Catalog"/>
         <Using Include="DevTools.Mcp.Core.Models"/>
         <Using Include="DevTools.Mcp.Core.Protocol"/>
-        <Using Include="DevTools.Mcp.Core.Results"/>
         <Using Include="DevTools.Mcp"/>
         <Using Include="DevTools.Mcp.Discovery"/>
         <Using Include="DevTools.Mcp.Core.Utils"/>

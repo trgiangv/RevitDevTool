@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="DevTools.Daemon.Desktop.MessageWindow"
+        AutomationProperties.AutomationId="MessageWindow"
+        Width="420"
+        MaxHeight="480"
+        Background="{DynamicResource RegionBrush}"
+        CanResize="False"
+        ShowInTaskbar="True"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen">
+    <Grid Margin="16" RowDefinitions="*,Auto">
+        <ScrollViewer>
+            <SelectableTextBlock x:Name="MessageText"
+                                 AutomationProperties.AutomationId="MessageText"
+                                 Foreground="{DynamicResource PrimaryTextBrush}"
+                                 TextWrapping="Wrap" />
+        </ScrollViewer>
+        <Button x:Name="OkButton"
+                Grid.Row="1"
+                MinWidth="80"
+                Margin="0,16,0,0"
+                HorizontalAlignment="Right"
+                AutomationProperties.AutomationId="MessageOkButton"
+                Content="OK"
+                IsDefault="True"
+                Theme="{StaticResource ButtonPrimary}" />
+    </Grid>
+</Window>

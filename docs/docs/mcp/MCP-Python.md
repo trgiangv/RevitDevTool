@@ -5,7 +5,7 @@ Use the Python MCP SDK to create a toolset for Revit or an AutoCAD-family host. 
 RevitDevTool pins the Python SDK to **`2.3.0`**.
 
 ```powershell
-uv add "mcp==2.3.0"
+uv add "mcp==2.4.0"
 ```
 
 ## What a Python toolset provides

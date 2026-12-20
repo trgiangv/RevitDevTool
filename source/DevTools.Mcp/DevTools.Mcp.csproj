@@ -1,0 +1,62 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <RootNamespace>DevTools.Mcp</RootNamespace>
+        <AssemblyName>DevTools.Mcp</AssemblyName>
+        <PublishAot>true</PublishAot>
+        <EnableNativeAot>true</EnableNativeAot>
+        <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+        <OptimizationPreference>Speed</OptimizationPreference>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+        <NoWarn>$(NoWarn);MCPEXP002</NoWarn>
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026;IL2104;IL3053</WarningsNotAsErrors>
+        <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="$(Configuration.Contains('Release'))">
+        <DebugType>none</DebugType>
+        <DebugSymbols>false</DebugSymbols>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <BundleContentsFolder>$(AppData)\Autodesk\ApplicationPlugins\RevitDevTool.bundle\Contents</BundleContentsFolder>
+    </PropertyGroup>
+
+    <Target Name="DropPublishSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+        <ItemGroup>
+            <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'"/>
+        </ItemGroup>
+    </Target>
+
+    <Target Name="DeployDevToolsMcp" AfterTargets="Publish" Condition="'$(DeployMcp)' == 'true'">
+        <Exec Command="taskkill /F /IM DevTools.Mcp.exe 2>nul &amp; ping -n 2 127.0.0.1 >nul" IgnoreExitCode="true"/>
+        <MakeDir Directories="$(BundleContentsFolder)"/>
+        <Copy SourceFiles="$(PublishDir)DevTools.Mcp.exe" DestinationFolder="$(BundleContentsFolder)" OverwriteReadOnlyFiles="true" Retries="3" RetryDelayMilliseconds="1000"/>
+    </Target>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Hosting"/>
+        <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
+        <PackageReference Include="ZLogger"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="DevTools.Mcp.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DevTools.Mcp.Engine\DevTools.Mcp.Engine.csproj"/>
+        <ProjectReference Include="..\DevTools.Ipc\DevTools.Ipc.csproj"/>
+        <ProjectReference Include="..\DevTools.Utilities\DevTools.Utilities.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Revit\DevTools.FileMetadata.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Acad\DevTools.FileMetadata.Acad.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting\DevTools.Hosting.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Revit\DevTools.Hosting.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Acad\DevTools.Hosting.Acad.csproj"/>
+    </ItemGroup>
+</Project>

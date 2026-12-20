@@ -13,7 +13,7 @@ Each pipe carries one framing: NDJSON or `BridgeMessage`, never both.
 
 ## MCP
 
-Daemon (`--stdio` or Gateway) exposes four tools: `list_processes`, `launch_host`, `read_file_info`, and `code_mode`. Host tools and resources are indexed in `ProcessCatalogs` (not on daemon `tools/list`) and are reached from a `code_mode` C# program through `SearchAsync`, `DescribeAsync`, `InvokeAsync`, and `ReadAsync`. In-host built-ins: `execute_csharp_code`, `execute_python_code`, `open_document`, `navigate_history`, `view_screenshot`, `run_command`, `add_tools`. See [MCP/tools.md](../architecture/MCP/tools.md) and [mcp-integration-test.md](mcp-integration-test.md#calling-the-host-from-code_mode).
+Daemon (Gateway) and `DevTools.Mcp` (stdio) expose four tools: `list_hosts`, `launch_host`, `read_file_info`, and `code_mode`. Host tools and resources are indexed in `Catalogs` (not on daemon `tools/list`) and are reached from a `code_mode` C# program through `SearchAsync`, `DescribeAsync`, `InvokeAsync`, and `ReadAsync`. In-host built-ins: `execute_csharp_code`, `execute_python_code`, `open_document`, `navigate_history`, `view_screenshot`, `run_command`, `add_tools`. See [MCP/tools.md](../architecture/MCP/tools.md) and [mcp-integration-test.md](mcp-integration-test.md#calling-the-host-from-code_mode).
 
 Paths: `DevTools.Ipc`, `DevTools.Mcp.*`, `DevTools.Daemon`, `DevTools.Execution/External/`.
 

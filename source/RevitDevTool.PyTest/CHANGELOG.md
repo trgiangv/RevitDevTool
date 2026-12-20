@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Moved into the RevitDevTool repository; no behavior change.
+- Requires `pytest>=9.2.0,<10`, matching the host pixi runtime.
 
 ## [0.6.0] - 2026-11-02
 

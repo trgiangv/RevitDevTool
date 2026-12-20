@@ -1,13 +1,13 @@
 # Transport Modes
 
-The Daemon supports two independent transport modes for external MCP clients.
+`DevTools.Mcp` (stdio) and the Daemon (gateway) are two independent transport modes for external MCP clients.
 Separately, each host listens on two pipes that must not be mixed.
 
 ```mermaid
 flowchart LR
     subgraph Stdio Mode
         Client1["MCP client<br/>Claude Desktop / Cursor"]
-        Daemon1["DevTools.Daemon --stdio<br/>headless MCP host"]
+        Daemon1["DevTools.Mcp<br/>stdio MCP server, Native AOT"]
         Client1 <-->|stdin/stdout| Daemon1
     end
 
@@ -30,7 +30,7 @@ flowchart LR
 
 | Mode | Trigger | Transport | Use case |
 |------|---------|-----------|----------|
-| **Stdio** | `--stdio` arg | Direct `StreamServerTransport` on process stdin/stdout | Local MCP clients |
+| **Stdio** | The client starts `DevTools.Mcp.exe` with no arguments | Direct `StreamServerTransport` on process stdin/stdout | Local MCP clients |
 | **Gateway** | Auto on sign-in (tray host only) | Outbound WebSocket to Cloudflare relay | Remote AI clients |
 
 ## Dual host pipes
@@ -47,16 +47,17 @@ Do not multiplex SDK frames onto the test pipe (or the reverse).
 
 ## Stdio Mode
 
-When an AI client spawns `DevTools.Daemon.exe --stdio`, a **new process** runs a self-contained MCP server on stdin/stdout. It boots its own `McpEngine`, `HostConnections`, and `DiscoveryHostedService` independently.
+When an AI client starts `DevTools.Mcp.exe` (no arguments, Native AOT, [0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md)), a **new process** runs the MCP server on stdin/stdout. It composes `McpEngine`, `HostSessions`, and `HostScanService` (`AddMcp().AddHostScan()`) from `DevTools.Mcp.Engine` and finds the `DevToolsMcp_*` host pipes itself.
 
 Key properties:
-- Custom process entrypoint handles `--stdio` before the WPF tray starts.
-- Bypasses the `SingleInstanceGuard` mutex.
-- Discovers `DevToolsMcp_*` pipes independently.
-- Auth tokens are read from the shared DPAPI file.
-- Process exits when the MCP client disconnects.
-- No control pipe, gateway tunnel, or tray icon in this mode.
+- No tray, tunnel, auth, control pipe, single-instance mutex, or Velopack hook. The Daemon does not need to run.
+- The process exits when the client closes stdin, and with exit code 0 when the named event `DevToolsMcp_Shutdown` (`IpcConstants.McpShutdownEvent`) is set. It first waits up to 3 s for tool calls in flight. The Daemon sets the event before a Velopack apply (Phase 5); clients reconnect.
+- Logs go to the shared `%APPDATA%/RevitDevTool/logs/` folder, never stdout (the protocol). A fatal error is written to stderr and the exit code is 1.
+- `code_mode` runs JavaScript on Jint; `read_file_info` reads DWG and Revit files, not DXF.
 - External tool/prompt surface is fixed (`ListChanged = false`).
+- Environment variable `REVITDEVTOOL_MCP_SHUTDOWN_EVENT` replaces the event name (tests use it so they never stop a real session).
+
+Third-party warnings of the AOT publish (Jint, ACadSharp) are listed in `tests/DevTools.Mcp.Tests/aot.known.txt`; each line names a test that runs the AOT exe against JIT ([code-rules.md](../../agents/code-rules.md#native-aot)).
 
 ## Gateway Mode
 

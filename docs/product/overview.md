@@ -13,8 +13,7 @@ may include Tekla, Bentley, or other .NET-capable platforms.
 - `RevitDevTool.Core` is Revit-only (transactions, dockable panes, image export).
 - Visualization (DirectContext3D) is Revit-host only under
   `source/RevitDevTool/Visualization/`.
-- External MCP entry point is `DevTools.Daemon` (`--stdio` or gateway). There is
-  no separate `MCPServer.exe`.
+- External MCP entry points are `DevTools.Mcp.exe` (stdio, no arguments) and the `DevTools.Daemon` gateway tunnel.
 
 ## Required Tooling
 

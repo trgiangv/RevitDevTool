@@ -16,8 +16,7 @@ public sealed partial class McpSettingViewModel : ObservableObject, IDisposable
                                                     "mcpServers": {
                                                       "revitdevtool": {
                                                         "type": "stdio",
-                                                        "command": "{{Utilities.AppUtils.GetDaemonExePath().Replace('\\', '/')}}",
-                                                        "args": ["--stdio"]
+                                                        "command": "{{Utilities.AppUtils.GetMcpExePath().Replace('\\', '/')}}"
                                                       }
                                                     }
                                                   }

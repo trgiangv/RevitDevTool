@@ -32,7 +32,7 @@ Toolsets are **not** auto-discovered from script folders. Load each toolset expl
 4. Confirm tools, resources, and prompts appear in the registry
 5. From your AI client, ask it to find and call the tool by name (e.g. `revit_find_elements` or `get_demo_status`); the client does this through `code_mode`
 
-The MCP server `tools/list` stays fixed (`list_processes`, `launch_host`, `read_file_info`, `code_mode`). Custom toolset tools are reached only through `code_mode`.
+The MCP server `tools/list` stays fixed (`list_hosts`, `launch_host`, `read_file_info`, `code_mode`). Custom toolset tools are reached only through `code_mode`.
 
 ## Build the .NET Samples
 
@@ -52,7 +52,7 @@ Load the folder that contains a `*mcp.py` entry file. Dependencies belong in tha
 1. Build the .NET sample (if testing assembly-based discovery)
 2. Load the assembly or Python folder from the **MCP** view
 3. Confirm entries in the **MCP** view
-4. Confirm your AI client MCP config uses `--stdio` (see [MCP .NET](/docs/mcp/MCP-CSharp) or [MCP Python](/docs/mcp/MCP-Python))
+4. Confirm your AI client MCP config starts `DevTools.Mcp.exe` with no arguments (see [MCP .NET](/docs/mcp/MCP-CSharp) or [MCP Python](/docs/mcp/MCP-Python))
 5. In the AI client: ask it to search for `<tool_name>` and call it through `code_mode`
 6. Call a read-only tool first (e.g. `get_demo_status`, `revit_get_model_summary`), then mutating tools
 
@@ -65,8 +65,8 @@ Load the folder that contains a `*mcp.py` entry file. Dependencies belong in tha
 | `code_mode` search finds nothing | Host running with the add-in loaded; toolset registered and catalog reloaded |
 | Call fails with a stale capability | Host disconnected or catalog changed — search again inside `code_mode`, then call the new result |
 | Tool appears but call fails | Test a read-only tool first; check host document/selection preconditions |
-| AI client cannot connect | MCP config points to `DevTools.Daemon.exe` with `args: ["--stdio"]`; .NET 10 installed |
-| AI client connects but no hosts | At least one host open with RevitDevTool loaded; call `list_processes` |
+| AI client cannot connect | MCP config `command` points to `DevTools.Mcp.exe` with no `args` |
+| AI client connects but no hosts | At least one host open with RevitDevTool loaded; call `list_hosts` |
 
 ## Related
 

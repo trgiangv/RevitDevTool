@@ -19,8 +19,8 @@ public sealed record Product(
 {
     public static Product Daemon { get; } = new(
         "daemon",
-        ["source/DevTools.Daemon/DevTools.Daemon.csproj"],
-        [],
+        ["source/DevTools.Daemon/DevTools.Daemon.csproj", "source/DevTools.Mcp/DevTools.Mcp.csproj"],
+        ["libs/HandyControl"],
         "source/DevTools.Daemon/DevTools.Daemon.csproj",
         "source/DevTools.Daemon/CHANGELOG.md",
         VersionGrammar.SemVer,

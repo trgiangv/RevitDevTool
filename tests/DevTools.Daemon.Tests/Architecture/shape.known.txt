@@ -1,0 +1,5 @@
+source/DevTools.Mcp.Engine/Search/SchemaIndexer.cs::SchemaIndexer | type-lines | 203 | existing code, removed by the Daemon rewrite | ADR 0083
+source/DevTools.Mcp.Engine/Search/Scoring.cs::ScoringCorpus | ctor-params | 7 | existing code, removed by the Daemon rewrite | ADR 0083
+source/DevTools.Mcp.Engine/Search/SearchIndex.cs::SearchIndex.Search | complexity | 10 | existing code, removed by the Daemon rewrite | ADR 0083
+source/DevTools.Mcp.Engine/Tools/LaunchHostTool.cs::LaunchHostTool.LaunchAsync | method-lines | 69 | existing code, removed by the Daemon rewrite | ADR 0083
+source/DevTools.Daemon.Core/Tunnel/TunnelClient.cs::TunnelClient.RunAsync | complexity | 11 | existing code, removed by the Daemon rewrite | ADR 0083

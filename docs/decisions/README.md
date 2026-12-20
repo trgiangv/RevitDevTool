@@ -132,7 +132,7 @@ here.
 | [0027](0027-mcp-product-surface.md) | MCP product surface — Daemon envelope, not full protocol | Accepted |
 | [0030](0030-host-owned-cpython-and-package-managers.md) | Host-owned CPython — uv sidecar vs Pixi-owned interpreter | Accepted — Python runtime |
 | [0031](0031-daemon-json-source-gen.md) | Daemon JSON is source-generated | Accepted |
-| [0032](0032-daemon-mewui-and-aot.md) | Daemon desktop is HandyControl WPF; Native AOT is dropped | Accepted — amended 2026-09-27 |
+| [0032](0032-daemon-mewui-and-aot.md) | Daemon desktop is HandyControl WPF; Native AOT is dropped | Superseded by 0083 |
 | [0033](0033-ironpython-pydevd-debugger.md) | IronPython debug via vendored PyDev.Debugger 2.8.0 | Accepted |
 | [0034](0034-execution-mstest-sdk-scoped-tests.md) | Execution tests: scoped MSTest.Sdk + first-party coverage | Accepted |
 | [0035](0035-mstest-sdk-repo-tests.md) | In-repo tests: MSTest.Sdk 4.4.1 + first-party coverage | Accepted |
@@ -163,3 +163,4 @@ here.
 | [0060](0060-framework-runtime-shims-ship-with-nettest.md) | Framework runtimes ship with nettest; the user's framework needs the same major and no lower than the baseline; add-in and adapter meet only through the `testing.runtime` range | Accepted; framework version rule removed by 0082 |
 | [0061](0061-one-bundle-per-host.md) | One bundle per host; the payload is one platform at one host version | Accepted |
 | [0082](0082-test-engine-core-contract-and-dotnet-run.md) | Test engine: the only framework contract is what our runtime uses (no version floor); `dotnet run` is the one command; one-pass generations; cancel and session fixes | Accepted |
+| [0083](0083-daemon-and-mcp-stdio-native-aot.md) | Daemon and MCP stdio ship as two Native AOT executables on net10; code_mode on Jint; Avalonia UI | Accepted |

@@ -2,8 +2,8 @@
 
 Model Context Protocol integration lets external AI clients (Claude Desktop, Cursor, ChatGPT, Perplexity, etc.) talk to running host applications through the standalone **DevTools.Daemon** and an in-host **SDK `McpServer`** on the MCP named pipe (`DevToolsMcp_*`, protocol `2026-07-28`).
 
-The stack is host-agnostic. The Daemon discovers pipes through `HostConnections`
-and builds a per-process **`ProcessCatalogs`** index. Its fixed external surface
+The stack is host-agnostic. The Daemon discovers pipes through `HostSessions`
+and builds a per-process **`Catalogs`** index. Its fixed external surface
 contains infrastructure tools and `code_mode`; host capabilities remain in the
 catalog and are searched and invoked from inside that program.
 
@@ -13,12 +13,12 @@ Last updated: 2026-10-22
 
 | Term | Meaning | Do not call it |
 |------|---------|----------------|
-| **Daemon MCP Server** | `DevTools.Daemon` process; AI client talks here (stdio / gateway) | host server |
+| **Engine** | `McpEngine` in `DevTools.Mcp.Engine`, served by `DevTools.Mcp` (stdio) or `DevTools.Daemon` (gateway); AI client talks here | Daemon MCP Server |
 | **Host MCP Server** | SDK `McpServer` per pipe connection inside Revit/AutoCAD | daemon |
-| **HostConnections** | Daemon-side pipe poll + `McpClient` sessions + `ProcessCatalogs` | `HostBroker`, `ConnectedHostCatalog`, `ProcessSessions` |
-| **ProcessCatalogs** | In-memory index of tools/resources per connected `processId` (daemon) | `McpCatalogStore` |
-| **McpCatalogStore** | In-host registry (`RegisteredTool` / `RegisteredResource` / `RegistryCatalog`) | `ProcessCatalogs` |
-| **CatalogId** | Daemon-internal locator used to resolve a catalog item; not returned by `SearchAsync` | `capabilityId`, `hostInstanceId` |
+| **HostSessions** | Daemon-side pipe poll + `McpClient` sessions + `Catalogs` | `HostBroker`, `ConnectedHostCatalog`, `ProcessSessions` |
+| **Catalogs** | In-memory index of tools/resources per connected `processId` (daemon) | `McpCatalogStore` |
+| **McpCatalogStore** | In-host registry (`RegisteredTool` / `RegisteredResource` / `RegistryCatalog`) | `Catalogs` |
+| **CatalogId** | Daemon-internal locator used to resolve a catalog item; not returned by `search` | `capabilityId`, `hostInstanceId` |
 | **App container** | Real `IServiceCollection` / `IHost` for Daemon or host add-in | temp `ServiceProvider` in options builders |
 | **Shared server features** | Tasks + call-log filters on daemon `McpServerOptions` | host-only logging |
 | **Protocol JSON** | `McpJsonUtilities.DefaultOptions` | parallel custom options |
@@ -34,9 +34,9 @@ flowchart LR
 
   subgraph daemonProc [DevTools.Daemon]
     DaemonSrv[Daemon McpServer]
-    Program[code_mode / CatalogScript]
-    Sessions[HostConnections]
-    Catalog[ProcessCatalogs]
+    Program[code_mode / ScriptRunner]
+    Sessions[HostSessions]
+    Catalog[Catalogs]
   end
 
   subgraph hostProc [Host app process]
@@ -47,17 +47,17 @@ flowchart LR
 
   Client -->|"stdio or gateway"| DaemonSrv
   DaemonSrv -->|"code_mode"| Program
-  Program -->|"SearchAsync"| Catalog
-  Program -->|"InvokeAsync / ReadAsync"| Sessions
+  Program -->|"search"| Catalog
+  Program -->|"invoke / read"| Sessions
   Sessions -->|"catalog refresh"| Catalog
   Sessions -->|"DevToolsMcp pipe"| HostSrv
   HostSrv --> Store
   HostSrv --> Sources
 ```
 
-- **Daemon MCP Server:** fixed tools/prompts in `McpEngine`, `ListChanged = false`; host capabilities are not projected into `tools/list`.
+- **Engine:** fixed tools/prompts in `McpEngine`, `ListChanged = false`; host capabilities are not projected into `tools/list`.
 - **Host MCP Server:** `McpPipeServer` accepts connections; each connection gets `McpServer.Create(StreamServerTransport, …)` with tools/resources from `McpServerCollections`.
-- **`InvokeAsync` / `ReadAsync`:** code in `code_mode` resolves a catalog item, then uses `ProcessSession` to call the host pipe. `SearchAsync` reads the in-memory index and does not open a pipe.
+- **`invoke` / `read`:** JavaScript in `code_mode` runs on Jint and reaches `CodeModeGlobals`, which resolves a catalog item, then uses `HostSession` to call the host pipe. `search` reads the in-memory index and does not open a pipe.
 
 ## DI and lifecycle
 
@@ -66,19 +66,19 @@ Each process has one **app container** (Daemon `AppHostBuilder` or host `AddExec
 | Service | Lifetime | Job |
 |---------|----------|-----|
 | `IMcpTaskStore` / `InMemoryMcpTaskStore` | Singleton | SDK Tasks extension (daemon) |
-| `IHostConnections` → `HostConnections` | Singleton | Session registry + `ProcessCatalogs` |
-| `DiscoveryHostedService` | BackgroundService | 2s poll → connect/disconnect `ProcessSession` |
+| `IHostSessions` → `HostSessions` | Singleton | Session registry + `Catalogs` |
+| `HostScanService` (stdio) / `TunnelSessions` (Daemon) | Hosted service | Runs `HostSessions.RunAsync`: 2s poll → connect/disconnect `HostSession`. The Daemon runs it only while the tunnel is online |
 | `IMcpPipeScanner` | Singleton | OS scan for `DevToolsMcp_*` (no connect) |
 | `IHostLaunchService` | Singleton | Start host OS process (not MCP session) |
 | `McpEngine` | Singleton | Daemon `ToolCollection` / `PromptCollection` |
 | `McpCatalogStore`, `IMcpSource` backends | Singleton | In-host catalog + invoke |
 | `McpPipeServer` | HostedService | Host MCP pipe accept loop |
 | `McpServer` (host) | Per pipe connection | `PipeEndpoint` — not in root DI |
-| `StdioHostedService` / `TunnelHostedService` | HostedService | Daemon transport sessions |
+| `StdioService` / `TunnelHostedService` | HostedService | `DevTools.Mcp` / Daemon transport sessions |
 
-**Session lifecycle (daemon):** `DiscoveryHostedService` drives `HostConnections.RunAsync` (2s). New pipe → `ProcessSession.ConnectAsync` → catalog list into `ProcessCatalogs`. Pipe gone or client completion → remove session and catalog slice; a pipe that is still discovered is connected again on the next poll. `launch_host` only starts the OS process; discovery opens the MCP session when the host pipe appears.
+**Session lifecycle:** `HostScanService` (stdio) or `TunnelSessions` (Daemon, only while the tunnel is `Connected`) drives `HostSessions.RunAsync` (2s). When the loop stops, every session closes. New pipe → `HostSession.ConnectAsync` → catalog list into `Catalogs`. Pipe gone or client completion → remove session and catalog slice; a pipe that is still discovered is connected again on the next poll. `launch_host` only starts the OS process; discovery opens the MCP session when the host pipe appears, and `HostSessions.Changed` wakes `launch_host` at once instead of on its next 500 ms poll.
 
-**Host pipe:** `McpPipeServer` uses SDK `StreamServerTransport` over the named pipe (newline-delimited JSON-RPC, full MCP session including `initialize`).
+**Host pipe:** `McpPipeServer` uses SDK `StreamServerTransport` over the named pipe (newline-delimited JSON-RPC, full MCP session including `initialize`). The pipe allows `NamedPipeServerStream.MaxAllowedServerInstances`, so every open `DevTools.Mcp` process, the Daemon, and pytest can hold a session at once.
 
 Composition: **`DevTools.Daemon`** (external surface, process discovery, auth, UI), **`DevTools.Mcp.Catalog`** (host pipe server, catalog store, protocol keys, hosting), **`DevTools.Execution`** (`IMcpSource` backends under `External/Mcp/`), **`DevTools.Mcp.Revit`** / **`DevTools.Mcp.Acad`** (built-in tools). Former split assemblies (`DevTools.Mcp.Core`, `.Client`, `.Server`, `.Adapter`) are folded into these; namespaces such as `DevTools.Mcp.Core.*` remain under `DevTools.Mcp.Catalog/Core/`.
 
@@ -101,7 +101,7 @@ Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JS
 | [Platform boundaries](platform-boundaries.md) | Host wire, ALC, error hop; MRTR is plumbing ([0027](../../decisions/0027-mcp-product-surface.md)) |
 | [Daemon](daemon.md) | Architecture, lifecycle, auth, control pipe API |
 | [Transport](transport.md) | Stdio mode, Gateway WebSocket, dual pipe protocols |
-| [Tools](tools.md) | Fixed daemon surface, ProcessCatalogs, in-host primitives |
+| [Tools](tools.md) | Fixed daemon surface, Catalogs, in-host primitives |
 | [Search policy (0040)](../../decisions/0040-bm25f-search-and-hit-annotations.md) | Accepted search and fallback behavior |
 | [Hybrid retrieval evaluation (0044)](../../decisions/0044-hybrid-tool-retrieval.md) | Proposed semantic-retrieval evaluation; no production change |
 | [In-Host Runtime](in-host-runtime.md) | Host SDK server, registry flow, `IMcpSource` |
@@ -124,7 +124,9 @@ Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JS
 
 ## Verification
 
-- `tests/DevTools.Daemon.Tests` — stdio composition, task selection, catalog id/resolver.
+- `tests/DevTools.Daemon.Core.Tests` — Core services (auth, tunnel, control pipe, settings, logging, host composition) and the Native AOT proof of Core.
+- `tests/DevTools.Daemon.Tests` — headless Avalonia views and tray, `DesktopHost`, the Daemon AOT publish, and architecture checks.
+- `tests/DevTools.Mcp.Engine.Tests` — `code_mode`, task selection, task log filter, catalog id/resolver.
 - `tests/DevTools.Mcp.Catalog.Tests` — store, parsers, toolset isolation, host pipe harness.
 - `tests/DevTools.Mcp.Adapter.Tests` — SDK host pipe integration (name retained).
 - `tests/DevTools.Mcp.Server.Tests` / `Client.Tests` / `Core.Tests` — daemon dynamic tools and contracts (reference `DevTools.Daemon` + Catalog).

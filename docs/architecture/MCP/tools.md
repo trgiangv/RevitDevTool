@@ -2,7 +2,7 @@
 
 ## Daemon External Surface (Fixed)
 
-Registered in `source/DevTools.Daemon/Mcp/Hosting/McpEngine.cs`. The daemon does **not**
+Registered in `source/DevTools.Mcp.Engine/Hosting/McpEngine.cs`. The daemon does **not**
 project host tools/resources into `tools/list` / `resources/list`.
 `ListChanged` is advertised as `false` for tools, prompts, and resources.
 
@@ -10,25 +10,27 @@ project host tools/resources into `tools/list` / `resources/list`.
 
 | Tool | Assembly | Description |
 |------|----------|-------------|
-| `list_processes` | `DevTools.Daemon` | Lists connected instances + discovered MCP pipes |
-| `launch_host` | `DevTools.Daemon` | Launches host (optional model file at startup; host inferred from extension when `filePath` is set) |
+| `list_hosts` | `DevTools.Mcp.Engine` | One row per running host from the pipe scan: `hostApp`, `processId`, `version`, `connected` |
+| `launch_host` | `DevTools.Mcp.Engine` | Launches host (optional model file at startup; host inferred from extension when `filePath` is set); waits up to 10 min for the host session |
 | `read_file_info` | `DevTools.Daemon` | On-disk Revit/DWG metadata reader |
 
 ### Host capabilities
 
 | Tool | Assembly | Backing store | Purpose |
 |------|----------|---------------|---------|
-| `code_mode` | `DevTools.Daemon` | in-memory catalog, then the host pipe | C# method body. `SearchAsync` ranks the catalog. `InvokeAsync` and `ReadAsync` call the host. The model receives only the return value. |
+| `code_mode` | `DevTools.Daemon` | in-memory catalog, then the host pipe | JavaScript async function body on Jint. `search` ranks the catalog. `invoke` and `read` call the host. The model receives only the return value. Limits live in `CodeModeLimits`. |
 
-Infrastructure tools and `code_mode` are registered together in `McpEngine.CreateLocalTools`.
+`AddMcp` registers the infrastructure tools, `code_mode`, and the prompts as DI singletons. `McpEngine.ServeAsync` builds one `McpServerOptions` from them for stdio and the tunnel.
 
-`SearchAsync` does not open a host pipe. Arguments on the tool are `code` and `readOnly` (default false). There is no `id` argument.
+`invoke` returns the host result as JSON text. `code_mode` parses it once when the script returns, so a host image crosses the Daemon without a `CallToolResult` copy. The result byte cap counts base64 text as sent.
+
+`search` does not open a host pipe. Arguments on the tool are `code` and `readOnly` (default false). There is no `id` argument.
 
 **Agent payload knobs (daemon):**
 
 | Tool | Parameter | Default | Purpose |
 |------|-----------|---------|---------|
-| `code_mode` | `readOnly` | `false` | When true, `InvokeAsync` throws unless `ReadOnlyHint` is true |
+| `code_mode` | `readOnly` | `false` | When true, `invoke` throws unless `ReadOnlyHint` is true |
 | `read_file_info` | `detail` | `summary` | `summary` = version/title/link names; `full` = complete on-disk metadata |
 
 ### Fixed Prompts (daemon-owned)
@@ -42,17 +44,17 @@ These are registered via SDK `PromptCollection` and answered entirely in-process
 
 ---
 
-## ProcessCatalogs
+## Catalogs
 
-`HostConnections` connects to each `DevToolsMcp_*` pipe with an SDK `McpClient`
-(`ProcessSession`), then lists tools/resources/templates into `ProcessCatalogs`
+`HostSessions` connects to each `DevToolsMcp_*` pipe with an SDK `McpClient`
+(`HostSession`), then lists tools/resources/templates into `Catalogs`
 keyed by `processId`.
 
 On host `list_changed` notifications, only that process slice is re-listed.
 Disconnect removes the slice. External daemon `tools/list` is untouched.
 
 Protocol `2026-07-28` delivers those notifications only on `subscriptions/listen`.
-`ProcessSession` holds that request for the session (`toolsListChanged` and
+`HostSession` holds that request for the session (`toolsListChanged` and
 `resourcesListChanged`) and waits for `notifications/subscriptions/acknowledged`
 before the first catalog list. Initialize-handshake sessions (`2025-11-25` and
 earlier) still receive the session-wide broadcast; they do not open
@@ -64,10 +66,10 @@ cancelled handler. `SessionLoggerFactory` drops those cancellation
 entries once the session is closing; every other handler failure still reaches
 the host log.
 
-**Search ranking** (`ProcessCatalogs.Search`): the product behavior is in
+**Search ranking** (`Catalogs.Search`): the product behavior is in
 [`docs/product/mcp.md`](../../product/mcp.md); the accepted ranker and fallback
 policy are in [decision 0040](../../decisions/0040-bm25f-search-and-hit-annotations.md).
-`SearchAsync` calls the index from inside `code_mode`.
+`search` calls the index from inside `code_mode`.
 
 **Python dynamic toolsets** (`samples/PythonDemo/mcp_toolset`): tool function
 parameters use snake_case wire names only (no `Field(alias=)` on params). Do not
@@ -76,8 +78,8 @@ register Python and C# toolsets that expose the same tool names simultaneously.
 **C# sample templates** (`samples/RevitMcpToolSet`): `ElementResources` registers
 `resource_template` entries `revit://element/{elementId}` (`application/json`) and
 `revit://schedule/{scheduleId}/preview` (`text/csv`). Agents discover them via
-`SearchAsync(primitiveType: "resource_template")` and read them with
-`ReadAsync` inside `code_mode`.
+`search(query, {primitiveType: "resource_template"})` and read them with
+`read` inside `code_mode`.
 
 ---
 
@@ -95,6 +97,7 @@ Registered via DI in host projects and exposed on the host SDK server
 | `run_command` | Revit + AutoCAD | Run, add, remove, or list Command Execution roots and entries through `IExecutionOrchestrator` on the UI thread; `run` matches path and entry exactly ([0056](../../decisions/0056-mcp-run-command.md), [0057](../../decisions/0057-command-execution-shared-by-panel-and-mcp.md)) |
 | `add_tools` | Revit + AutoCAD | Add, reload, remove, or list MCP toolsets through `McpCatalogStore`; each change rebuilds the host collections and load contexts ([0058](../../decisions/0058-mcp-toolsets-shared-by-panel-and-add-tools.md)) |
 | `open_document` | Revit + AutoCAD | Open model file via `IDocumentBridge` |
+| `close_document` | Revit + AutoCAD | Close the active document via `IDocumentBridge`; `save` (default false) discards changes when false |
 | `navigate_history` | Revit + AutoCAD | Undo/redo navigation |
 | `view_screenshot` | Revit + AutoCAD | Active viewport PNG (1280 px / 1280×720) as MCP image content |
 | `find_elements` | Revit | Resolve ElementId, UniqueId, and IFC GUID, including `{linkInstanceId}@{inner}` |
@@ -124,7 +127,7 @@ Loaded from user-configured paths via `McpCatalogStore`:
 
 | Surface | How InputSchema is produced |
 |---------|-----------------------------|
-| Daemon tools | SDK `McpServerTool.Create(handler)` — schema from method signature + `[Description]` |
+| Engine tools | SDK `McpServerTool.Create(handler)` — schema from method signature + `[Description]` |
 | Host built-in tools (`IBuiltInMcpTool`) | `DescriptorFactory` + SDK tool collection |
 | Discovered .NET assemblies (`McpAssemblyParser`) | `McpSchemaBuilder.FromClrType` over MetadataLoadContext parameters |
 
@@ -139,10 +142,10 @@ Serialization uses **`McpJsonUtilities.DefaultOptions`** across daemon and host 
 
 | Surface | Attachment | Logger category |
 |---------|------------|-----------------|
-| Daemon `tools/call` | SDK `CallToolFilters` via `McpServerConfigurator` | `DevTools.Mcp.ToolCall` |
+| Daemon `tools/call` | SDK `CallToolFilters` via `McpEngine.Options` | `DevTools.Mcp.ToolCall` |
 | Host `tools/call` / `resources/read` | `McpLogFilters` on host `McpServerOptions` | `DevTools.Mcp.ToolCall` / `DevTools.Mcp.ResourceRead` |
 
-Each call emits a single compact ZLogger line. Daemon tools use the MCP
+Each call emits a single compact ZLogger line. Engine tools use the MCP
 method string `tools/call`:
 
 ```text
@@ -165,14 +168,14 @@ tools/call ok target=code_mode durationMs=3 args={"code":"..."} result={...}
 
 Search runs inside `code_mode`; it is not a separate daemon MCP call or monitor target.
 
-`HostConnections` catalog refresh uses structured ZLogger scopes (counts + duration) — no custom
+`HostSessions` catalog refresh uses structured ZLogger scopes (counts + duration) — no custom
 `ActivitySource`. Protocol MCP spans stay with the SDK.
 Host SDK protocol chatter (`ModelContextProtocol.*`) is filtered to `Warning` so call logs stay visible.
 
 ### MCP Tasks (SDK `Extensions.Tasks`)
 
 `AddMcp()` on the host registers `WithTasks` with the SDK default selector.
-The external client talks only to the Daemon. `DevTools.Daemon/Mcp/TaskSelection.cs`
+The external client talks only to the Daemon. `DevTools.Mcp.Engine/TaskSelection.cs`
 is `McpTasksOptions.ExecutionModeSelector`:
 
 | Call | Mode |
@@ -182,7 +185,7 @@ is `McpTasksOptions.ExecutionModeSelector`:
 | Resource reads and other infrastructure tools | **Synchronous** |
 
 **Required** is unused until clients advertise `io.modelcontextprotocol/tasks`.
-Daemon-to-host routing stays synchronous `ProcessSession.CallToolPassthroughAsync`;
+Daemon-to-host routing stays synchronous `HostSession.CallToolAsync`;
 task polling is client ↔ daemon only.
 
 ### ResourceLink pass-through
@@ -193,7 +196,7 @@ Clients that support resource links can resolve URIs themselves; unsupported cli
 
 ### Structured output (SDK 2.0)
 
-Fixed server tools (`list_processes`, `read_file_info`) emit
+Fixed server tools (`list_hosts`, `read_file_info`) emit
 `StructuredContent` manually via `ToolResults` and **do not** set
 `UseStructuredContent` on `tools/list` yet — auto `outputSchema` from `JsonElement`
 members breaks strict clients (Cursor drops the entire tool list). Host toolsets may
@@ -232,15 +235,15 @@ See [daemon.md](daemon.md) (`Logging:File` → `%APPDATA%/RevitDevTool/logs/`).
 
 | Area | Path |
 |------|------|
-| Daemon infra + dynamic tools + prompts | `source/DevTools.Daemon/Mcp/` |
-| Daemon file logging | `source/DevTools.Daemon/Composition/FileLogging.cs` |
+| Daemon infra + dynamic tools + prompts | `source/DevTools.Mcp.Engine/` |
+| Daemon file logging | `source/DevTools.Daemon.Core/Logging/FileLogging.cs` |
 | Call-log payload helpers | `source/DevTools.Mcp.Catalog/Hosting/McpLogPayload.cs` |
-| Shared MCP hosting (Tasks, filters) | `source/DevTools.Daemon/Mcp/Hosting/McpServerConfigurator.cs`, `DevTools.Mcp.Catalog/Hosting/McpLogFilters.cs` |
+| Shared MCP hosting (Tasks, filters, idle GC) | `source/DevTools.Mcp.Engine/Hosting/McpEngine.cs`, `InFlightCalls.cs`, `DevTools.Mcp.Catalog/Hosting/McpLogFilters.cs` |
 | Tool result helpers | `source/DevTools.Mcp.Catalog/Core/Utils/ToolHelpers.cs` |
 | Host pipe server | `source/DevTools.Mcp.Catalog/Transport/McpPipeServer.cs` |
 | Schema builder (discovery) | `source/DevTools.Mcp.Catalog/Discovery/McpSchemaBuilder.cs` |
 | Schema parse models (UI) | `source/DevTools.Mcp.Catalog/JsonSchemaModels.cs` |
-| Daemon process catalog index | `source/DevTools.Daemon/Mcp/Processes/ProcessCatalogs.cs` |
+| Daemon process catalog index | `source/DevTools.Mcp.Engine/Hosts/Catalogs.cs` |
 | In-host catalog | `source/DevTools.Mcp.Catalog/McpCatalogStore.cs` |
 | Built-in host tools / resources | `source/DevTools.Mcp.Revit/`, `source/DevTools.Mcp.Acad/` |
 | Built-in execution tools | `source/DevTools.Execution/External/Mcp/BuiltIn/` |

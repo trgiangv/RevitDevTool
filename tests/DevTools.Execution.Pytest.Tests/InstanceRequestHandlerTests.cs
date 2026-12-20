@@ -20,11 +20,11 @@ public sealed class InstanceRequestHandlerTests
         var hostInfo = new StubHostAppInfo(HostApp.Revit, "2025");
         var handler = new InstanceRequestHandler(hostInfo);
 
-        var response = await handler.HandleAsync("42", IpcBridgeMethods.InstanceInfo, null, TestContext.CancellationToken);
+        var response = await handler.HandleAsync("42", IpcBridgeMethods.HostInfo, null, TestContext.CancellationToken);
 
         Assert.IsFalse(response.IsError);
         Assert.IsNotNull(response.Result);
-        var info = response.Result!.Value.Deserialize<InstanceInfo>();
+        var info = response.Result!.Value.Deserialize<HostInfo>();
         Assert.IsNotNull(info);
         Assert.AreEqual(hostInfo.Host.ToString(), info!.HostApp);
         Assert.AreEqual(hostInfo.VersionNumber, info.VersionNumber);
@@ -42,9 +42,9 @@ public sealed class InstanceRequestHandlerTests
         AppVersion.UseAddin(addin);
         var handler = new InstanceRequestHandler(new StubHostAppInfo(HostApp.Revit, "2025"));
 
-        var response = await handler.HandleAsync("7", IpcBridgeMethods.InstanceInfo, null, TestContext.CancellationToken);
+        var response = await handler.HandleAsync("7", IpcBridgeMethods.HostInfo, null, TestContext.CancellationToken);
 
-        Assert.AreEqual(expected, response.Result!.Value.Deserialize<InstanceInfo>()!.ProductVersion);
+        Assert.AreEqual(expected, response.Result!.Value.Deserialize<HostInfo>()!.ProductVersion);
     }
 
     [TestMethod]

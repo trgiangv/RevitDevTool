@@ -31,9 +31,9 @@ public static class ToolsetPrompts
 
             ### Pre-flight
             1. `revit_get_status` — confirm active document, worksharing state, and units.
-            2. Prefetch with `code_mode` (`ReadAsync`): `revit://toolset/capabilities`, `revit://model/context`, `revit://model/selection`.
+            2. Prefetch with `code_mode` (`read`): `revit://toolset/capabilities`, `revit://model/context`, `revit://model/selection`.
             3. Read `revit://toolset/patterns/{{resolvedDomain}}` for domain-specific FilterSpec and chaining examples.
-            4. If scope is unclear, `SearchAsync` with `primitiveType: "resource"` or `"resource_template"`, then `ReadAsync`.
+            4. If scope is unclear, `search` with `primitiveType: "resource"` or `"resource_template"`, then `read`.
 
             ### Steps
             {{steps}}

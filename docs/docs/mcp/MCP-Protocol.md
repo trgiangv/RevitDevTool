@@ -38,7 +38,7 @@ The normal user-facing flow is: connect the client, list running hosts, then wri
     { id: 'host', title: 'Revit / AutoCAD', subtitle: 'RevitDevTool' },
   ]}
   steps={[
-    { from: 'client', to: 'server', text: 'list_processes', detail: 'The assistant asks which hosts are running' },
+    { from: 'client', to: 'server', text: 'list_hosts', detail: 'The assistant asks which hosts are running' },
     { from: 'server', to: 'client', text: 'Running hosts', back: true, detail: 'The server lists the Revit and AutoCAD sessions it found' },
     { from: 'client', to: 'server', text: 'code_mode', detail: 'The assistant sends one short program: search, call, return' },
     { from: 'server', to: 'host', text: 'Find and run the capability', detail: 'The server finds the matching capability and runs it in the host' },
@@ -67,7 +67,7 @@ The MCP service exposes a small, fixed tool list:
 
 | Tool | Purpose |
 | --- | --- |
-| `list_processes` | Show running Revit and AutoCAD-family instances |
+| `list_hosts` | Show running Revit and AutoCAD-family hosts and whether each is connected |
 | `launch_host` | Start a supported host instance |
 | `read_file_info` | Read metadata and a safe summary for a local file |
 | `code_mode` | Run a short C# program that searches, describes, invokes, and reads host capabilities |
@@ -83,6 +83,7 @@ The list does not change when you register toolsets. Host and toolset capabiliti
 | `execute_csharp_code` | Run C# code in the host context |
 | `execute_python_code` | Run Python code in the host context |
 | `open_document` | Open a document in the host |
+| `close_document` | Close the active document in the host; `save` defaults to false |
 | `navigate_history` | Move backward or forward through supported model changes |
 | `view_screenshot` | Capture the current host view for visual inspection |
 

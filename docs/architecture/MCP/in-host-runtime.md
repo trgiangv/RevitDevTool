@@ -8,8 +8,8 @@ behind an SDK **`McpServer`** on `DevToolsMcp_*` (protocol `2026-07-28`).
 ```mermaid
 flowchart TB
     Daemon["DevTools.Daemon"]
-    Sessions["HostConnections<br/>scan DevToolsMcp_*"]
-    Catalog["ProcessCatalogs"]
+    Sessions["HostSessions<br/>scan DevToolsMcp_*"]
+    Catalog["Catalogs"]
 
     subgraph hosts["Host processes"]
         McpPipe["McpPipeServer<br/>DevToolsMcp_Revit_2025_pid"]
@@ -31,9 +31,9 @@ flowchart TB
     Pytest["pytest client"] --> PytestPipe
 ```
 
-The Daemon owns external MCP routing and process selection. `HostConnections`
+The Daemon owns external MCP routing and process selection. `HostSessions`
 scans for `DevToolsMcp_{Host}_{Version}_{PID}` whose PID is still live, connects
-with `StreamClientTransport`, and hydrates `ProcessCatalogs`. The host process
+with `StreamClientTransport`, and hydrates `Catalogs`. The host process
 owns execution, registry loading, and host-thread invocation. Pytest/control
 remains on the `DevTools_*` pipe.
 
@@ -85,6 +85,6 @@ See [Platform boundaries](platform-boundaries.md) for ALC and MRTR detail.
 
 Shared MCP models and `McpSpecKeys` live under `DevTools.Mcp.Catalog/Core/`
 (namespaces `DevTools.Mcp.Core.*`). Daemon catalog indexing is
-`DevTools.Daemon/Mcp/Processes/`. Host pipe server is
+`DevTools.Mcp.Engine/Hosts/`. Host pipe server is
 `DevTools.Mcp.Catalog/Transport/McpPipeServer.cs`.
 `source/DevTools.Ipc/` owns test-pipe framing and pipe name helpers.

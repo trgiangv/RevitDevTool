@@ -22,7 +22,7 @@ gaps and expected Skips: [test-matrix.md](test-matrix.md). Host years and TFMs:
 | TestAdapter NuGet | `dotnet run --project build -- pack nettest` (writes a `0.0.0-local.<stamp>` nupkg to `output/nettest` with the runner at `tools/runner/DevTools.TestRunner.exe`). Runner changes need this pack; there is no runner-path override |
 | Release check | `dotnet run --project build -- release <product> --dry-run`; steps in [release.md](release.md) |
 | TestAdapter consumer surface (net48 / net8 / net10 build and host-free discovery) | `scripts/test-adapter-matrix.ps1` |
-| Daemon publish | `dotnet publish source/DevTools.Daemon -c Release` |
+| Daemon publish (Native AOT) | `dotnet publish source/DevTools.Daemon -c Release`; `-p:DeployDaemon=true` deploys it |
 | Frontend sample `samples/PythonDemo/revit_dashboard_ui/` | `pnpm check` |
 
 Passing smoke tests are not live host proof. Name a blocker by test name and missing path.

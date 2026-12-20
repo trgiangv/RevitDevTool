@@ -28,7 +28,7 @@ backends on the host thread.
 
 ```mermaid
 sequenceDiagram
-    participant Daemon as HostConnections
+    participant Daemon as HostSessions
     participant Pipe as DevToolsMcp_* pipe
     participant Server as McpPipeServer / McpServer
     participant Source as IMcpSource

@@ -1,5 +1,5 @@
-using DevTools.Daemon.Mcp.Utils;
 using DevTools.Hosting;
+using DevTools.Mcp.Engine.Utils;
 
 namespace DevTools.Mcp.Server.Tests;
 

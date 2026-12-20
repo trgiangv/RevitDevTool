@@ -56,8 +56,8 @@ The csproj has a `DeployDevToolsDaemon` MSBuild target (`AfterTargets="Publish"`
 2. Copies the published single-file executable to `%AppData%\Autodesk\ApplicationPlugins\RevitDevTool.bundle\Contents\`
 
 ```bash
-# Publish Daemon (triggers deploy automatically)
-dotnet publish source/DevTools.Daemon -c Release
+# Publish the Daemon as Native AOT and deploy it to the bundle
+dotnet publish source/DevTools.Daemon -c Release -p:DeployDaemon=true
 ```
 
 ### Build Characteristics
@@ -72,8 +72,8 @@ dotnet publish source/DevTools.Daemon -c Release
 | Command | Daemon behavior |
 |---------|-----------------|
 | `dotnet run --project build -- ci daemon` | `CompileProductModule` builds the Daemon, then its tests run |
-| `dotnet run --project build -- pack daemon` | `PackDaemonModule` publishes the Daemon self-contained and packs it with Velopack into `output/daemon` |
-| `dotnet publish source/DevTools.Daemon -c Release` | Direct Daemon publish + deploy (csproj target) |
+| `dotnet run --project build -- pack daemon` | `PackDaemonModule` publishes the Daemon as Native AOT and packs it with Velopack into `output/daemon` |
+| `dotnet publish source/DevTools.Daemon -c Release` | Native AOT Daemon publish to `bin/Release/net10.0-windows/win-x64/publish`; add `-p:DeployDaemon=true` to deploy (csproj target) |
 
 ## DevTools.TestRunner
 

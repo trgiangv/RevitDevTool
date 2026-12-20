@@ -7,33 +7,42 @@ In-host MCP runtime is shared across registered hosts.
 
 - Daemon owns stdio MCP, gateway, auth, host discovery, and a **fixed** external
   tool/prompt surface (`ListChanged = false`).
-- Infrastructure tools remain on the daemon (`list_processes`, `launch_host`,
-  `read_file_info`). `list_machines` is answered by the gateway.
+- The engine tools are `list_hosts`, `launch_host`, `read_file_info`, and
+  `code_mode`. `list_machines` is answered by the gateway.
+- The Daemon holds host sessions only while the tunnel is online. Signed out or
+  offline, it opens no host pipe; `DevTools.Mcp` (stdio) always does.
+- `launch_host` returns once the host session is connected (up to 10 min).
 - Host capabilities are **not** projected into daemon `tools/list`. Clients
-  use `code_mode(code, readOnly?)`, whose `code` is a C# async method body.
+  use `code_mode(code, readOnly?)`, whose `code` is a JavaScript async function body run on Jint (no host API, files, network, or CLR access).
   Search and dispatch run inside that program:
-  - `SearchAsync` returns ranked candidates from the in-memory catalog. Treat
+  - `search(query, {limit, processId, primitiveType})` returns ranked candidates from the in-memory catalog. Treat
     them as options, not an instruction to invoke the first result. Inspect the
-    description and call `DescribeAsync` for the schema when intent or arguments
+    description and call `describe` for the schema when intent or arguments
     are ambiguous. Search is schema-aware lexical retrieval, not a guarantee of
     semantic equivalence. The detailed policy is in
     [decision 0040](../decisions/0040-bm25f-search-and-hit-annotations.md).
   - Specialized capabilities are preferred by default. C# and Python execution
     tools are the fallback when no specialized candidate is sufficiently
     relevant; explicit code-execution queries may surface them directly.
-  - `DescribeAsync` returns the SDK `Tool`; `InvokeAsync` returns the host
-    `CallToolResult` (including image and audio blocks); `ReadAsync` returns
-    `ReadResourceResult`. The model receives only the program's return value.
-    `readOnly` defaults to false; when true, `InvokeAsync` throws unless the
-    tool's `ReadOnlyHint` is true.
+  - `describe` returns the tool declaration as plain JSON; `invoke(name, args,
+    processId)` returns the host `CallToolResult` as plain JSON (including image
+    and audio blocks); `read` returns the `ReadResourceResult` as plain JSON.
+    Field names are the MCP wire names. The model receives only the program's
+    return value. `readOnly` defaults to false; when true, `invoke` throws
+    unless the tool's `ReadOnlyHint` is true.
+  - A script run is limited to 10 seconds of script time per segment between
+    host calls, 5,000,000 statements, 128 MiB of memory, and recursion depth
+    100 (`CodeModeLimits`). A syntax or runtime error returns as a tool error
+    with the message and line.
   - Text over 40,000 characters keeps its start and end. The full text is saved
     under `%TEMP%`, and the return includes that path. Image, audio, and blob
     payloads over 1 MiB are rejected. Ordinary objects and arrays are returned
     as JSON text; `code_mode` does not advertise an `outputSchema`. A returned
-    `CallToolResult` passes through when its text is within the limit.
+    `invoke` result passes through when its text is within the limit, and a
+    returned image or audio block, or `read` result, reaches the model as that
+    block.
 - `execute_csharp_code` and `execute_python_code` descriptions include the
-  required entry pattern. From `code_mode`, source is passed as one string and
-  quotes inside that string must be doubled. Search and invocation locators
+  required entry pattern. From `code_mode`, source is passed as one JavaScript string. Search and invocation locators
   remain inside the Daemon; neither `search_dynamic` nor `invoke_dynamic` is
   an external MCP tool.
 - `run_command(action?, path?, entry?)` drives the Command Execution tree, the
@@ -81,7 +90,7 @@ In-host MCP runtime is shared across registered hosts.
   `detail=full` for complete transmission/link metadata. Success responses include
   SDK `StructuredContent` plus compact JSON in `Content` (prefer `StructuredContent`
   for machine parsing).
-- `list_processes` emits `StructuredContent` on success
+- `list_hosts` returns `{ hosts: [{ hostApp, processId, version, connected }] }` as `StructuredContent`; `connected` is true when the server holds an MCP session with that host
   (manual path — no `OutputSchema` on `tools/list` until clients accept inferred schemas).
 - Agent-facing JSON from `code_mode` results, `read_file_info`, and tool errors
   uses compact SDK `McpJsonUtilities` (not indented pretty-print).
@@ -91,7 +100,7 @@ In-host MCP runtime is shared across registered hosts.
   - Pytest/control: `DevTools_{Host}_{Version}_{PID}` (`BridgeMessage`
     length-prefixed frames)
   - MCP: `DevToolsMcp_{Host}_{Version}_{PID}` (newline-delimited JSON-RPC)
-- Host SDK server advertises `listChanged` so `HostConnections` can refresh only that
+- Host SDK server advertises `listChanged` so `HostSessions` can refresh only that
   process catalog; the external daemon collections stay unchanged.
 - Call observability is always-on at protocol boundaries. Host in-process MCP logs
   via `McpLogFilters` and `ILogger`; daemon `code_mode` and infrastructure tools

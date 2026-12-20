@@ -6,7 +6,7 @@ Run CPython pytest tests inside a live Revit or AutoCAD-family host through the 
 
 - RevitDevTool installed in the host you test against
 - [uv](https://docs.astral.sh/uv/) and a Python project for your tests
-- Python 3.10 or later; the package installs pytest 9.1.1 or later (below 10) and pywin32
+- Python 3.10 or later; the package installs pytest 9.2.0 or later (below 10) and pywin32
   :::
 
 ## Install and configure

@@ -1,0 +1,36 @@
+<Project Sdk="MSTest.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <IsPackable>false</IsPackable>
+        <UseMicrosoftCodeCoverage>true</UseMicrosoftCodeCoverage>
+        <NoWarn>$(NoWarn);MCPEXP002</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Moq"/>
+        <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
+        <PackageReference Include="Microsoft.Extensions.Hosting"/>
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\source\DevTools.Daemon.Core\DevTools.Daemon.Core.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.Settings\DevTools.Settings.csproj"/>
+        <ProjectReference Include="..\DevTools.Daemon.Core.AotProbe\DevTools.Daemon.Core.AotProbe.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Shared\Daemon\*.cs" LinkBase="Shared"/>
+        <Compile Include="..\Shared\Aot\*.cs" LinkBase="Aot\Shared"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
+    </ItemGroup>
+
+</Project>

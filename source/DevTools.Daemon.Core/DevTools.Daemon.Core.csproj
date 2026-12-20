@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+          The Daemon without UI: auth, gateway tunnel, control pipe, logging, update wiring, and host composition.
+          The Daemon exe adds the tray and windows. Decision: docs/decisions/0083-daemon-and-mcp-stdio-native-aot.md
+    -->
+
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <EnableNativeAot>true</EnableNativeAot>
+        <RootNamespace>DevTools.Daemon.Core</RootNamespace>
+        <AssemblyName>DevTools.Daemon.Core</AssemblyName>
+        <NoWarn>$(NoWarn);MCPEXP002</NoWarn>
+        <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
+        <PackageReference Include="Duende.IdentityModel.OidcClient"/>
+        <PackageReference Include="Velopack"/>
+        <PackageReference Include="ZLogger"/>
+        <PackageReference Include="System.Security.Cryptography.ProtectedData"/>
+        <PackageReference Include="Microsoft.Extensions.Hosting"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="appsettings.json" LogicalName="appsettings.json"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="DevTools.Daemon.Tests"/>
+        <InternalsVisibleTo Include="DevTools.Daemon.Core.Tests"/>
+        <InternalsVisibleTo Include="DevTools.Daemon.Core.AotProbe"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DevTools.Settings\DevTools.Settings.csproj"/>
+        <ProjectReference Include="..\DevTools.Utilities\DevTools.Utilities.csproj"/>
+        <ProjectReference Include="..\DevTools.Ipc\DevTools.Ipc.csproj"/>
+        <ProjectReference Include="..\DevTools.Mcp.Engine\DevTools.Mcp.Engine.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Revit\DevTools.FileMetadata.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.FileMetadata.Acad\DevTools.FileMetadata.Acad.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting\DevTools.Hosting.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Revit\DevTools.Hosting.Revit.csproj"/>
+        <ProjectReference Include="..\DevTools.Hosting.Acad\DevTools.Hosting.Acad.csproj"/>
+        <ProjectReference Include="..\DevTools.Update\DevTools.Update.csproj"/>
+    </ItemGroup>
+</Project>

@@ -19,10 +19,10 @@ The `tests/DevTools.Mcp.*.Tests` names are from before the MCP merge. They test
 - Do not share state through `[DependsOn]`. MSTest only orders tests already in the run, so `--filter` on one test leaves its prerequisite out.
 - Test product code, not third-party tools: a test that only proves `pip install` or `dotnet` works belongs nowhere.
 - Turn on `[assembly: Parallelize(Scope = ExecutionScope.ClassLevel, Workers = 0)]` in a project only after five clean runs in a row (`DevTools.Daemon.Tests`, `DevTools.TestRunner.Tests`). Projects with timing-based waits (file watchers) or shared stores stay serial.
-- Tests never write machine or user state: the Daemon takes the HKCU key of its `StartupRegistration` and the path of `UserSettingsStore`, and `TempUserState` gives each test its own key and file.
+- Tests never write machine or user state: the Daemon takes the HKCU key of its `StartupRegistration` and the path of `UserSettingsStore`, and `TempUserState` (`tests/Shared/Daemon`) gives each test its own key and file.
 - UI tests find elements by AutomationId and act through UI Automation patterns (see HandyControl UI tests below).
-- Fixed product timings and outside services are passed in, with the production value as the default: `HostConnections` discovery interval, `PackageVersionChecker` `HttpClient`, `StdioHostedService` input stream, `SentryTelemetry` `ITransport`. Tests pass a short interval, canned JSON, `Stream.Null`, or a capturing transport.
-- Wait for an event or state, not for a timeout to expire: stop the run once the awaited status arrives. For an unreachable endpoint use a local server that closes at once (`RejectingServer` in `DevTools.Daemon.Tests`); a refused connect to `127.0.0.1:9` costs about 2 s on Windows. A window a test creates lives on its own thread with a message loop, as a real host UI thread does.
+- Fixed product timings and outside services are passed in, with the production value as the default: `HostSessions` discovery interval, `PackageVersionChecker` `HttpClient`, `StdioStreams` of the stdio server, `SentryTelemetry` `ITransport`. Tests pass a short interval, canned JSON, `Stream.Null`, or a capturing transport.
+- Wait for an event or state, not for a timeout to expire: stop the run once the awaited status arrives. For an unreachable endpoint use a local server that closes at once (`RejectingServer` in `tests/Shared/Daemon`); a refused connect to `127.0.0.1:9` costs about 2 s on Windows. A window a test creates lives on its own thread with a message loop, as a real host UI thread does.
 
 ## Current gaps
 
@@ -34,10 +34,10 @@ these Skips with a reason (`Assert.Inconclusive`); it does not fail.
 | Coverage collector | In-repo testhosts are MSTest.Sdk ([0034](../decisions/0034-execution-mstest-sdk-scoped-tests.md), [0035](../decisions/0035-mstest-sdk-repo-tests.md)). net48 has no collector. | Collect with `--coverage` (see [Line coverage](#line-coverage)). Coverlet and VSTest collectors (`coverlet.MTP`, `coverlet.collector`, `--collect`) are removed and do not apply. |
 | `DevTools.Ipc` low in a merged report | No dedicated `*.Tests` project; the merge only sees `HostPipeName`. `BridgeMessage` and pytest framing are exercised from Execution and `Testing.Transport`. | Cover Ipc through Execution or Transport contract tests, or add a real Ipc test project when the wire changes. |
 | Optional artifacts and live pipe | Sample `McpToolsetDemo` / `RevitMcpToolSet` DLLs, a live `DevToolsMcp_*` pipe, ILRepack host layout, and pythonnet bind on a given pixi env may be absent. | Skip with an `OptionalArtifact` or packaging hint. Build the samples to run them (see [MCP](#mcp)). |
-| pythonnet: one engine per process | Uninitialized serializer and debugger facts Skip once `PythonEngine.IsInitialized`. pythonnet lives in `DevTools.Execution.Python.Tests` and Catalog; `Pytest.Tests` may init it in its own process. | Keep uninitialized-engine facts in `Python.Tests`. Never call `PythonEngine.Shutdown` to reach the uninitialized path; the engine cannot restart in-process. |
+| pythonnet: one engine per process | Uninitialized serializer and debugger facts Skip once `PythonEngine.IsInitialized`. pythonnet lives in `DevTools.Execution.Python.Tests` and Catalog; `Pytest.Tests` may init it in its own process. | Keep uninitialized-engine facts in `Python.Tests`. Never call `PythonEngine.Shutdown` to reach the uninitialized path; the engine cannot restart in-process. Start the engine only through `ExecutionTestHelpers.EnsurePixiPythonInitializedAsync` (one shared initializer per process). |
 | `HostUiHelper.HostDispatcher` is process-static | `HostUiHelperTests` and `ExecutionOrchestratorFileChangeTests` Skip if a dispatcher is already set. Inline dispatch when it is null is the headless path; this is not a need for Revit.exe. | Leave the static alone in tests; clearing or replacing it breaks other tests in the process. |
 | Two testhosts on the same `bin/` | A second `dotnet run` on a project whose testhost is running fails within seconds with `MSB3027`. It is not a hung test. | Run one testhost per project. Never spawn a second run on a live `tests/*/bin`; wait for the owner or leave that project out. |
-| Daemon desktop is WPF | STA `System.Windows.Application` session (`WpfSession`) with the HandyControl skin and theme from `DevTools.UI`, merged on the test `Application`, including `hc:NotifyIcon` ([0032](../decisions/0032-daemon-mewui-and-aot.md)). | Test it as WPF. A headless box without a WPF dispatcher is a real environment gap. |
+| Daemon desktop is Avalonia | One `Avalonia.Headless` session per test assembly (`HeadlessUi`) runs the real `App` with the HandyControl Avalonia theme on Skia; tests open windows with no screen and drive controls through automation peers ([0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md)). The tray icon itself is not shown (headless has no tray); its `NativeMenu` is tested. | Test it headless. Never take the real mouse or keyboard. |
 | In-host and packaging | Live `execute_*` on a Revit or AutoCAD thread, in-host `PytestRunner.py`, ILRepack year matrix, Daemon hot-reload. | Out of headless CI. Use [mcp-integration-test.md](mcp-integration-test.md) or host pytest. |
 | HandyControl UI tests | ColorPicker tests find parts by AutomationId and act through FlaUI UIA3 patterns (Toggle, SelectionItem, RangeValue, Invoke) on a real window and popup HWND. The eye dropper test checks that the popup stays open and nothing throws; the sampled color depends on the screen and is not asserted. They need a desktop session; not yet seen on a GitHub runner. | Drive UI through AutomationIds and patterns, not coordinate clicks, hit tests, or raised mouse events; that input depends on the desktop and was what failed. If the first CI run fails them, decide with the owner. |
 | Test data folder | `tests/TestDataDirectory.cs` (compiled into every `*.Tests` project) sets `REVITDEVTOOL_DATA_DIR` to `%TEMP%\RevitDevTool-TestData`, so `AppUtils.GetApplicationDataPath()` points there instead of `%AppData%\RevitDevTool`. Tests install, update, and remove packages in its pixi-env, uv-env, NuGet cache, and pydevd; the folder persists, so only the first run downloads. | Never point tests at the real `%AppData%\RevitDevTool`; they remove packages. Delete the folder to start clean. |
@@ -47,8 +47,7 @@ these Skips with a reason (`Assert.Inconclusive`); it does not fail.
 
 ## Line coverage
 
-Out-of-host target: at least 80% line for `DevTools.Daemon` (including
-`Daemon/Mcp/`), `DevTools.Execution`, `DevTools.Mcp.Catalog`, `DevTools.Ipc`,
+Out-of-host target: at least 80% line for `DevTools.Daemon`, `DevTools.Daemon.Core`, `DevTools.Mcp.Engine`, `DevTools.Execution`, `DevTools.Mcp.Catalog`, `DevTools.Ipc`,
 `DevTools.Settings`, `DevTools.Logging`, `DevTools.Telemetry`,
 `DevTools.Utilities`, and `DevTools.FileMetadata.Core`. Outside the target:
 `Hosting.Revit`, `Hosting.Acad`, Presentation and UI, `RevitDevTool`,
@@ -82,18 +81,21 @@ immediately, stop that run instead of waiting for `--timeout`.
 ## MCP
 
 Production assemblies: `DevTools.Mcp.Catalog` (host pipe, store, and the
-`DevTools.Mcp.Core.*` namespaces under `Core/`) and `DevTools.Daemon/Mcp/` (fixed
-tools, `HostConnections`, `code_mode` and its catalog search).
+`DevTools.Mcp.Core.*` namespaces under `Core/`) and `DevTools.Mcp.Engine` (fixed
+tools, `HostSessions`, `code_mode` and its catalog search).
 
 | Project | Scope |
 |---------|-------|
 | `tests/DevTools.Mcp.Core.Tests` | `Catalog/Core/` protocol models, `CatalogId`, JSON contracts |
 | `tests/DevTools.Mcp.Catalog.Tests` | Store, parsers, ALC isolation (pythonnet only here), built-in registry |
 | `tests/DevTools.Mcp.Adapter.Tests` | Host SDK `McpServer` harness, named-pipe conformance |
-| `tests/DevTools.Mcp.Client.Tests` | `McpClientPassthrough`, pipe scanner, SDK stream transport, `ProcessCatalogs` and BM25F scoring |
+| `tests/DevTools.Mcp.Client.Tests` | `HostSession.CallToolAsync`, pipe scanner, SDK stream transport, `Catalogs` and BM25F scoring |
 | `tests/DevTools.Mcp.Server.Tests` | Daemon fixed tool list and prompts, structured output, log filters |
 | `tests/DevTools.Execution.Mcp.Tests` | `IMcpSource` backends (`BuiltInSource`, `DotnetSource`, …), built-in tools |
-| `tests/DevTools.Daemon.Tests` | `AppHostBuilder` composition, `code_mode` compiler, program API and results, task selection, control JSON, loopback auth callback |
+| `tests/DevTools.Daemon.Core.Tests` | `AppHostBuilder` composition, control JSON, loopback auth callback, tunnel, settings, single-instance, logging; the Core AOT publish and JIT parity (`CoreAotTests`, skips with a reason when the C++ linker is missing) |
+| `tests/DevTools.Daemon.Tests` | Headless Avalonia view tests (every window, AutomationIds, bindings, main commands), tray menu, theme, `ApplyNow` off the UI thread, `DesktopHost`, view models, architecture checks; the Daemon AOT publish (`DaemonAotTests`: known warnings only, exe plus the three native libraries; skips with a reason when the C++ linker is missing) |
+| `tests/DevTools.Mcp.Tests` | `DevTools.Mcp` composition (JIT) and the published Native AOT exe against a fake host pipe: initialize, tools, host tool call, shutdown event, JIT parity; third-party AOT warning list. Skips with a reason when the C++ linker is missing; `Dwg_reads_like_jit` reads a DWG that the test writes with ACadSharp (`DEVTOOLS_TEST_DWG` overrides it) |
+| `tests/DevTools.Mcp.Engine.Tests` | `code_mode` scripts on Jint, limits and results, task selection, task log filter, host launch boundary |
 
 `AuthBrowser` opens the sign-in URL with `Process.Start` and
 `UseShellExecute = true`, as production login does. Tests pass
@@ -113,7 +115,7 @@ Optional prerequisites (else Skip): build `samples/McpToolsetDemo` and/or
 Well covered:
 
 - Protocol and models: SDK session framing, host `McpServer` routing, conformance subset.
-- Daemon composition: server builder, the four fixed tools, `code_mode` programs against an in-memory catalog and a mocked host session; WPF desktop session (STA) for tray and control surfaces.
+- Daemon composition: server builder, the four fixed tools, `code_mode` programs against an in-memory catalog and a mocked host session; headless Avalonia session for the tray menu and windows.
 - Catalog and encoding: host catalog merge, list and response encoders, dynamic tool contracts.
 - Built-in registry: `BuiltInMcpRegistry` names and bindings; `DotnetMcpRegistry` empty and missing paths (sample DLL Skip).
 - Toolset discovery: .NET and Python parsers, argument binding, result and MRTR mapping, ALC bridges.

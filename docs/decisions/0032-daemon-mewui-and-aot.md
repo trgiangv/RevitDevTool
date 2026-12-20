@@ -5,7 +5,9 @@ Amended: 2026-09-27
 
 ## Status
 
-Accepted. **Amended 2026-09-27.** The MewUI shell and the Native AOT target are
+Superseded by [0083](0083-daemon-and-mcp-stdio-native-aot.md) (2026-12-20).
+
+Was: Accepted. **Amended 2026-09-27.** The MewUI shell and the Native AOT target are
 withdrawn. Daemon desktop is HandyControl WPF. Production publish stays
 framework-dependent JIT single-file. Do not reintroduce MewUI, `PublishAot`,
 or a Direct2D backend.

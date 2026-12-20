@@ -22,7 +22,8 @@ public static class HostLaunchWaiter
         Func<bool> isReady,
         TimeSpan timeout,
         CancellationToken cancellationToken,
-        TimeSpan? pollInterval = null)
+        TimeSpan? pollInterval = null,
+        Task? wake = null)
     {
         var poll = pollInterval ?? DefaultPollInterval;
         var clock = Stopwatch.StartNew();
@@ -33,7 +34,7 @@ public static class HostLaunchWaiter
             if (CompletedStatus(process, isReady, remaining, cancellationToken) is { } status)
                 return status;
 
-            if (!await TryWaitAsync(remaining, poll, cancellationToken).ConfigureAwait(false))
+            if (!await TryWaitAsync(remaining, poll, wake, cancellationToken).ConfigureAwait(false))
                 return HostStatus.Cancelled;
         }
     }
@@ -58,18 +59,14 @@ public static class HostLaunchWaiter
     private static async Task<bool> TryWaitAsync(
         TimeSpan remaining,
         TimeSpan poll,
+        Task? wake,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var delay = remaining < poll ? remaining : poll;
-            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            return false;
-        }
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var sleep = Task.Delay(remaining < poll ? remaining : poll, stop.Token);
+        await Task.WhenAny(sleep, wake ?? sleep).ConfigureAwait(false);
+        stop.Cancel();
+        return !cancellationToken.IsCancellationRequested;
     }
 
     /// <summary>

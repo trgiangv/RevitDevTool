@@ -92,9 +92,17 @@ public static class ExecutionTestHelpers
             new DebugEndpoints());
     }
 
-    public static async Task<PythonInitializer> EnsurePixiPythonInitializedAsync()
+    private static readonly Lazy<Task<PythonInitializer>> PixiPython = new(InitializePixiPythonAsync);
+
+    /// <summary>One pixi initializer per process, like the DI singleton.</summary>
+    public static Task<PythonInitializer> EnsurePixiPythonInitializedAsync()
     {
         PythonEmbedded.Configure(HostApp.Revit);
+        return PixiPython.Value;
+    }
+
+    private static async Task<PythonInitializer> InitializePixiPythonAsync()
+    {
         await PixiInstaller.SetupPixiAsync(NullLogger.Instance);
 
         var pixi = new PixiEnvironmentProvider(NullLogger<PixiEnvironmentProvider>.Instance);

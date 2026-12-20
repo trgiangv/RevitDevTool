@@ -45,12 +45,12 @@ public sealed class DevToolsPipeServerTests
 
         var response = await SendRequestAsync(
             client,
-            BridgeMessage.Request("1", IpcBridgeMethods.InstanceInfo),
+            BridgeMessage.Request("1", IpcBridgeMethods.HostInfo),
             cts.Token);
 
         Assert.IsFalse(response.IsError);
         Assert.IsNotNull(response.Result);
-        var info = response.Result!.Value.Deserialize<InstanceInfo>();
+        var info = response.Result!.Value.Deserialize<HostInfo>();
         Assert.IsNotNull(info);
         Assert.AreEqual(hostInfo.Host.ToString(), info!.HostApp);
         Assert.AreEqual(hostInfo.VersionNumber, info.VersionNumber);

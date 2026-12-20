@@ -7,6 +7,8 @@ Date: 2026-10-25
 **Proposed 2026-10-25.** Part of the auto-update set
 ([0046](0046-per-year-release-payloads-and-update-manifest.md)–[0053](0053-velopack-for-daemon-distribution.md)).
 
+Amended by [0083](0083-daemon-and-mcp-stdio-native-aot.md) (2026-12-20): the Daemon applies without waiting for MCP clients. It stops `DevTools.Mcp` processes first, so the "Restart Claude, Cursor" notice no longer appears. The Avalonia tray has no balloon, so notices show in a small corner window of the Daemon (`NoticeWindow`).
+
 ## Context
 
 Users need to choose between automatic and manual updates and must be told what

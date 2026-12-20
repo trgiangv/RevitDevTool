@@ -8,6 +8,8 @@ Date: 2026-10-25
 ([0046](0046-per-year-release-payloads-and-update-manifest.md)–[0053](0053-velopack-for-daemon-distribution.md)).
 Changes 0047 (installer), 0048 (feed), and 0052 (self-update) to build on Velopack.
 
+Amended by [0083](0083-daemon-and-mcp-stdio-native-aot.md) (2026-12-20): MCP clients start `DevTools.Mcp.exe` with no arguments, and the apply gate is the stop event of 0083 §5 instead of a wait for `--stdio` processes.
+
 ## Context
 
 Off-the-shelf options were compared (NetSparkle, AutoUpdater.NET, Onova,

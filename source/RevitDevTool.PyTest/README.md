@@ -19,7 +19,7 @@ uv add revitdevtool_pytest
 | Requirement | Version |
 |---|---|
 | Python | >= 3.10 |
-| pytest | >= 9.1.1, < 10 |
+| pytest | >= 9.2.0, < 10 |
 | pywin32 | >= 311 |
 | OS | Windows (Named Pipes) |
 | Host | [RevitDevTool](https://github.com/trgiangv/RevitDevTool) add-in loaded |

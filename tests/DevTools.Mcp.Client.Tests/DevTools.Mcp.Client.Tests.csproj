@@ -15,7 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\source\DevTools.Daemon\DevTools.Daemon.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.Mcp.Engine\DevTools.Mcp.Engine.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Mcp.Catalog\DevTools.Mcp.Catalog.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Ipc\DevTools.Ipc.csproj"/>
     </ItemGroup>
@@ -24,10 +24,10 @@
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
         <Using Include="DevTools.Ipc"/>
         <Using Include="DevTools.Mcp.Core"/>
-        <Using Include="DevTools.Daemon.Mcp.Processes"/>
-        <Using Include="DevTools.Daemon.Mcp.Hosting"/>
-        <Using Include="DevTools.Daemon.Mcp.Search"/>
-        <Using Include="DevTools.Daemon.Mcp.Contracts"/>
+        <Using Include="DevTools.Mcp.Engine.Hosts"/>
+        <Using Include="DevTools.Mcp.Engine.Hosting"/>
+        <Using Include="DevTools.Mcp.Engine.Search"/>
+        <Using Include="DevTools.Mcp.Engine.Contracts"/>
     </ItemGroup>
 
 </Project>

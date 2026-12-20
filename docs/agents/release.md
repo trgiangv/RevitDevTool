@@ -25,6 +25,7 @@ plan `docs/plans/active/2026-11-06-product-releases-0059.md`). All four products
   (`releases.<channel>.json` or `update-manifest.json`), checks it with the public key in the Daemon `appsettings.json`,
   then creates the GitHub Release `<product>/v<v>`: draft, payloads, feeds and signatures last, then published. A failure
   deletes the draft and its tag. Only a stable `daemon` is marked latest.
+- The Velopack package of `daemon` holds `DevTools.Daemon.exe` (main exe) and `DevTools.Mcp.exe`, both Native AOT `win-x64`, and the three Avalonia natives (`libSkiaSharp.dll`, `libHarfBuzzSharp.dll`, `av_libglesv2.dll`); no `.pdb`. `PackDaemonModule` fails the pack on any other file (`ReleaseAssets.DaemonLayoutProblem`). A local `pack daemon` writes it to `output/daemon` unsigned; the AOT publish needs the C++ build tools (on `windows-latest`).
 - Assets: `daemon` = `RevitDevTool-Setup.exe`, `RevitDevTool-<v>-*full.nupkg`, `RevitDevTool-<v>-*delta.nupkg` (when an
   earlier release of the channel exists), `releases.<channel>.json` + `.sig`, `assets.<channel>.json`.
   `addin` = `RevitDevTool-<v>-<host version>.zip` and `AcadDevTool-<v>-<host version>.zip` per host version, `RevitDevTool.bundle.zip`, `AcadDevTool.bundle.zip`, `update-manifest.json` + `.sig` (0061).
@@ -32,7 +33,7 @@ plan `docs/plans/active/2026-11-06-product-releases-0059.md`). All four products
   uploads `channels.json`, then `channels.json.sig`.
 - `verify-install` reads `channels.json`, installs the channel's Setup with `--silent`, runs `--select "Revit 2025"
   --select "AutoCAD 2025"` when the channel names an add-in, checks `%APPDATA%\RevitDevTool\installation.json` against the channel's add-in
-  version and the files of both bundles (no AutoCAD file in the Revit bundle), and checks that `--stdio` exits 0 within 60 s.
+  version and the files of both bundles (no AutoCAD file in the Revit bundle), checks that `DevTools.Daemon.exe` and `DevTools.Mcp.exe` are in the install folder, then starts `DevTools.Mcp.exe` and checks `initialize` and `tools/list` over stdio (the four tools) and that it exits 0 within 60 s when its input ends.
 - Rerun after a failure: run `release` again. A published release is kept and skipped; a leftover draft is replaced.
   A bad `channels.json` is fixed by rerunning the `channels` job of the last good release.
 
@@ -56,7 +57,7 @@ Provider first: `daemon`, then `addin`, then `nettest` and `pytest`. The first `
   that version: nuget.org for `nettest`, PyPI for `pytest`, the GitHub Release for `daemon` and `addin`
   (`ProductVersion.Page`, the `page` output of `release --dry-run`).
 - Secret `UPDATE_SIGNING_KEY` (ECDSA P-256 private key, PEM) in environments `daemon` and `addin`; its public key is
-  `Update:PublicKey` in `source/DevTools.Daemon/appsettings.json`.
+  `Update:PublicKey` in `source/DevTools.Daemon.Core/appsettings.json`.
 - Variable `NUGET_USER` (the nuget.org account name).
 - nuget.org trusted publishing policy: repository `trgiangv/RevitDevTool`, workflow `release.yml`, environment `nettest`.
 - PyPI trusted publisher on `revitdevtool-pytest`: same repository and workflow, environment `pytest`.

@@ -8,12 +8,11 @@ namespace DevTools.Mcp;
 
 public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsService settingsService)
 {
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly object _gate = new();
     private readonly Dictionary<string, RegisteredTool> _byToolId = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<RegisteredTool>> _byToolName = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, RegisteredResource> _byResourceId = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<RegisteredResource>> _byResourceName = new(StringComparer.OrdinalIgnoreCase);
     private string? _contentHash;
+    private int _load;
     public event EventHandler? CatalogChanged;
 
     public IReadOnlyList<RegisteredTool> RegisteredTools { get; private set; } = [];
@@ -34,20 +33,21 @@ public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsServi
 
     public async Task ReloadAsync()
     {
-        await _gate.WaitAsync().ConfigureAwait(false);
-        try
-        {
-            var config = settingsService.McpRegistryConfig;
-            var saved = ToolsetPaths;
-            var loaded = await Task.Run(() => catalogLoader.LoadCatalog(config.DotnetPaths, config.PythonPaths)).ConfigureAwait(false);
+        var config = settingsService.McpRegistryConfig;
+        var load = Interlocked.Increment(ref _load);
+        var dotnet = config.DotnetPaths.ToList();
+        var python = config.PythonPaths.ToList();
+        var loaded = await Task.Run(() => catalogLoader.LoadCatalog(dotnet, python)).ConfigureAwait(false);
 
+        lock (_gate)
+        {
+            if (load != Volatile.Read(ref _load))
+                return;
+
+            var saved = ToolsetPaths;
             McpPathValidator.PruneInvalidConfiguredPaths(config, loaded);
             ApplyLoadedCatalog(loaded);
             SaveIfPathsChanged(saved);
-        }
-        finally
-        {
-            _gate.Release();
         }
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
@@ -63,39 +63,45 @@ public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsServi
         if (inputKind == ExecutionMode.Unsupported)
             return ToolsetChange.Unsupported;
 
-        ToolsetChange change;
-        await _gate.WaitAsync().ConfigureAwait(false);
-        try
+        var config = settingsService.McpRegistryConfig;
+        var load = Interlocked.Increment(ref _load);
+        List<string> dotnetCandidates;
+        List<string> pythonCandidates;
+        bool registered;
+        lock (_gate)
         {
-            var config = settingsService.McpRegistryConfig;
+            registered = ToolsetPaths.Any(p => McpPathValidator.IsSamePath(p, normalizedPath));
+            dotnetCandidates = config.DotnetPaths.ToList();
+            pythonCandidates = config.PythonPaths.ToList();
+        }
+
+        if (inputKind == ExecutionMode.Dotnet)
+            McpPathValidator.AddDistinct(dotnetCandidates, normalizedPath);
+        else
+            McpPathValidator.AddDistinct(pythonCandidates, normalizedPath);
+
+        var loaded = await Task.Run(() => catalogLoader.LoadCatalog(dotnetCandidates, pythonCandidates)).ConfigureAwait(false);
+        var applied = false;
+        lock (_gate)
+        {
             var saved = ToolsetPaths;
-            var registered = saved.Any(p => McpPathValidator.IsSamePath(p, normalizedPath));
-            var dotnetCandidates = config.DotnetPaths.ToList();
-            var pythonCandidates = config.PythonPaths.ToList();
-
-            if (inputKind == ExecutionMode.Dotnet)
-                McpPathValidator.AddDistinct(dotnetCandidates, normalizedPath);
-            else
-                McpPathValidator.AddDistinct(pythonCandidates, normalizedPath);
-
-            var loaded = await Task.Run(() => catalogLoader.LoadCatalog(dotnetCandidates, pythonCandidates)).ConfigureAwait(false);
-            ApplyLoadedCatalog(loaded);
-
             PersistAcceptedPath(inputKind, normalizedPath, loaded);
-            McpPathValidator.PruneInvalidConfiguredPaths(config, loaded);
+            if (load == Volatile.Read(ref _load))
+            {
+                ApplyLoadedCatalog(loaded);
+                McpPathValidator.PruneInvalidConfiguredPaths(config, loaded);
+                applied = true;
+            }
+
             SaveIfPathsChanged(saved);
-
-            change = !McpPathValidator.PathProducesCatalogItems(normalizedPath, inputKind, loaded)
-                ? ToolsetChange.NoItems
-                : registered ? ToolsetChange.Reloaded : ToolsetChange.Added;
-        }
-        finally
-        {
-            _gate.Release();
         }
 
-        CatalogChanged?.Invoke(this, EventArgs.Empty);
-        return change;
+        if (applied)
+            CatalogChanged?.Invoke(this, EventArgs.Empty);
+
+        return !McpPathValidator.PathProducesCatalogItems(normalizedPath, inputKind, loaded)
+            ? ToolsetChange.NoItems
+            : registered ? ToolsetChange.Reloaded : ToolsetChange.Added;
     }
 
     public async Task<ToolsetChange> RemovePathAsync(string path)
@@ -103,26 +109,66 @@ public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsServi
         if (string.IsNullOrWhiteSpace(path))
             return ToolsetChange.NotRegistered;
 
-        await _gate.WaitAsync().ConfigureAwait(false);
-        try
+        var config = settingsService.McpRegistryConfig;
+        int load;
+        List<string> dotnet;
+        List<string> python;
+        lock (_gate)
         {
-            var config = settingsService.McpRegistryConfig;
             var removed = config.DotnetPaths.RemoveAll(p => McpPathValidator.IsSamePath(p, path))
                           + config.PythonPaths.RemoveAll(p => McpPathValidator.IsSamePath(p, path));
             if (removed == 0)
                 return ToolsetChange.NotRegistered;
 
             settingsService.SaveSettings();
-            var loaded = await Task.Run(() => catalogLoader.LoadCatalog(config.DotnetPaths, config.PythonPaths)).ConfigureAwait(false);
-            ApplyLoadedCatalog(loaded);
+            load = Interlocked.Increment(ref _load);
+            dotnet = config.DotnetPaths.ToList();
+            python = config.PythonPaths.ToList();
         }
-        finally
+
+        var loaded = await Task.Run(() => catalogLoader.LoadCatalog(dotnet, python)).ConfigureAwait(false);
+        lock (_gate)
         {
-            _gate.Release();
+            if (load != Volatile.Read(ref _load))
+                return ToolsetChange.Removed;
+
+            ApplyLoadedCatalog(loaded);
         }
 
         CatalogChanged?.Invoke(this, EventArgs.Empty);
         return ToolsetChange.Removed;
+    }
+
+    public bool TryGetTool(string? toolId, string? toolName, out RegisteredTool? tool)
+    {
+        var tools = RegisteredTools;
+        tool = tools.FirstOrDefault(item => toolId is not null && string.Equals(item.Id, toolId, StringComparison.OrdinalIgnoreCase))
+               ?? tools.FirstOrDefault(item => toolName is not null && string.Equals(item.Descriptor.Name, toolName, StringComparison.OrdinalIgnoreCase));
+        return tool is not null;
+    }
+
+    public IReadOnlyList<RegisteredTool> EnsureLoaded()
+    {
+        int load;
+        lock (_gate)
+        {
+            if (HasLoadedCatalog())
+                return RegisteredTools;
+
+            load = Volatile.Read(ref _load);
+        }
+
+        var catalog = catalogLoader.LoadCatalog(
+            settingsService.McpRegistryConfig.DotnetPaths.ToList(),
+            settingsService.McpRegistryConfig.PythonPaths.ToList());
+
+        lock (_gate)
+        {
+            if (load == Volatile.Read(ref _load) && !HasLoadedCatalog())
+                TryApplyCatalog(catalog);
+
+            return RegisteredTools;
+        }
     }
 
     private void ApplyLoadedCatalog(RegistryCatalog catalog)
@@ -137,54 +183,6 @@ public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsServi
             settingsService.SaveSettings();
     }
 
-    public bool TryGetTool(string? toolId, string? toolName, out RegisteredTool? tool)
-    {
-        EnsureLoaded();
-        return TryGet(toolId, toolName, _byToolId, _byToolName, out tool);
-    }
-
-    private static bool TryGet<T>(
-        string? id,
-        string? name,
-        Dictionary<string, T> byId,
-        Dictionary<string, List<T>> byName,
-        out T? result)
-    {
-        if (id is not null && !string.IsNullOrWhiteSpace(id) && byId.TryGetValue(id, out var byIdResult))
-        {
-            result = byIdResult;
-            return true;
-        }
-        if (name is not null && !string.IsNullOrWhiteSpace(name) && byName.TryGetValue(name, out var byNameList) && byNameList.Count > 0)
-        {
-            result = byNameList[0];
-            return true;
-        }
-        result = default;
-        return false;
-    }
-
-    public IReadOnlyList<RegisteredTool> EnsureLoaded()
-    {
-        _gate.Wait();
-        try
-        {
-            if (HasLoadedCatalog())
-                return RegisteredTools;
-
-            var catalog = catalogLoader.LoadCatalog(
-                settingsService.McpRegistryConfig.DotnetPaths,
-                settingsService.McpRegistryConfig.PythonPaths);
-
-            TryApplyCatalog(catalog);
-            return RegisteredTools;
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
     private bool HasLoadedCatalog()
     {
         if (RegisteredTools.Count == 0 && ResourceCatalog.Count == 0)
@@ -192,100 +190,38 @@ public sealed class McpCatalogStore(ICatalogLoader catalogLoader, ISettingsServi
 
         return RegisteredTools.Count == _byToolId.Count
                && ResourceCatalog.Count == _byResourceId.Count
-               && IndexesMatchCatalog();
+               && RegisteredTools.All(tool => _byToolId.ContainsKey(tool.Id))
+               && ResourceCatalog.All(resource => _byResourceId.ContainsKey(resource.Id));
     }
 
-    private bool TryApplyCatalog(RegistryCatalog catalog)
+    private void TryApplyCatalog(RegistryCatalog catalog)
     {
         var hash = McpCatalogHash.Compute(catalog);
         if (CatalogIdsMatch(catalog) && string.Equals(_contentHash, hash, StringComparison.Ordinal))
-            return false;
+            return;
 
         ApplyCatalog(catalog);
         _contentHash = hash;
-        return true;
     }
 
-    private bool CatalogIdsMatch(RegistryCatalog catalog)
-    {
-        if (RegisteredTools.Count != catalog.Tools.Count || ResourceCatalog.Count != catalog.Resources.Count)
-            return false;
-
-        foreach (var tool in catalog.Tools)
-        {
-            if (!_byToolId.ContainsKey(tool.Id))
-                return false;
-        }
-
-        foreach (var resource in catalog.Resources)
-        {
-            if (!_byResourceId.ContainsKey(resource.Id))
-                return false;
-        }
-
-        return true;
-    }
+    private bool CatalogIdsMatch(RegistryCatalog catalog) =>
+        RegisteredTools.Count == catalog.Tools.Count
+        && ResourceCatalog.Count == catalog.Resources.Count
+        && catalog.Tools.All(tool => _byToolId.ContainsKey(tool.Id))
+        && catalog.Resources.All(resource => _byResourceId.ContainsKey(resource.Id));
 
     private void ApplyCatalog(RegistryCatalog catalog)
     {
         LoadFailures = catalog.Failures;
-        ClearIndexes();
+        _byToolId.Clear();
+        _byResourceId.Clear();
+        foreach (var tool in catalog.Tools)
+            _byToolId[tool.Id] = tool;
+        foreach (var resource in catalog.Resources)
+            _byResourceId[resource.Id] = resource;
 
         RegisteredTools = catalog.Tools;
         ResourceCatalog = catalog.Resources;
-
-        IndexCatalogItems(catalog.Tools, _byToolId, _byToolName, tool => tool.Id, tool => tool.Descriptor.Name);
-        IndexCatalogItems(catalog.Resources, _byResourceId, _byResourceName,
-            resource => resource.Id,
-            resource => resource.DisplayName);
-    }
-
-    private bool IndexesMatchCatalog()
-    {
-        foreach (var tool in RegisteredTools)
-        {
-            if (!_byToolId.ContainsKey(tool.Id))
-                return false;
-        }
-
-        foreach (var resource in ResourceCatalog)
-        {
-            if (!_byResourceId.ContainsKey(resource.Id))
-                return false;
-        }
-
-        return true;
-    }
-
-    private void ClearIndexes()
-    {
-        _byToolId.Clear();
-        _byToolName.Clear();
-        _byResourceId.Clear();
-        _byResourceName.Clear();
-    }
-
-    private static void IndexCatalogItems<T>(
-        IReadOnlyList<T> items,
-        Dictionary<string, T> byId,
-        Dictionary<string, List<T>> byName,
-        Func<T, string> idSelector,
-        Func<T, string> nameSelector)
-    {
-        foreach (var item in items)
-        {
-            var id = idSelector(item);
-            var name = nameSelector(item);
-
-            byId[id] = item;
-            if (!byName.TryGetValue(name, out var nameList))
-            {
-                nameList = [];
-                byName[name] = nameList;
-            }
-
-            nameList.Add(item);
-        }
     }
 
     private void PersistAcceptedPath(ExecutionMode kind, string normalizedPath, RegistryCatalog loadedCatalog)

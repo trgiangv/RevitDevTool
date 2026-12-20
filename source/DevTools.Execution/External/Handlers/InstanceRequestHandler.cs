@@ -6,7 +6,7 @@ namespace DevTools.Execution.External.Handlers;
 public sealed class InstanceRequestHandler(IHostAppInfo hostInfo) : IBridgeRequestHandler
 {
     public IReadOnlyCollection<string> SupportedMethods { get; } =
-        [IpcBridgeMethods.InstanceInfo];
+        [IpcBridgeMethods.HostInfo];
 
     public Task<BridgeMessage> HandleAsync(
         string requestId,
@@ -14,18 +14,18 @@ public sealed class InstanceRequestHandler(IHostAppInfo hostInfo) : IBridgeReque
         JsonElement? @params,
         CancellationToken ct = default)
     {
-        return Task.FromResult(!string.Equals(method, IpcBridgeMethods.InstanceInfo, StringComparison.OrdinalIgnoreCase)
+        return Task.FromResult(!string.Equals(method, IpcBridgeMethods.HostInfo, StringComparison.OrdinalIgnoreCase)
             ? BridgeMessage.Error(requestId, IpcErrorCodes.MethodNotFound, $"Unknown method: {method}")
-            : HandleInstanceInfo(requestId));
+            : HandleHostInfo(requestId));
     }
 
-    private BridgeMessage HandleInstanceInfo(string id)
+    private BridgeMessage HandleHostInfo(string id)
     {
-        var json = JsonSerializer.SerializeToElement(BuildInstanceInfo());
+        var json = JsonSerializer.SerializeToElement(BuildHostInfo());
         return BridgeMessage.Response(id, json);
     }
 
-    private InstanceInfo BuildInstanceInfo() => new()
+    private HostInfo BuildHostInfo() => new()
     {
         HostApp = hostInfo.Host.ToString(),
         ProcessId = Environment.ProcessId,

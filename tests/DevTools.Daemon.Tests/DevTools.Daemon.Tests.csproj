@@ -2,7 +2,6 @@
 
     <PropertyGroup>
         <TargetFramework>net10.0-windows</TargetFramework>
-        <UseWPF>true</UseWPF>
         <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
         <UseMicrosoftCodeCoverage>true</UseMicrosoftCodeCoverage>
@@ -11,6 +10,8 @@
 
     <ItemGroup>
         <PackageReference Include="Moq"/>
+        <PackageReference Include="Avalonia.Headless"/>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
         <PackageReference Include="ModelContextProtocol"/>
         <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
@@ -20,10 +21,18 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\source\DevTools.Daemon\DevTools.Daemon.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.Daemon.Core\DevTools.Daemon.Core.csproj"/>
+        <ProjectReference Include="..\..\source\DevTools.Update\DevTools.Update.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Mcp.Catalog\DevTools.Mcp.Catalog.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.FileMetadata.Core\DevTools.FileMetadata.Core.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Hosting\DevTools.Hosting.csproj"/>
         <ProjectReference Include="..\..\source\DevTools.Settings\DevTools.Settings.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Shared\Architecture\*.cs" LinkBase="Architecture\Shared"/>
+        <Compile Include="..\Shared\Daemon\*.cs" LinkBase="Shared"/>
+        <Compile Include="..\Shared\Aot\*.cs" LinkBase="Aot\Shared"/>
     </ItemGroup>
 
     <ItemGroup>

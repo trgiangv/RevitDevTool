@@ -19,6 +19,21 @@ public static class ReleaseAssets
     public const string SetupName = "RevitDevTool-Setup.exe";
     public static IReadOnlyList<string> BundleZips { get; } = PackageContents.BundleNames.Select(name => name + ".zip").ToArray();
 
+    public static IReadOnlyList<string> DaemonFiles { get; } =
+        ["DevTools.Daemon.exe", "DevTools.Mcp.exe", "libSkiaSharp.dll", "av_libglesv2.dll", "libHarfBuzzSharp.dll"];
+
+    /// <summary>
+    ///     The Velopack folder holds both Native AOT exes and the Avalonia natives, nothing else: no symbols, no managed leftovers.
+    /// </summary>
+    public static string? DaemonLayoutProblem(IEnumerable<string> files)
+    {
+        var present = files.Select(file => file.Replace('\\', '/')).ToArray();
+        var missing = DaemonFiles.Except(present, StringComparer.OrdinalIgnoreCase).ToArray();
+        var extra = present.Except(DaemonFiles, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (missing.Length == 0 && extra.Length == 0) return null;
+        return $"The Daemon package folder is wrong. Missing: [{string.Join(", ", missing)}]. Unexpected: [{string.Join(", ", extra)}].";
+    }
+
     public static string VelopackChannel(bool prerelease) => prerelease ? DaemonUpdater.PrereleaseChannel : DaemonUpdater.StableChannel;
 
     public static string FeedName(ProductVersion version) => version.Product == Product.Addin
@@ -109,7 +124,7 @@ public static class ReleaseAssets
     }
 
     private static string? ShippedPublicKey() => new ConfigurationBuilder()
-        .AddJsonFile(Path.Combine(Path.GetDirectoryName(Projects.DevTools_Daemon.FullName)!, "appsettings.json"))
+        .AddJsonFile(Path.Combine(Path.GetDirectoryName(Projects.DevTools_Daemon_Core.FullName)!, "appsettings.json"))
         .Build()
         .GetSection(UpdateEngineOptions.SectionName)
         .Get<UpdateEngineOptions>()?

@@ -224,7 +224,7 @@ internal sealed class FixedResolver(params (HostApp App, string Version)[] insta
 /// <summary>
 ///     A Daemon that Velopack installed at <paramref name="version"/> from <paramref name="channel"/>.
 /// </summary>
-internal sealed class InstalledDaemon(ReleaseReader reader, string version, string channel) : DaemonUpdater(reader)
+internal sealed class InstalledDaemon(ReleaseReader reader, string version, string channel) : DaemonUpdater(reader, NoMcp.Stop())
 {
     public override string? InstalledVersion => version;
     public override string InstalledChannel => channel;
@@ -234,7 +234,7 @@ internal sealed class InstalledDaemon(ReleaseReader reader, string version, stri
 /// <summary>
 ///     An installed Daemon that has an update ready. It records how Velopack must start it again.
 /// </summary>
-internal sealed class UpdatableDaemon(ReleaseReader reader) : DaemonUpdater(reader)
+internal sealed class UpdatableDaemon(ReleaseReader reader) : DaemonUpdater(reader, NoMcp.Stop())
 {
     public List<bool> Restarts { get; } = [];
     public List<string> Prepared { get; } = [];
@@ -247,17 +247,17 @@ internal sealed class UpdatableDaemon(ReleaseReader reader) : DaemonUpdater(read
         return Task.FromResult<string?>(release.Version);
     }
 
-    public override IReadOnlyList<int> GetBlockingProcesses() => [];
     public override void ApplyOnExit(bool showUpdates) => Restarts.Add(showUpdates);
 }
 
-internal sealed class RecordingNotifier : IUpdateNotifier
+internal sealed class RecordingNotifier
 {
     public List<UpdateNotice> Notices { get; } = [];
 
-    public void Notify(UpdateNotice notice) => Notices.Add(notice);
+    public void Watch(UpdateEngine engine) => engine.NoticeRaised += Notices.Add;
+}
 
-    public void RequestShutdownForUpdate()
-    {
-    }
+internal static class NoMcp
+{
+    public static McpShutdown Stop() => new(() => [], TimeSpan.Zero, $"DevToolsMcp_Test_{Guid.NewGuid():N}");
 }

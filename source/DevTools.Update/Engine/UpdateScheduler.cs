@@ -37,7 +37,7 @@ public sealed class UpdateScheduler(UpdateEngine engine, IOptions<UpdateEngineOp
                 var result = await engine.CheckAsync(trigger, stoppingToken).ConfigureAwait(false);
                 failures = 0;
                 delay = Jitter(interval, Random.Shared.NextDouble());
-                logger.ZLogInformation($"The {trigger} update check ended with {result.Status} ({result.Version}). The next check is in {delay}");
+                logger.ZLogInformation($"The {trigger.ToString()} update check ended with {result.Status.ToString()} ({result.Version}). The next check is in {delay}");
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

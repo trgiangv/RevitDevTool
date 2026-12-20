@@ -5,6 +5,9 @@
     <Import Project="$(MSBuildThisFileDirectory)props\Common.props" />
     <Import Project="$(MSBuildThisFileDirectory)props\ILRepack.targets" />
 
+    <!-- Native AOT -->
+    <Import Project="$(MSBuildThisFileDirectory)props\NativeAot.targets" />
+
     <!-- Revit -->
     <Import Condition="'$(UseRevit)' == 'true'" Project="$(MSBuildThisFileDirectory)props\Revit.props" />
     <Import Condition="'$(UseRevit)' == 'true'" Project="$(MSBuildThisFileDirectory)props\Revit.targets" />

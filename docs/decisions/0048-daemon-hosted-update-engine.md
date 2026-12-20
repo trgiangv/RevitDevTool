@@ -10,6 +10,8 @@ Date: 2026-10-25
 Release discovery (reading the GitHub release list) is replaced by the signed
 `channels.json` of [0059](0059-independent-product-releases-and-one-gate-ci.md) §2.
 
+Amended by [0083](0083-daemon-and-mcp-stdio-native-aot.md) (2026-12-20): MCP clients run `DevTools.Mcp.exe`; the `DevTools.Daemon.exe --stdio` mode no longer exists.
+
 ## Context
 
 Something has to run on a schedule, outside any Revit or AutoCAD process, while

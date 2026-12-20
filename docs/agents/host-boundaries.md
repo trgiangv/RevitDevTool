@@ -12,7 +12,7 @@ Keep these host-neutral — this is the default for all new functionality:
 - `source/DevTools.Execution.Abstractions/` — host-neutral contracts (`IHostContextExecutor`, `ICommandDiscovery`, `ICommandRunner`, `IDocumentBridge`, enums)
 - `source/DevTools.Ipc/` — IPC transport (BridgeMessage, pipe connection, wire protocol)
 - `source/DevTools.Mcp.Catalog/` — host MCP catalog, pipe server, and SDK `McpServer` transport. No reference to `DevTools.Execution`.
-- `source/DevTools.Daemon/Mcp/` — Daemon MCP surface: four fixed tools, `HostConnections`, `CatalogId`.
+- `source/DevTools.Mcp.Engine/` — MCP engine: four fixed tools, `HostSessions`, `CatalogId`, `code_mode`. No tray, tunnel, auth, or control pipe.
 - `source/DevTools.Logging/`
 - `source/DevTools.Presentation/`
 - `source/DevTools.Settings/`
@@ -51,8 +51,7 @@ instance and forgives version for it only. `Pin(assembly)` requires full
 identity. Neither is an ambient name list. PyRevit uses
 its application-lifetime `AssemblyLoader.ForDefaultContext()` for selected
 extension candidates, so IronPython `clr.AddReference` binds the same copy.
-Daemon `code_mode` loads its emitted script through a `Collectible`
-`AssemblyIsolationSession`. Stub dumping (`AssemblyGenerator`) resolves ILPack
+Stub dumping (`AssemblyGenerator`) resolves ILPack
 manifest references with the kernel's `LoadedAssemblyResolveScope` (loaded
 instances, full identity only). MSTest testhost discovery opens the test
 assembly with `DiscoveryAssemblyLoad`, like NUnit and TUnit.
@@ -76,12 +75,12 @@ Native dialog/stdio P/Invoke for launch stays inside `DevTools.Hosting` (`Dialog
 
 ## Standalone Daemon
 
-- `source/DevTools.Daemon/` runs outside hosts as `DevTools.Daemon.exe` (HandyControl WPF tray).
-- `HostConnections` discovers SDK MCP pipes (`DevToolsMcp_{Host}_{Version}_{PID}`) and owns one catalog per process.
+- `source/DevTools.Daemon/` runs outside hosts as `DevTools.Daemon.exe` (Avalonia tray with the HandyControl Avalonia fork, Native AOT). Everything of it that is not a window sits in `source/DevTools.Daemon.Core/` (Native AOT-clean, no UI); a new service goes there, a view or view model goes in the exe.
+- `HostSessions` discovers SDK MCP pipes (`DevToolsMcp_{Host}_{Version}_{PID}`) and owns one catalog per process.
 - Pytest/control uses `DevTools_{Host}_{Version}_{PID}` (`DevToolsPipeServer`).
-- Daemon external tools: infrastructure (`list_processes`, `launch_host`, `read_file_info`) plus `code_mode`. `list_machines` is a gateway tool.
+- Daemon external tools: infrastructure (`list_hosts`, `launch_host`, `read_file_info`) plus `code_mode`. `list_machines` is a gateway tool.
 - Fixed prompts (`revit_code`, `acad_code`) are daemon-owned.
-- In-host built-in tools (shared runtime): `execute_csharp_code`, `open_document` via `IDocumentBridge`.
+- In-host built-in tools (shared runtime): `execute_csharp_code`, `open_document`, `close_document` via `IDocumentBridge`.
 - Startup dialog catalogs are per host spec (`RevitStartupDialogSpec` / `AcadStartupDialogSpec`), not a merged Autodesk bag. Generic Hosting polls EnumWindows + BM_CLICK with no product keywords and no self-timeout. MCP and NUnit share `HostLaunchWaiter.UntilAsync` (one wait loop, caller ready-probe). Timeout is the safety valve (`launch_host` 2 min, adapter `LaunchTimeout`). See [0018](../decisions/0018-host-identity-and-out-of-process-infrastructure.md).
 - Remaining gaps for AutoCAD: no shipped MCP toolset.
 

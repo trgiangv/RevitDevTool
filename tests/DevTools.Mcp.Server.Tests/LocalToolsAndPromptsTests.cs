@@ -1,7 +1,7 @@
-using DevTools.Daemon.Mcp.Prompts;
-using DevTools.Daemon.Mcp.Tools;
 using DevTools.FileMetadata.Core;
 using DevTools.Hosting;
+using DevTools.Mcp.Engine.Prompts;
+using DevTools.Mcp.Engine.Tools;
 using DevTools.Mcp.Server.Tests.Harness;
 using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol.Client;
@@ -18,26 +18,6 @@ namespace DevTools.Mcp.Server.Tests;
 public sealed class LocalToolsAndPromptsTests
 {
     public TestContext TestContext { get; set; } = null!;
-
-    [TestMethod]
-    public void McpEngine_RegistersDaemonToolsAndPrompts()
-    {
-        var broker = new Mock<IHostConnections>();
-        broker.Setup(b => b.Catalog).Returns(new ProcessCatalogs());
-        var engine = new McpEngine(
-            broker.Object,
-            Mock.Of<IMcpPipeScanner>(),
-            Mock.Of<IHostLaunchService>(),
-            Mock.Of<IFileReaderCatalog>());
-
-        Assert.AreEqual(4, engine.LocalTools.Count);
-        Assert.AreEqual(2, engine.PromptCollection.Count);
-        Assert.Contains(tool => tool.ProtocolTool.Name == "code_mode", engine.LocalTools);
-        Assert.Contains(tool => tool.ProtocolTool.Name == "list_processes", engine.LocalTools);
-        Assert.Contains(tool => tool.ProtocolTool.Name == "launch_host", engine.LocalTools);
-        Assert.Contains(tool => tool.ProtocolTool.Name == "read_file_info", engine.LocalTools);
-        Assert.IsFalse(engine.LocalTools.Any(tool => tool.ProtocolTool.Name is "search_dynamic" or "invoke_dynamic"));
-    }
 
     [TestMethod]
     public async Task ReadFileInfoTool_ReadsSummaryAndHandlesErrors()
@@ -81,10 +61,10 @@ public sealed class LocalToolsAndPromptsTests
     }
 
     [TestMethod]
-    public async Task LaunchHostTool_ValidatesInputAndLaunchesWhenBridgeConnects()
+    public async Task LaunchHostTool_ValidatesInputAndLaunchesWhenSessionConnects()
     {
-        var broker = new Mock<IHostConnections>();
-        var session = new Mock<IProcessSession>();
+        var broker = new Mock<IHostSessions>();
+        var session = new Mock<IHostSession>();
         broker.Setup(b => b.GetByProcessId(Environment.ProcessId)).Returns(session.Object);
 
         var launch = new Mock<IHostLaunchService>();
@@ -120,8 +100,29 @@ public sealed class LocalToolsAndPromptsTests
         var payload = JsonSerializer.Deserialize<LaunchHostResult>(McpToolInvoke.Text(success), McpServerJsonContext.Default.LaunchHostResult);
         Assert.IsNotNull(payload);
         Assert.AreEqual(HostApp.Revit, payload.HostApp);
-        Assert.IsTrue(payload.BridgeConnected);
         Assert.AreEqual("fr-FR", payload.LanguageCode);
+    }
+
+    [TestMethod]
+    public async Task LaunchHostTool_returns_when_the_session_appears()
+    {
+        var broker = new Mock<IHostSessions>();
+        IHostSession? session = null;
+        broker.Setup(b => b.GetByProcessId(Environment.ProcessId)).Returns(() => session);
+        var launch = new Mock<IHostLaunchService>();
+        launch.Setup(s => s.Start(It.IsAny<HostLaunchRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(new HostProcessStart(Process.GetCurrentProcess(), "2025", @"C:\Revit\Revit.exe", null, [], null));
+        var tool = LaunchHostTool.Create(broker.Object, launch.Object);
+
+        var call = McpToolInvoke.Invoke(tool, "launch_host", new { hostApp = "Revit" });
+        await Task.Delay(100, TestContext.CancellationToken);
+        var clock = Stopwatch.StartNew();
+        session = Mock.Of<IHostSession>();
+        broker.Raise(b => b.Changed += null);
+        var result = await call.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
+
+        Assert.IsLessThan(250, clock.ElapsedMilliseconds);
+        Assert.Contains($"\"processId\":{Environment.ProcessId}", McpToolInvoke.Text(result), StringComparison.Ordinal);
     }
 
     [TestMethod]
@@ -131,7 +132,7 @@ public sealed class LocalToolsAndPromptsTests
         Assert.IsNotNull(exited);
         exited.WaitForExit();
 
-        var broker = new Mock<IHostConnections>();
+        var broker = new Mock<IHostSessions>();
         var launch = new Mock<IHostLaunchService>();
         launch.Setup(s => s.Start(It.IsAny<HostLaunchRequest>(), It.IsAny<CancellationToken>()))
             .Returns(new HostProcessStart(
@@ -147,13 +148,13 @@ public sealed class LocalToolsAndPromptsTests
         Assert.Contains("Revit", McpToolInvoke.Text(inferred), StringComparison.Ordinal);
 
         var exitedResult = await McpToolInvoke.Invoke(tool, "launch_host", new { hostApp = "Revit" });
-        Assert.Contains("exited before the bridge connected", McpToolInvoke.Text(exitedResult), StringComparison.Ordinal);
+        Assert.Contains("exited before the session connected", McpToolInvoke.Text(exitedResult), StringComparison.Ordinal);
     }
 
     [TestMethod]
     public async Task LaunchHostTool_CancelledToken_PropagatesCancellation()
     {
-        var broker = new Mock<IHostConnections>();
+        var broker = new Mock<IHostSessions>();
         var launch = new Mock<IHostLaunchService>();
         launch.Setup(s => s.Start(It.IsAny<HostLaunchRequest>(), It.IsAny<CancellationToken>()))
             .Returns(new HostProcessStart(
@@ -163,7 +164,7 @@ public sealed class LocalToolsAndPromptsTests
                 null,
                 [],
                 null));
-        broker.Setup(b => b.GetByProcessId(It.IsAny<int>())).Returns((IProcessSession?)null);
+        broker.Setup(b => b.GetByProcessId(It.IsAny<int>())).Returns((IHostSession?)null);
 
         var tool = LaunchHostTool.Create(broker.Object, launch.Object);
         using var cts = new CancellationTokenSource();

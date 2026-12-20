@@ -7,19 +7,19 @@ using System.Text.Json;
 namespace DevTools.Mcp.Client.Tests;
 
 [TestClass]
-public sealed class ProcessSessionIntegrationTests
+public sealed class HostSessionIntegrationTests
 {
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task ConnectAsync_ListsResourcesAndSupportsPassthrough()
+    public async Task ConnectAsync_ListsToolsAndReturnsHostJson()
     {
         await using var host = await FakeMcpHostPipe.StartAsync(cancellationToken: TestContext.CancellationToken);
 
-        var session = await ProcessSession.ConnectAsync(
+        var session = await HostSession.ConnectAsync(
             host.PipeName,
             NullLoggerFactory.Instance,
-            NullLogger<ProcessSession>.Instance,
+            NullLogger<HostSession>.Instance,
             TestContext.CancellationToken);
 
         Assert.IsTrue(session.IsConnected);
@@ -31,11 +31,29 @@ public sealed class ProcessSessionIntegrationTests
             var tools = await session.Client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
             Assert.IsTrue(tools.Any(t => t.ProtocolTool.Name == "echo"));
 
-            var outcome = await session.CallToolPassthroughAsync(
-                new CallToolRequestParams { Name = "echo", Arguments = new Dictionary<string, JsonElement> { ["text"] = JsonSerializer.SerializeToElement("hi") } },
+            var json = await session.CallToolAsync(
+                new CallToolRequestParams { Name = "echo", Arguments = new Dictionary<string, JsonElement> { ["message"] = JsonSerializer.SerializeToElement("hi") } },
                 TestContext.CancellationToken);
-            Assert.IsInstanceOfType<CallToolResult>(outcome);
+            using var result = JsonDocument.Parse(json);
+            Assert.AreEqual("echo:hi", result.RootElement.GetProperty("content")[0].GetProperty("text").GetString());
         }
+    }
+
+    [TestMethod]
+    public async Task CallToolAsync_fails_clearly_when_the_host_asks_for_input()
+    {
+        await using var host = await FakeMcpHostPipe.StartAsync(cancellationToken: TestContext.CancellationToken);
+        await using var session = await HostSession.ConnectAsync(
+            host.PipeName,
+            NullLoggerFactory.Instance,
+            NullLogger<HostSession>.Instance,
+            TestContext.CancellationToken);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => session.CallToolAsync(
+            new CallToolRequestParams { Name = "needs_input" },
+            TestContext.CancellationToken));
+
+        StringAssert.Contains(error.Message, "ElicitationHandler");
     }
 
     [TestMethod]
@@ -43,10 +61,10 @@ public sealed class ProcessSessionIntegrationTests
     {
         await using var host = await FakeMcpHostPipe.StartAsync(cancellationToken: TestContext.CancellationToken);
 
-        var session = await ProcessSession.ConnectAsync(
+        var session = await HostSession.ConnectAsync(
             host.PipeName,
             NullLoggerFactory.Instance,
-            NullLogger<ProcessSession>.Instance,
+            NullLogger<HostSession>.Instance,
             TestContext.CancellationToken);
 
         await using (session)

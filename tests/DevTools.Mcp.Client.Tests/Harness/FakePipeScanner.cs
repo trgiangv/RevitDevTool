@@ -6,5 +6,5 @@ internal sealed class FakePipeScanner : IMcpPipeScanner
 
     public void SetPipes(params string[] pipes) => _pipes = pipes;
 
-    public IReadOnlyCollection<string> Discover() => _pipes;
+    public IReadOnlyCollection<string> Scan() => _pipes;
 }

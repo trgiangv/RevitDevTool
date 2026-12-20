@@ -7,21 +7,30 @@ using DevTools.Update.Engine;
 using DevTools.Update.Installations;
 using DevTools.Utilities;
 using System.Collections.ObjectModel;
-// ReSharper disable UnusedParameterInPartialMethod
 
 namespace DevTools.Daemon.Desktop.Updates;
 
-/// <summary>
-///     Updates tab of the main window. It shows the host selection with the add-in version per host version (0047),
-///     the Daemon version, and the update mode (0050).
-/// </summary>
 public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableObject
 {
+    private static readonly Indicator Checking = new("Checking", Tone.Primary);
+    private static readonly Indicator Downloading = new("Downloading", Tone.Primary);
+    private static readonly Indicator Failed = new("Failed", Tone.Danger);
+    private static readonly Indicator Ready = new("Ready", Tone.Success);
+    private static readonly Indicator Available = new("Available", Tone.Warning);
+    private static readonly Indicator UpToDate = new("Up to date", Tone.Success);
+
+    private Task _load = Task.CompletedTask;
+    private string? _error;
+    private string? _latestDaemon;
+
     public ObservableCollection<TargetRow> Rows { get; } = [];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand), nameof(CheckForUpdatesCommand))]
     public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
@@ -40,30 +49,33 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
     public partial bool IncludePrereleases { get; set; }
 
     [ObservableProperty]
-    public partial string Status { get; set; } = "";
+    public partial Indicator State { get; set; } = UpToDate;
 
     [ObservableProperty]
-    public partial string Daemon { get; set; } = $"DevTools Daemon {AppVersion.Current}";
+    public partial string? Detail { get; set; }
 
-    private const string SelectPrompt = "Select the hosts, then select Install.";
+    [ObservableProperty]
+    public partial bool HasUpdate { get; set; }
 
-    private Task _load = Task.CompletedTask;
+    [ObservableProperty]
+    public partial string Daemon { get; set; } = $"Daemon {AppVersion.Current}";
 
     public Task LoadAsync() => _load = RunAsync(async () =>
     {
-        await LoadRowsAsync().ConfigureAwait(true);
-
-        var policy = engine.Policy;
-        AutoUpdate = policy.Mode != UpdateMode.Notify;
-        IncludePrereleases = policy.IsPrerelease;
-        Status = Rows.Count == 0 ? "No release with update data is available."
-            : engine.Store.Exists ? ""
-            : SelectPrompt;
+        IsLoading = true;
+        try
+        {
+            var policy = await Task.Run(() => engine.Policy).ConfigureAwait(true);
+            AutoUpdate = policy.Mode != UpdateMode.Notify;
+            IncludePrereleases = policy.IsPrerelease;
+            await LoadRowsAsync().ConfigureAwait(true);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     });
 
-    /// <summary>
-    ///     Checks for updates after the tab load that is in progress.
-    /// </summary>
     public async Task CheckAfterLoadAsync()
     {
         await _load.ConfigureAwait(true);
@@ -73,22 +85,21 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private Task CheckForUpdatesAsync() => RunAsync(async () =>
     {
-        var result = await engine.CheckAsync(UpdateTrigger.Manual, CancellationToken.None).ConfigureAwait(true);
-        Status = result.Status == UpdateCycleStatus.NotConfigured ? SelectPrompt : "";
+        await Task.Run(() => engine.CheckAsync(UpdateTrigger.Manual, CancellationToken.None)).ConfigureAwait(true);
         await LoadRowsAsync().ConfigureAwait(true);
     });
 
     [RelayCommand(CanExecute = nameof(CanInstall), AllowConcurrentExecutions = true)]
     private Task InstallAsync() => RunAsync(async () =>
     {
-        Status = "";
         Progress = 0;
         ProgressText = "Installing";
         IsInstalling = true;
         try
         {
             var selection = Rows.Where(row => row.IsSelected).Select(row => row.Component.Target).ToArray();
-            await engine.ApplySelectionAsync(selection, ChosenPolicy(), null, TrackProgress(), CancellationToken.None).ConfigureAwait(true);
+            var progress = TrackProgress();
+            await Task.Run(() => engine.ApplySelectionAsync(selection, ChosenPolicy(), null, progress, CancellationToken.None)).ConfigureAwait(true);
         }
         finally
         {
@@ -113,7 +124,9 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
 
     private async Task LoadRowsAsync()
     {
-        var options = await engine.GetTargetsAsync(CancellationToken.None).ConfigureAwait(true);
+        var (options, latest) = await Task.Run(async () =>
+            (await engine.GetTargetsAsync(CancellationToken.None).ConfigureAwait(false),
+             await engine.GetLatestDaemonAsync(CancellationToken.None).ConfigureAwait(false))).ConfigureAwait(true);
         Rows.Clear();
         foreach (var option in options)
         {
@@ -122,10 +135,31 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
             Rows.Add(row);
         }
 
-        var latest = await engine.GetLatestDaemonAsync(CancellationToken.None).ConfigureAwait(true);
-        Daemon = latest is null ? $"DevTools Daemon {AppVersion.Current}" : $"DevTools Daemon {AppVersion.Current}, latest {latest}";
+        _latestDaemon = latest;
+        Daemon = latest is null || latest == AppVersion.Current ? $"Daemon {AppVersion.Current}" : $"Daemon {AppVersion.Current} → {latest}";
+        Refresh();
     }
 
+    private void Refresh()
+    {
+        HasUpdate = Rows.Any(row => row.HasUpdate) || IsDaemonBehind();
+        Detail = _error;
+        State = Describe();
+    }
+
+    private bool IsDaemonBehind() => _latestDaemon is not null && _latestDaemon != AppVersion.Current;
+
+    private Indicator Describe()
+    {
+        if (_error is not null) return Failed;
+        if (IsInstalling) return Downloading;
+        if (IsBusy) return Checking;
+        if (Rows.Any(row => row.IsPending)) return Ready;
+        return HasUpdate ? Available : UpToDate;
+    }
+    partial void OnIsBusyChanged(bool value) => Refresh();
+
+    partial void OnIsInstallingChanged(bool value) => Refresh();
     private bool IsIdle() => !IsBusy;
 
     private bool CanInstall() => !IsBusy || IsInstalling;
@@ -155,6 +189,7 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
 
     private async Task RunAsync(Func<Task> action)
     {
+        _error = null;
         IsBusy = true;
         try
         {
@@ -162,11 +197,12 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
         }
         catch (Exception ex)
         {
-            Status = ex.Message;
+            _error = ex.Message;
         }
         finally
         {
             IsBusy = false;
+            Refresh();
         }
     }
 }

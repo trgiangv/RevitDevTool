@@ -26,7 +26,7 @@ External AI client
   │  tools/call: search_dynamic | invoke_dynamic | infrastructure
   ▼
 DevTools.Daemon (MCP server, SDK; McpEngine in Daemon/Mcp)
-  │  HostConnections (MCP client, SDK)
+  │  HostSessions (MCP client, SDK)
   │  Named pipe: DevToolsMcp_{Host}_{Version}_{PID}
   ▼
 Host process (Revit / AutoCAD)
@@ -40,7 +40,7 @@ daemon. They use opaque `id` from `search_dynamic` → `invoke_dynamic`.
 
 ```text
 invoke_dynamic (daemon)
-  → ProcessSession.CallToolPassthroughAsync(CallToolRequestParams)
+  → HostSession.CallToolAsync(CallToolRequestParams)
   → host tools/call (SDK McpServer)
   → BuiltInSource | DotnetSource | PythonSource
   → built-in | .NET toolset ALC | Python toolset
@@ -52,7 +52,7 @@ invoke_dynamic (daemon)
 
 | Layer | Owns | Does **not** own |
 |-------|------|------------------|
-| `DevTools.Daemon` (`Mcp/`) | External MCP surface; `HostConnections`; `search_dynamic` / `invoke_dynamic`; `McpClientPassthrough` | Host tool execution |
+| `DevTools.Daemon` (`Mcp/`) | External MCP surface; `HostSessions`; `search_dynamic` / `invoke_dynamic` | Host tool execution |
 | `DevTools.Mcp.Catalog` | Host pipe server, `McpCatalogStore`, discovery, ALC lifecycle, `McpSpecKeys`, host `McpLogFilters` | Daemon auth/gateway |
 | `DevTools.Execution` (`External/Mcp/`) | `IMcpSource` backends, built-in execute tools, `McpConnectTracker`, `McpCallFilter` | Daemon catalog search |
 | `DevTools.Mcp.Revit` / `.Acad` | Host built-in tools/resources | Transport |
@@ -60,7 +60,7 @@ invoke_dynamic (daemon)
 
 **Pass-through rules:**
 
-1. Discovery from `ProcessCatalogs` / host list results only — no runtime inference on daemon.
+1. Discovery from `Catalogs` / host list results only — no runtime inference on daemon.
 2. `invoke_dynamic` forwards `arguments`, `inputResponses`, and `requestState` on `CallToolRequestParams` (not `progressToken` — host progress is a 0027 non-goal).
 3. Success results pass `Content`, `StructuredContent`, `Meta`, `IsError` without re-wrapping business payloads.
 4. Isolated .NET toolsets cross the ALC boundary as SDK-contract JSON; no second content-block model is maintained.
@@ -78,14 +78,14 @@ SDK `CallToolRequestParams` is the shared DTO ([0027](../../decisions/0027-mcp-p
 
 List and read results are SDK `ListToolsResult` / `ListResourcesResult` /
 `ListResourceTemplatesResult` / `ReadResourceResult`. A tool result leaves the
-host as `CallToolResult`. Daemon passthrough reads that JSON back into
-`CallToolResult` or `InputRequiredResult`.
+host as `CallToolResult`. The Daemon keeps that result as JSON text and hands it
+to the `code_mode` script without building a `CallToolResult`.
 
 ### Catalog ports
 
 | Port | Implementation | Role |
 |------|----------------|------|
-| Daemon catalog index | `ProcessCatalogs` (`HostConnections`) | Search hits from connected host sessions |
+| Daemon catalog index | `Catalogs` (`HostSessions`) | Search hits from connected host sessions |
 
 Host in-process catalog is `McpCatalogStore` (Catalog). UI injects the store directly (`CatalogChanged`, `ReloadAsync`, SDK descriptors).
 
@@ -167,8 +167,8 @@ toolset-local.
 
 | Hop | Behavior | Source |
 |-----|----------|--------|
-| Daemon → host (dynamic tool) | **Single round-trip** per `invoke_dynamic` call; `McpClientPassthrough` avoids auto-MRTR | `ProcessSession.CallToolPassthroughAsync` |
-| Host returns `input_required` | Deserialized from host JSON in passthrough | `ProcessSession` |
+| Daemon → host (dynamic tool) | SDK `McpClient.SendRequestAsync`; the result stays raw JSON | `HostSession.CallToolAsync` |
+| Host returns `input_required` | The SDK client has no elicitation handler, so the call fails with its error | `HostSession` |
 | Daemon → external client | `InvokeTool` throws `InputRequiredException` with `ForwardInputRequired` — embeds `InvokeState` in daemon `requestState` | `InvokeTool.cs` |
 | Client retry `invoke_dynamic` | Parses `InvokeState`; forwards `inputResponses` + host `requestState` on `CallToolRequestParams` | `InvokeTool` |
 | Mock proof | `InvokeDynamic_ForwardsHostInputRequired`, `InvokeDynamic_MrtrRetry_ForwardsInputResponses…` | `InvokeDynamicSdkHarnessTests.cs` |
@@ -191,7 +191,7 @@ They are **not** a delivery backlog ([0027](../../decisions/0027-mcp-product-sur
 
 ```text
 1. Client: invoke_dynamic(id, arguments={...})
-2. Daemon → Host tools/call (passthrough)
+2. Daemon → Host tools/call
 3. Host tool throws InputRequiredException OR host server serializes input_required
 4. Daemon invoke_dynamic → InputRequiredException (daemon requestState wraps id + arguments + host requestState)
 5. External client fulfills elicitation (MRTR-capable connector)
@@ -256,7 +256,6 @@ See **[SDK gap matrix](sdk-gap-matrix.md)** for the living ✅/⚠️/⏸ table 
 **Custom patterns (intentional):**
 
 - Opaque `id` locators (`CatalogId` / `dci2.*`; daemon-local, content-hash freshness).
-- `CallToolPassthroughAsync` instead of client auto-MRTR on daemon→host leg.
 - ALC `AIFunction` invoker + JSON return mapper (not in SDK).
 
 ---
@@ -313,7 +312,7 @@ dotnet run --project tests/DevTools.Mcp.Server.Tests/DevTools.Mcp.Server.Tests.c
 |-------|----------------|
 | Daemon invoke + MRTR forward | `source/DevTools.Daemon/Mcp/Tools/InvokeTool.cs` |
 | MRTR state envelope | `source/DevTools.Daemon/Mcp/Contracts/DynamicContracts.cs` (`InvokeState`) |
-| Host passthrough | `source/DevTools.Daemon/Mcp/Processes/ProcessSession.cs`, `McpClientPassthrough.cs` |
+| Host call | `source/DevTools.Mcp.Engine/Hosts/HostSession.cs` |
 | IMcpSource backends | `source/DevTools.Execution/External/Mcp/Backends/` |
 | ALC result bridge | `source/DevTools.Mcp.Catalog/Discovery/ResultBridge.cs` |
 | Toolset load | `source/DevTools.Mcp.Catalog/Isolation/McpAssemblyContext.cs`, `McpAssemblyIsolationPlan.cs` |

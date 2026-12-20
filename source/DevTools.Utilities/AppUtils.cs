@@ -36,7 +36,7 @@ public static class AppUtils
 
     /// <summary>
     ///     The Daemon of the Velopack install. If there is no install, the dev deploy in the bundle <c>Contents</c>.
-    ///     It is the real executable, not the Velopack stub, because MCP clients need its stdin and stdout.
+    ///     It is the real executable, not the Velopack stub.
     /// </summary>
     public static string GetDaemonExePath()
     {
@@ -44,7 +44,17 @@ public static class AppUtils
         return File.Exists(installed) ? installed : Path.Combine(GetBundleContentsPath(), DaemonExe);
     }
 
+    /// <summary>
+    ///     The MCP stdio executable in the folder of <see cref="GetDaemonExePath"/>.
+    ///     MCP clients start it with no arguments.
+    /// </summary>
+    public static string GetMcpExePath()
+    {
+        return Path.Combine(Path.GetDirectoryName(GetDaemonExePath())!, McpExe);
+    }
+
     private const string DaemonExe = "DevTools.Daemon.exe";
+    private const string McpExe = "DevTools.Mcp.exe";
 
     public static bool IsValidPath(string? path)
     {

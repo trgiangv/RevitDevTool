@@ -1,0 +1,122 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:desktop="using:DevTools.Daemon.Desktop"
+             xmlns:updates="using:DevTools.Daemon.Desktop.Updates"
+             xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
+             x:Class="DevTools.Daemon.Desktop.UpdatesView"
+             x:DataType="vm:ShellViewModel">
+    <Grid Margin="5" RowDefinitions="Auto,*,Auto,Auto">
+        <Grid Margin="0,0,0,8" ColumnDefinitions="Auto,*">
+            <Label AutomationProperties.AutomationId="UpdateStatusLabel"
+                   Content="{Binding Updater.State.Text}"
+                   Theme="{Binding Updater.State.Tone, Converter={x:Static desktop:ToneThemeConverter.Instance}}"
+                   ToolTip.Tip="{Binding Updater.Detail}" />
+            <TextBlock Grid.Column="1"
+                       Margin="0,0,5,0"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       AutomationProperties.AutomationId="DaemonVersionText"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       Text="{Binding Updater.Daemon}" />
+        </Grid>
+
+        <hc:LoadingLine Grid.Row="1"
+                        VerticalAlignment="Center"
+                        AutomationProperties.AutomationId="UpdatesLoading"
+                        IsVisible="{Binding Updater.IsLoading}" />
+        <ListBox Grid.Row="1"
+                 AutomationProperties.AutomationId="TargetList"
+                 Grid.IsSharedSizeScope="True"
+                 IsVisible="{Binding !Updater.IsLoading}"
+                 ItemsSource="{Binding Updater.Rows}"
+                 SelectionMode="Single">
+            <ListBox.Styles>
+                <Style x:DataType="updates:TargetRow" Selector="ListBoxItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="IsEnabled" Value="{Binding CanSelect}" />
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="updates:TargetRow">
+                    <Grid RowDefinitions="Auto,Auto">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Installed" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Latest" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox AutomationProperties.AutomationId="TargetCheck" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                        <TextBlock Grid.Column="1"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding Description}"
+                                   ToolTip.Tip="{Binding HostTip}" />
+                        <hc:Badge Grid.Column="2"
+                                  Margin="0,0,10,0"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  IsVisible="{Binding Installed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                  ShowBadge="{Binding IsPending}"
+                                  Status="Processing"
+                                  Theme="{StaticResource BadgeWarning}">
+                            <Label Content="{Binding Installed}"
+                                   Theme="{StaticResource LabelSuccess.Small}"
+                                   ToolTip.Tip="{Binding PendingTip, TargetNullValue=Installed}" />
+                        </hc:Badge>
+                        <hc:Badge Grid.Column="3"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  ShowBadge="{Binding HasUpdate}"
+                                  Status="Dot"
+                                  Theme="{StaticResource BadgeDanger}">
+                            <Label Content="{Binding Latest}"
+                                   Theme="{StaticResource LabelPrimary.Small}"
+                                   ToolTip.Tip="Latest" />
+                        </hc:Badge>
+                        <ProgressBar Grid.Row="1"
+                                     Grid.Column="1"
+                                     Grid.ColumnSpan="3"
+                                     Margin="8,4,0,0"
+                                     IsIndeterminate="{Binding IsIndeterminate}"
+                                     IsVisible="{Binding IsWorking}"
+                                     Theme="{StaticResource ProgressBarFlat}"
+                                     ToolTip.Tip="{Binding ProgressTip}"
+                                     Value="{Binding Percent}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+            <CheckBox AutomationProperties.AutomationId="AutoUpdateBox"
+                      Content="Install updates automatically"
+                      IsChecked="{Binding Updater.AutoUpdate, Mode=TwoWay}" />
+            <CheckBox Margin="0,8,0,0"
+                      AutomationProperties.AutomationId="PrereleaseBox"
+                      Content="Include pre-releases"
+                      IsChecked="{Binding Updater.IncludePrereleases, Mode=TwoWay}" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="3"
+                    Margin="0,12,0,0"
+                    HorizontalAlignment="Right"
+                    Orientation="Horizontal">
+            <Button Margin="0,0,8,0"
+                    AutomationProperties.AutomationId="CheckUpdatesButton"
+                    Command="{Binding Updater.CheckForUpdatesCommand}"
+                    Content="Check for updates"
+                    Theme="{StaticResource ButtonDefault}" />
+            <hc:ProgressButton MinWidth="140"
+                               hc:StatusSwitchElement.CheckedElement="{Binding Updater.ProgressText}"
+                               hc:StatusSwitchElement.HideUncheckedElement="True"
+                               AutomationProperties.AutomationId="InstallButton"
+                               Command="{Binding Updater.InstallCommand}"
+                               Content="Update"
+                               IsChecked="{Binding Updater.IsInstalling, Mode=OneWay}"
+                               IsHitTestVisible="{Binding !Updater.IsInstalling}"
+                               Progress="{Binding Updater.Progress}"
+                               Theme="{StaticResource ProgressButtonPrimary}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

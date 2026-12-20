@@ -7,17 +7,17 @@ public sealed class RequireSpecsToSyncTests
 {
     private static readonly Dictionary<string, string> Required = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["mcp"] = ">=2.3.0,<3",
+        ["mcp"] = ">=2.4.0,<3",
         ["debugpy"] = ">=1.8.22,<2",
     };
 
     [TestMethod]
-    public void MatchingRequestedSpec_NeedsNoSync()
+    public void MatchingPypiSpec_NeedsNoSync()
     {
         var json = """
             [
-              {"name":"mcp","kind":"conda","requested_spec":">=2.3.0,<3"},
-              {"name":"debugpy","kind":"conda","requested_spec":">=1.8.22,<2"},
+              {"name":"mcp","kind":"pypi","requested_spec":"\">=2.4.0, <3\""},
+              {"name":"debugpy","kind":"pypi","requested_spec":">=1.8.22,<2"},
               {"name":"numpy","kind":"conda","requested_spec":">=2"}
             ]
             """;
@@ -38,7 +38,22 @@ public sealed class RequireSpecsToSyncTests
 
         var pending = PixiEnvironmentProvider.RequireSpecsToSync(json, Required);
 
-        CollectionAssert.AreEquivalent(new[] { "mcp>=2.3.0,<3", "debugpy>=1.8.22,<2" }, pending);
+        CollectionAssert.AreEquivalent(new[] { "mcp>=2.4.0,<3", "debugpy>=1.8.22,<2" }, pending);
+    }
+
+    [TestMethod]
+    public void CondaEntry_MovesToPypi()
+    {
+        var json = """
+            [
+              {"name":"mcp","kind":"conda","requested_spec":">=2.4.0,<3"},
+              {"name":"debugpy","kind":"pypi","requested_spec":">=1.8.22,<2"},
+              {"name":"numpy","kind":"conda","requested_spec":">=2"}
+            ]
+            """;
+
+        CollectionAssert.AreEquivalent(new[] { "mcp>=2.4.0,<3" }, PixiEnvironmentProvider.RequireSpecsToSync(json, Required));
+        CollectionAssert.AreEquivalent(new[] { "mcp" }, PixiEnvironmentProvider.CondaRequireNames(json, Required));
     }
 
     [TestMethod]

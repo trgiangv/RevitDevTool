@@ -3,7 +3,7 @@ using ModelContextProtocol.Protocol;
 using Moq;
 using System.Diagnostics;
 using System.Text.Json;
-using SearchTokenizer = DevTools.Daemon.Mcp.Search.Tokenizer;
+using SearchTokenizer = DevTools.Mcp.Engine.Search.Tokenizer;
 
 namespace DevTools.Mcp.Client.Tests;
 
@@ -31,10 +31,10 @@ public sealed class SearchIndexBenchmarkTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public void ProcessCatalogSearch_MatchesFullSort_AndReportsRealisticWorkloadTiming()
+    public void CatalogSearch_MatchesFullSort_AndReportsRealisticWorkloadTiming()
     {
         var (catalog, items) = CreateCatalog();
-        var processCatalogs = new ProcessCatalogs();
+        var processCatalogs = new Catalogs();
         processCatalogs.Replace(catalog);
 
         var fields = items.Select(Scoring.Fields).ToArray();
@@ -47,7 +47,7 @@ public sealed class SearchIndexBenchmarkTests
         WriteBenchmarkResults(TestContext, catalog, items, candidatesByToken, rebuildSamples, searchSamples);
     }
 
-    private static List<TimeSpan> MeasureRebuilds(ProcessCatalogs catalogs, ProcessCatalog catalog)
+    private static List<TimeSpan> MeasureRebuilds(Catalogs catalogs, HostCatalog catalog)
     {
         for (var warmup = 0; warmup < 2; warmup++)
             catalogs.Replace(catalog);
@@ -56,7 +56,7 @@ public sealed class SearchIndexBenchmarkTests
     }
 
     private static void AssertSearchMatchesFullSort(
-        ProcessCatalogs catalogs,
+        Catalogs catalogs,
         CatalogItem[] items,
         Scoring.FieldTokens[] fields,
         ScoringCorpus corpus,
@@ -65,16 +65,16 @@ public sealed class SearchIndexBenchmarkTests
         foreach (var query in Queries)
         {
             var expected = SearchByFullSort(items, fields, corpus, candidatesByToken, query);
-            var actual = catalogs.Search(query, [CatalogType.Tool], limit: ResultLimit);
+            var actual = catalogs.Search(query, [PrimitiveType.Tool], limit: ResultLimit);
             Assert.AreSequenceEqual(
                 expected.Select(item => item.Target).ToArray(),
-                actual.Select(match => match.Item.Target).ToArray(),
+                actual.Select(match => match.Target).ToArray(),
                 query);
         }
     }
 
     private static SearchSamples MeasureSearches(
-        ProcessCatalogs catalogs,
+        Catalogs catalogs,
         CatalogItem[] items,
         Scoring.FieldTokens[] fields,
         ScoringCorpus corpus,
@@ -96,7 +96,7 @@ public sealed class SearchIndexBenchmarkTests
 
     private static void MeasureSearchPair(
         int sample,
-        ProcessCatalogs catalogs,
+        Catalogs catalogs,
         CatalogItem[] items,
         Scoring.FieldTokens[] fields,
         ScoringCorpus corpus,
@@ -115,16 +115,16 @@ public sealed class SearchIndexBenchmarkTests
 
     private static void WriteBenchmarkResults(
         TestContext testContext,
-        ProcessCatalog catalog,
+        HostCatalog catalog,
         CatalogItem[] items,
         Dictionary<string, List<int>> candidatesByToken,
         IReadOnlyCollection<TimeSpan> rebuildSamples,
         SearchSamples searchSamples)
     {
         var averageDescriptionLength = catalog.Tools.Average(tool => tool.Description?.Length ?? 0);
-        var totalCandidates = Queries.Sum(query => CountCandidates(items, candidatesByToken, query, CatalogType.Tool));
+        var totalCandidates = Queries.Sum(query => CountCandidates(items, candidatesByToken, query, PrimitiveType.Tool));
         testContext.WriteLine(
-            $"ProcessCatalogs.Search workload: {ItemCountPerKind:N0} MCP tools + {ItemCountPerKind:N0} MCP resources; "
+            $"Catalogs.Search workload: {ItemCountPerKind:N0} MCP tools + {ItemCountPerKind:N0} MCP resources; "
             + $"tool description avg: {averageDescriptionLength:N0} chars; "
             + $"queries: {Queries.Length} ({totalCandidates:N0} candidate set members across the query set); "
             + $"default result limit: {ResultLimit}; warm rebuild median ({SampleCount} samples): "
@@ -146,7 +146,7 @@ public sealed class SearchIndexBenchmarkTests
         source.Verify(items => items.GetEnumerator(), Times.Once);
     }
 
-    private static (ProcessCatalog Catalog, CatalogItem[] Items) CreateCatalog()
+    private static (HostCatalog Catalog, CatalogItem[] Items) CreateCatalog()
     {
         Randomizer.Seed = new Random(4_020_261);
         var faker = new Faker();
@@ -168,7 +168,7 @@ public sealed class SearchIndexBenchmarkTests
                 OutputSchema = outputSchema,
             };
             tools.Add(tool);
-            items.Add(new CatalogItem(CatalogType.Tool, name, description, 10_001, null!, Tool: tool));
+            items.Add(new CatalogItem(PrimitiveType.Tool, name, description, 10_001, null!, Tool: tool));
 
             var resourceName = $"{profile.ResourceName}_{index:D4}";
             var uri = $"revit://model/{index:D4}/{profile.ResourceName}";
@@ -176,15 +176,15 @@ public sealed class SearchIndexBenchmarkTests
                 + $"category, type, document context, and read-only inspection details. {faker.Commerce.ProductAdjective()} model snapshot.";
             var resource = new Resource { Name = resourceName, Uri = uri, Description = resourceDescription };
             resources.Add(resource);
-            items.Add(new CatalogItem(CatalogType.Resource, uri, resourceDescription, 10_001, null!, Resource: resource));
+            items.Add(new CatalogItem(PrimitiveType.Resource, uri, resourceDescription, 10_001, null!, Resource: resource));
         }
 
-        // ProcessCatalogs indexes all standard MCP item kinds in enum order: tools, resources, templates.
-        items = items.OrderBy(item => item.Kind).ToList();
-        var catalog = new ProcessCatalog
+        // Catalogs indexes all standard MCP item kinds in enum order: tools, resources, templates.
+        items = items.OrderBy(item => item.Type).ToList();
+        var catalog = new HostCatalog
         {
             ProcessId = 10_001,
-            Instance = new InstanceInfo { HostApp = "Revit", ProcessId = 10_001, VersionNumber = "2025" },
+            Info = new HostInfo { HostApp = "Revit", ProcessId = 10_001, VersionNumber = "2025" },
             PipeName = "benchmark",
             Tools = tools,
             Resources = resources,
@@ -265,7 +265,7 @@ public sealed class SearchIndexBenchmarkTests
             if (!candidatesByToken.TryGetValue(token, out var bucket))
                 continue;
             foreach (var index in bucket)
-                if (items[index].Kind == CatalogType.Tool)
+                if (items[index].Type == PrimitiveType.Tool)
                     candidates.Add(index);
         }
 
@@ -278,7 +278,7 @@ public sealed class SearchIndexBenchmarkTests
             .Where(candidate => candidate.Score > 0 && candidate.Coverage >= SearchPolicy.MinimumCoverage)
             .OrderByDescending(candidate => candidate.Coverage)
             .ThenByDescending(candidate => candidate.Score)
-            .ThenBy(candidate => candidate.Item.Kind)
+            .ThenBy(candidate => candidate.Item.Type)
             .ThenBy(candidate => candidate.Item.Target, StringComparer.OrdinalIgnoreCase)
             .ThenBy(candidate => candidate.Item.ProcessId)
             .ThenBy(candidate => candidate.Index)
@@ -291,21 +291,21 @@ public sealed class SearchIndexBenchmarkTests
         CatalogItem[] items,
         Dictionary<string, List<int>> candidatesByToken,
         string query,
-        CatalogType kind)
+        PrimitiveType kind)
     {
         var candidates = new HashSet<int>();
         foreach (var token in SearchTokenizer.Distinct(SearchTokenizer.Tokenize(query)))
             if (candidatesByToken.TryGetValue(token, out var bucket))
                 foreach (var index in bucket)
-                    if (items[index].Kind == kind)
+                    if (items[index].Type == kind)
                         candidates.Add(index);
         return candidates.Count;
     }
 
-    private static void RunIndexedBatch(ProcessCatalogs catalogs)
+    private static void RunIndexedBatch(Catalogs catalogs)
     {
         for (var index = 0; index < QueryCountPerSample; index++)
-            catalogs.Search(Queries[index % Queries.Length], [CatalogType.Tool], limit: ResultLimit);
+            catalogs.Search(Queries[index % Queries.Length], [PrimitiveType.Tool], limit: ResultLimit);
     }
 
     private static void RunFullSortBatch(

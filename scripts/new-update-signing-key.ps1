@@ -3,7 +3,7 @@
     Creates the ECDSA P-256 key pair that signs the update feeds (0051, 0054).
 
 .DESCRIPTION
-    Writes the public key to Update:PublicKey in source/DevTools.Daemon/appsettings.json.
+    Writes the public key to Update:PublicKey in source/DevTools.Daemon.Core/appsettings.json.
     Stores the private key in the secret UPDATE_SIGNING_KEY of the GitHub environment 'release',
     so only the approved release job can read it. Removes a repository secret with the same name.
     GitHub never shows a secret value again. Use -BackupPath to write one copy of the private key,
@@ -22,7 +22,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $secretName = 'UPDATE_SIGNING_KEY'
-$settingsPath = Join-Path $PSScriptRoot '..\source\DevTools.Daemon\appsettings.json'
+$settingsPath = Join-Path $PSScriptRoot '..\source\DevTools.Daemon.Core\appsettings.json'
 $settings = Get-Content $settingsPath -Raw | ConvertFrom-Json
 
 if ($settings.Update.PublicKey -and -not $Force) {

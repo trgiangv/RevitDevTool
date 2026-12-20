@@ -82,7 +82,7 @@ See [`platform-boundaries.md`](platform-boundaries.md).
 | Layer | Status | Notes |
 |-------|--------|-------|
 | SDK types on wire | ✅ | `InputRequiredResult`, `InputRequiredException` |
-| Daemon → host single round-trip | ✅ | `CallToolPassthroughAsync` (≈ python `allow_input_required`) |
+| Daemon → host call | ✅ | `HostSession.CallToolAsync` sends through public `McpClient.SendRequestAsync` and keeps the result as JSON |
 | Daemon → external client forward | ✅ | `InvokeTool` + `InvokeState` (`DevTools.Daemon/Mcp/Tools/`) |
 | Mock tests (daemon hop) | ✅ | `InvokeDynamicSdkHarnessTests` T-D-* |
 | ALC create-time `IsAugmentedWith` bind | ✅ | Local mirror of SDK four augmented types |
@@ -106,7 +106,7 @@ Detail + test matrix: [`2026-08-02-mrtr-implementation.md`](../../plans/complete
 | Resource templates | ✅ | `revit://element/{elementId}`, schedule preview |
 | Template read via `invoke_dynamic` | ✅ | `arguments` + batch `reads[]` |
 | `UriTemplate` from catalog metadata | ✅ | `DotnetMcpCatalogCreateOptions` |
-| Resource `listChanged` | ✅ | `HostConnections` catalog refresh on host `list_changed` |
+| Resource `listChanged` | ✅ | `HostSessions` catalog refresh on host `list_changed` |
 
 ---
 
@@ -115,7 +115,6 @@ Detail + test matrix: [`2026-08-02-mrtr-implementation.md`](../../plans/complete
 | Pattern | Why |
 |---------|-----|
 | Opaque `id` (`CatalogId` / `dci2.*`) | Daemon-local locator; external surface stays two dynamic tools |
-| `CallToolPassthroughAsync` | Avoid client auto-MRTR on daemon→host hop (`McpClientPassthrough`) |
 | `ResultBridge` | Toolset protocol result, written as JSON by the toolset SDK → host `CallToolResult` |
 | `InvokeState` | Embed locator `id` in daemon `requestState` on MRTR plumbing hops |
 | Toolset ships MCP SDK | Toolset carries its own SDK (merged or sibling); results cross `ResultBridge` via `ToolsetProtocolJson` ([0019](../../decisions/0019-ilrepack-and-polyfill-isolated-alc.md) S1) |

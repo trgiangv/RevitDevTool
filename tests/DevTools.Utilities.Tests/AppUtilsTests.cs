@@ -47,6 +47,16 @@ public sealed class AppUtilsTests
     }
 
     [TestMethod]
+    public void GetMcpExePath_sits_beside_the_daemon()
+    {
+        var daemon = Path.GetDirectoryName(AppUtils.GetDaemonExePath());
+        var mcp = AppUtils.GetMcpExePath();
+
+        Assert.EndsWith("DevTools.Mcp.exe", mcp, StringComparison.OrdinalIgnoreCase);
+        Assert.AreEqual(daemon, Path.GetDirectoryName(mcp));
+    }
+
+    [TestMethod]
     [DataRow(null)]
     [DataRow("")]
     [DataRow("   ")]

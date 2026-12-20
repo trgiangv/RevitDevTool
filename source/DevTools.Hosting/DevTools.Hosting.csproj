@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
+        <EnableNativeAot Condition="'$(TargetFramework)' == 'net10.0-windows'">true</EnableNativeAot>
         <TargetFrameworks>net48;net8.0-windows;net10.0-windows</TargetFrameworks>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     </PropertyGroup>

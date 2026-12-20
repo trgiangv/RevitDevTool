@@ -118,7 +118,7 @@ public sealed class McpPipeServer(
             await DropClosedSessionsAsync().ConfigureAwait(false);
             try
             {
-                var pipe = NamedPipes.Open(_pipeName!);
+                var pipe = NamedPipes.Open(_pipeName!, NamedPipeServerStream.MaxAllowedServerInstances);
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
                 StartSession(pipe, ct);
             }

@@ -101,7 +101,7 @@ public sealed class ReleaseRulesTests
 
     [TestMethod]
     [DataRow("source/DevTools.Execution/External/Testing/PytestProtocol.cs", "public static ProtocolRange Range { get; } = new(CurrentVersion, MinVersion);", true)]
-    [DataRow("source/DevTools.Daemon/Tunnel/GatewayMessages.cs", "new(AppVersion.Current, new ProtocolRange(1, 1));", true)]
+    [DataRow("source/DevTools.Daemon.Core/Tunnel/GatewayMessages.cs", "new(AppVersion.Current, new ProtocolRange(1, 1));", true)]
     [DataRow("props/TestingRuntime.props", "", true)]
     [DataRow("source/DevTools.Ipc/BridgePipeConnection.cs", "private readonly SemaphoreSlim _writeLock = new(1, 1);", false)]
     public void Contract_file_is_detected(string path, string content, bool contract)

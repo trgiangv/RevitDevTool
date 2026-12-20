@@ -1,4 +1,4 @@
-using DevTools.Daemon;
+using DevTools.Mcp.Engine;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DevTools.Mcp.Client.Tests;
@@ -7,13 +7,15 @@ namespace DevTools.Mcp.Client.Tests;
 public sealed class McpServicesExtensionsTests
 {
     [TestMethod]
-    public void AddMcp_RegistersHostConnectionsScannerAndEngine()
+    public async Task AddMcp_RegistersHostSessionsScannerAndEngine()
     {
-        using var host = AppHostBuilder.CreateStdioHostForTests();
-        var provider = host.Services;
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddMcp();
+        await using var provider = services.BuildServiceProvider();
 
         Assert.IsInstanceOfType<McpPipeScanner>(provider.GetRequiredService<IMcpPipeScanner>());
-        Assert.IsInstanceOfType<HostConnections>(provider.GetRequiredService<HostConnections>());
-        Assert.IsNotNull(provider.GetRequiredService<IHostConnections>());
+        Assert.IsInstanceOfType<HostSessions>(provider.GetRequiredService<HostSessions>());
+        Assert.IsNotNull(provider.GetRequiredService<IHostSessions>());
     }
 }

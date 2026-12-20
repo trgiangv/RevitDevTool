@@ -10,6 +10,8 @@ Built on [0053](0053-velopack-for-daemon-distribution.md). Replaces the
 shared-payload rules that were in 0048 and 0049. An earlier draft of this ADR
 had a custom swap and health handshake; Velopack now does the swap.
 
+Amended by [0083](0083-daemon-and-mcp-stdio-native-aot.md) (2026-12-20): there is no `--stdio` apply gate. Before every apply the Daemon sets a named event, waits up to 5 s for `DevTools.Mcp` processes of the install to exit, then applies.
+
 ## Context
 
 The update engine (`DevTools.Update`, 0048) is part of the Daemon package that
