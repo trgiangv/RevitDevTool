@@ -296,6 +296,44 @@ public sealed class NetfxClosureBindTests
                 .Invoke(null, null);
     }
 
+    [TestMethod]
+    public void Later_session_serves_a_closure_file_an_earlier_session_bound()
+    {
+        using var directory = new TemporaryDirectory();
+        var library = UniqueLibraryName();
+        var middle = "Middle" + library;
+        var libraryPath = Path.Combine(directory.Path, library + ".dll");
+        var middlePath = Path.Combine(directory.Path, middle + ".dll");
+        var entryPath = Path.Combine(directory.Path, "Entry" + library + ".dll");
+        Emit(libraryPath, library, "1.0.0.0", LibrarySource("1.0.0.0"));
+        Emit(middlePath, middle, "1.0.0.0",
+            "namespace Middle { public static class Middle { public static string Name() => \"middle\"; public static string Version() => Library.Library.Version(); } }",
+            libraryPath);
+        Emit(entryPath, "Entry" + library, "1.0.0.0",
+            "namespace Fixture { public static class Entry { public static string Touch() => Middle.Middle.Name(); public static string Value() => Middle.Middle.Version(); } }",
+            middlePath);
+
+        AssemblyIsolationPlan Plan() => AssemblyIsolationPlan.Create(entryPath)
+            .WithKind(AssemblyIsolationKind.Isolated)
+            .WithDistinctFileIdentity()
+            .AddManagedSource(new ManifestAssemblySource(
+                [new AssemblyCandidate(middlePath, directory.Path), new AssemblyCandidate(libraryPath, directory.Path)],
+                bindsAnyVersion: true));
+
+        using (var first = AssemblyIsolationSession.Create(Plan()))
+        {
+            Assert.AreEqual("middle", Call(first.LoadEntryAssembly(), "Touch"));
+        }
+
+        using var second = AssemblyIsolationSession.Create(Plan());
+        Assert.AreEqual("1.0.0.0", Call(second.LoadEntryAssembly(), "Value"));
+
+        static object? Call(Assembly assembly, string method) =>
+            assembly.GetType("Fixture.Entry", throwOnError: true)!
+                .GetMethod(method, BindingFlags.Public | BindingFlags.Static)!
+                .Invoke(null, null);
+    }
+
     static string UniqueLibraryName() => $"VersionedLibrary{Guid.NewGuid():N}";
 
     static string WriteEntryCompiledAgainstLibrary(string directory, string library, string compiledAgainst, string listed)

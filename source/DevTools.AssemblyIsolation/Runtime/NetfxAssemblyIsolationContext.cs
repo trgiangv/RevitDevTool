@@ -120,7 +120,23 @@ internal sealed class NetfxAssemblyIsolationContext : IDisposable
             return true;
 
         return requestingAssembly is not null
-            && (_ownedAssemblies.Contains(requestingAssembly) || _plan.UsesClosure(requestingAssembly));
+            && (_ownedAssemblies.Contains(requestingAssembly) || _plan.UsesClosure(requestingAssembly) || IsClosureFile(requestingAssembly));
+    }
+
+    private bool IsClosureFile(Assembly assembly)
+    {
+        if (assembly.IsDynamic || string.IsNullOrEmpty(assembly.Location))
+            return false;
+
+        var path = Path.GetFullPath(assembly.Location);
+        if (_loadedByPath.ContainsKey(path))
+            return true;
+
+        var identity = assembly.GetName();
+        return _plan.ManagedSources.OfType<ManifestAssemblySource>()
+            .Select(source => source.Resolve(identity))
+            .Any(candidate => candidate is not null
+                && string.Equals(Path.GetFullPath(candidate.Path), path, StringComparison.OrdinalIgnoreCase));
     }
 
     private Assembly LoadManaged(string path)
