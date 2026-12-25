@@ -42,6 +42,7 @@ public sealed class PytestRequestHandlerPrepareTests
                 "prepare-fail",
                 PytestBridgeMethods.TestsRun,
                 payload,
+                (_, _) => { },
                 TestContext.CancellationToken);
 
             Assert.IsFalse(response.IsError);

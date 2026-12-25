@@ -39,6 +39,7 @@ public sealed class PytestRequestHandlerRunTests
                 "req-1",
                 PytestBridgeMethods.TestsRun,
                 JsonSerializer.SerializeToElement(payload),
+                (_, _) => { },
                 TestContext.CancellationToken);
 
             Assert.IsFalse(response.IsError);
@@ -61,16 +62,12 @@ public sealed class PytestRequestHandlerRunTests
         var handler = new PytestRequestHandler(
             ExecutionTestHelpers.InlineHostContext(),
             new PytestDependencyService(initializer),
-            new PytestExecutionService(initializer))
-        {
-            NotificationSender = (_, _) => { },
-        };
+            new PytestExecutionService(initializer));
 
         var workspace = ExecutionTestHelpers.CreateTempDirectory("pytest-handler-progress");
         var testsDir = Path.Combine(workspace, "tests");
         Directory.CreateDirectory(testsDir);
         var notifications = 0;
-        handler.NotificationSender = (_, _) => notifications++;
 
         var payload = new
         {
@@ -86,6 +83,7 @@ public sealed class PytestRequestHandlerRunTests
                 "req-2",
                 PytestBridgeMethods.TestsRun,
                 JsonSerializer.SerializeToElement(payload),
+                (_, _) => notifications++,
                 TestContext.CancellationToken);
 
             Assert.IsTrue(notifications >= 0);

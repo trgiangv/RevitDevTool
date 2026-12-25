@@ -54,6 +54,7 @@ source/DevTools.Ipc/
   NamedPipes.cs              create the server, current-user ACL
   HostPipeName.cs            test pipe and MCP pipe names
   BridgePipeConnection.cs    length-prefix frames for the test pipe
+  OutgoingFrames.cs          one ordered send queue per connection
   BridgeMessage.cs           test-pipe message type
   IBridgeRequestHandler.cs   test-pipe method hook
 
@@ -110,7 +111,14 @@ work while the host thread is in a breakpoint.
 | Test pipe | Pytest and the test runner connect with the Daemon stopped. Length-prefix frames are not JSON-RPC. |
 | Daemon control pipe | Different process. One tray, not one per host PID. The host cannot show that window. |
 
-`SendNotification` can write to every test-pipe connection. Each message
-format keeps its own `JsonSerializerContext`.
+A progress notification goes only to the connection whose request is
+running: `IBridgeRequestHandler.HandleAsync` receives the sender for that
+request. Each connection has one send queue and one writer, so
+notifications arrive before the response, and a client that does not read
+delays no other client. Queuing does not block the host thread. A
+connection with more than 64 MiB unsent is closed with one warning, which
+cancels its run like any disconnect.
+
+Each message format keeps its own `JsonSerializerContext`.
 
 Policy: [0043](../../decisions/0043-ipc-shared-infrastructure-separate-protocols.md).

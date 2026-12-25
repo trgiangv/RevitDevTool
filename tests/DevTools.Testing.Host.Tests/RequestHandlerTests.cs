@@ -186,6 +186,7 @@ public sealed class RequestHandlerTests
             JsonSerializer.SerializeToElement(
                 CreateRunRequest(),
                 TestingJsonContext.Default.TestRunRequest),
+            (_, _) => { },
             cts.Token);
 
         Assert.IsTrue(cancelled.IsError);
@@ -211,6 +212,7 @@ public sealed class RequestHandlerTests
         var first = handler.HandleRunAsync(
             "1",
             RunParams(),
+            (_, _) => { },
             async run =>
             {
                 queued.SetResult(run);
@@ -239,10 +241,12 @@ public sealed class RequestHandlerTests
     {
         var handler = CreateHandler(out _);
         var kinds = new List<string>();
-        handler.NotificationSender = (_, payload) =>
-            kinds.Add(payload!.Value.Deserialize(TestingJsonContext.Default.TestEvent)!.Kind);
-
-        var run = await Handle(handler, "1", TestingProtocol.Run, RunParams());
+        var run = await handler.HandleAsync(
+            "1",
+            TestingProtocol.Run,
+            RunParams(),
+            (_, payload) => kinds.Add(payload!.Value.Deserialize(TestingJsonContext.Default.TestEvent)!.Kind),
+            CancellationToken.None);
 
         Assert.IsFalse(run.IsError);
         Assert.AreEqual(TestEventKinds.Started, kinds.First());
@@ -294,5 +298,5 @@ public sealed class RequestHandlerTests
         string requestId,
         string method,
         JsonElement? @params) =>
-        handler.HandleAsync(requestId, method, @params, CancellationToken.None);
+        handler.HandleAsync(requestId, method, @params, (_, _) => { }, CancellationToken.None);
 }

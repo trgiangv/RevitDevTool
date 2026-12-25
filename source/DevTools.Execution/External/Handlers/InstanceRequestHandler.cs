@@ -12,6 +12,7 @@ public sealed class InstanceRequestHandler(IHostAppInfo hostInfo) : IBridgeReque
         string requestId,
         string method,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         CancellationToken ct = default)
     {
         return Task.FromResult(!string.Equals(method, IpcBridgeMethods.HostInfo, StringComparison.OrdinalIgnoreCase)

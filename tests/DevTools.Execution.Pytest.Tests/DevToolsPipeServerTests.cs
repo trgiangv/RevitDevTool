@@ -169,7 +169,12 @@ public sealed class DevToolsPipeServerTests
 
         public IReadOnlyCollection<string> SupportedMethods { get; } = [Method];
 
-        public Task<BridgeMessage> HandleAsync(string requestId, string method, JsonElement? @params, CancellationToken ct = default) =>
+        public Task<BridgeMessage> HandleAsync(
+            string requestId,
+            string method,
+            JsonElement? @params,
+            Action<string, JsonElement?> notify,
+            CancellationToken ct = default) =>
             Task.FromResult(BridgeMessage.Response(
                 requestId,
                 JsonSerializer.SerializeToElement(new string('x', BridgePipeConnection.MaxFrameBytes + 1))));

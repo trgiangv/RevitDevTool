@@ -13,7 +13,7 @@ public sealed class PipeServerCoverageTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public async Task DevToolsPipeServer_StartAsync_WiresNotificationPublisher()
+    public async Task DevToolsPipeServer_Handler_NotifiesTheRequester()
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(15));
@@ -90,18 +90,21 @@ public sealed class PipeServerCoverageTests
         public int ProcessId => Environment.ProcessId;
     }
 
-    private sealed class NotificationPingHandler : IBridgeRequestHandler, IBridgeNotificationPublisher
+    private sealed class NotificationPingHandler : IBridgeRequestHandler
     {
         public const string PingMethod = "tests/ping";
         public const string ProgressMethod = "notifications/tests/progress";
 
         public IReadOnlyCollection<string> SupportedMethods => [PingMethod];
 
-        public Action<string, JsonElement?>? NotificationSender { get; set; }
-
-        public Task<BridgeMessage> HandleAsync(string id, string method, JsonElement? parameters, CancellationToken cancellationToken)
+        public Task<BridgeMessage> HandleAsync(
+            string id,
+            string method,
+            JsonElement? parameters,
+            Action<string, JsonElement?> notify,
+            CancellationToken cancellationToken)
         {
-            NotificationSender?.Invoke(ProgressMethod, null);
+            notify(ProgressMethod, null);
             return Task.FromResult(BridgeMessage.Response(id, JsonSerializer.SerializeToElement(new { ok = true })));
         }
     }

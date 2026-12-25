@@ -4,22 +4,34 @@ namespace DevTools.Ipc;
 
 /// <summary>
 /// Bidirectional length-prefixed JSON framing over a raw stream.
-/// Thread-safe writes via SemaphoreSlim. Single read loop dispatches to <see cref="MessageReceived"/>.
+/// Thread-safe writes through one ordered queue. Single read loop dispatches to <see cref="MessageReceived"/>.
 /// Message format: [4-byte little-endian body length][UTF-8 JSON body]
 /// <see cref="MaxFrameBytes"/> stops a bad header from allocating without a limit.
 /// </summary>
-public sealed class BridgePipeConnection(Stream stream) : IDisposable
+public sealed class BridgePipeConnection : IDisposable
 {
     public const int MaxFrameBytes = 16 * 1024 * 1024;
 
-    private readonly Stream _stream = stream ?? throw new ArgumentNullException(nameof(stream));
-    private readonly SemaphoreSlim _writeLock = new(1, 1);
+    /// <summary>Unsent bytes one connection holds before it gives up on the peer.</summary>
+    public const long MaxPendingBytes = 64 * 1024 * 1024;
+
+    private readonly Stream _stream;
     private readonly CancellationTokenSource _cts = new();
-    private bool _disposed;
+    private readonly OutgoingFrames _outgoing;
+    private int _disposed;
+
+    public BridgePipeConnection(Stream stream)
+    {
+        _stream = stream ?? throw new ArgumentNullException(nameof(stream));
+        _outgoing = new OutgoingFrames(_stream, reason => SendFault?.Invoke(reason), _cts.Token);
+    }
 
     public event Action<BridgeMessage>? MessageReceived;
     public event Action<string>? FrameFault;
     public event Action? Disconnected;
+
+    /// <summary>Raised once when nothing more can be sent: a failed write or a full queue.</summary>
+    public event Action<string>? SendFault;
 
     public Task ReadTask { get; private set; } = Task.CompletedTask;
 
@@ -27,26 +39,28 @@ public sealed class BridgePipeConnection(Stream stream) : IDisposable
 
     public void StartReadLoop() => ReadTask = ReadLoopAsync();
 
+    /// <summary>Queues <paramref name="message"/> and completes when the stream has taken it.</summary>
     public async Task WriteAsync(BridgeMessage message, CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        ct.ThrowIfCancellationRequested();
+
+        var sent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _outgoing.Add(new OutgoingFrames.Frame(Serialize(message), sent));
+        using (ct.Register(() => sent.TrySetCanceled(ct)))
+            await sent.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Queues <paramref name="message"/> without waiting for the peer. A message for a closed
+    /// connection is discarded; <see cref="SendFault"/> or <see cref="Disconnected"/> reports why.
+    /// </summary>
+    public void Post(BridgeMessage message) => _outgoing.Add(new OutgoingFrames.Frame(Serialize(message)));
+
+    private static byte[] Serialize(BridgeMessage message)
+    {
         var body = JsonSerializer.SerializeToUtf8Bytes(message, IpcJsonContext.Default.BridgeMessage);
-        if (body.Length > MaxFrameBytes)
-            throw new BridgeFrameTooLargeException(body.Length);
-
-        var header = BitConverter.GetBytes(body.Length);
-
-        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            await _stream.WriteAsync(header.AsMemory(0, 4), ct).ConfigureAwait(false);
-            await _stream.WriteAsync(body.AsMemory(), ct).ConfigureAwait(false);
-            await _stream.FlushAsync(ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
+        return body.Length > MaxFrameBytes ? throw new BridgeFrameTooLargeException(body.Length) : body;
     }
 
     private async Task ReadLoopAsync()
@@ -137,11 +151,10 @@ public sealed class BridgePipeConnection(Stream stream) : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        _outgoing.Close();
         _cts.Cancel();
         _cts.Dispose();
-        _writeLock.Dispose();
         _stream.Dispose();
     }
 

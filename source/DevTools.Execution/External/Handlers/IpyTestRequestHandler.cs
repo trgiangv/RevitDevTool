@@ -19,6 +19,7 @@ public sealed class IpyTestRequestHandler(
         string requestId,
         string method,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         CancellationToken ct = default)
     {
         return string.Equals(method, PytestBridgeMethods.IpyTestsRun, StringComparison.OrdinalIgnoreCase)

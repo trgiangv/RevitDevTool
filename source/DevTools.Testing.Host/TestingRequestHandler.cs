@@ -17,15 +17,13 @@ public sealed class TestingRequestHandler(
     TestingProviderRegistry registry,
     string host,
     string hostVersion,
-    ITelemetry? telemetry = null) : IBridgeRequestHandler, IBridgeNotificationPublisher
+    ITelemetry? telemetry = null) : IBridgeRequestHandler
 {
     private readonly ITelemetry _telemetry = telemetry ?? new NoOpTelemetry();
     private readonly TestingProviderRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly string _host = host ?? throw new ArgumentNullException(nameof(host));
     private readonly string _hostVersion = hostVersion ?? throw new ArgumentNullException(nameof(hostVersion));
     private int _isBusy;
-
-    public Action<string, JsonElement?>? NotificationSender { get; set; }
 
     public IReadOnlyCollection<string> SupportedMethods { get; } =
     [
@@ -37,13 +35,14 @@ public sealed class TestingRequestHandler(
         string requestId,
         string method,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         CancellationToken ct = default)
     {
         if (string.Equals(method, TestingProtocol.Hello, StringComparison.OrdinalIgnoreCase))
             return Task.FromResult(HandleHello(requestId, @params));
 
         if (string.Equals(method, TestingProtocol.Run, StringComparison.OrdinalIgnoreCase))
-            return HandleRunAsync(requestId, @params, run => Task.FromResult(run()), ct);
+            return HandleRunAsync(requestId, @params, notify, run => Task.FromResult(run()), ct);
 
         return Task.FromResult(BridgeMessage.Error(
             requestId,
@@ -94,6 +93,7 @@ public sealed class TestingRequestHandler(
     internal Task<BridgeMessage> HandleRunAsync(
         string requestId,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         Func<Func<BridgeMessage>, Task<BridgeMessage>> dispatch,
         CancellationToken cancellationToken)
     {
@@ -106,7 +106,7 @@ public sealed class TestingRequestHandler(
         {
             try
             {
-                return await dispatch(() => HandleRun(requestId, @params, cancellationToken)).ConfigureAwait(false);
+                return await dispatch(() => HandleRun(requestId, @params, notify, cancellationToken)).ConfigureAwait(false);
             }
             finally
             {
@@ -118,6 +118,7 @@ public sealed class TestingRequestHandler(
     private BridgeMessage HandleRun(
         string requestId,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         CancellationToken cancellationToken)
     {
         if (!TryReadRun(@params, out var request, out var error))
@@ -126,7 +127,7 @@ public sealed class TestingRequestHandler(
         if (!TryGetProvider(request, requestId, out var provider, out var invalid))
             return invalid!;
 
-        return RunProvider(request, provider, requestId, cancellationToken);
+        return RunProvider(request, provider, requestId, notify, cancellationToken);
     }
 
     private bool TryGetProvider(
@@ -153,12 +154,13 @@ public sealed class TestingRequestHandler(
         TestRunRequest request,
         ITestFrameworkProvider provider,
         string requestId,
+        Action<string, JsonElement?> notify,
         CancellationToken cancellationToken)
     {
         using var operation = _telemetry.StartOperation(TelemetryKeys.Operation.Test, request.FrameworkId.ToString());
         try
         {
-            var sink = new HandlerEventSink(this);
+            var sink = new HandlerEventSink(notify);
             sink.Publish(new TestEvent(request.RunId, TestEventKinds.Started, null, null, null));
             var response = provider.Run(request, sink, cancellationToken);
             if (!response.Cancelled)
@@ -252,13 +254,11 @@ public sealed class TestingRequestHandler(
     private static BridgeMessage Invalid(string requestId, string error) =>
         BridgeMessage.Error(requestId, TestingErrorCodes.InvalidRequest, error);
 
-    private sealed class HandlerEventSink(TestingRequestHandler owner) : ITestEventSink
+    private sealed class HandlerEventSink(Action<string, JsonElement?> notify) : ITestEventSink
     {
         public void Publish(TestEvent testingEvent)
         {
-            var sender = owner.NotificationSender;
-
-            sender?.Invoke(
+            notify(
                 TestingProtocol.Progress,
                 JsonSerializer.SerializeToElement(testingEvent, TestingJsonContext.Default.TestEvent));
         }

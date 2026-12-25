@@ -16,7 +16,7 @@ public sealed class IpyTestRequestHandlerTests
     {
         var handler = new IpyTestRequestHandler(null!);
 
-        var response = await handler.HandleAsync("1", "tests/run", null, TestContext.CancellationToken);
+        var response = await handler.HandleAsync("1", "tests/run", null, (_, _) => { }, TestContext.CancellationToken);
 
         Assert.IsTrue(response.IsError);
         Assert.AreEqual(IpcErrorCodes.MethodNotFound, response.ErrorDetail?.Code);
@@ -29,7 +29,7 @@ public sealed class IpyTestRequestHandlerTests
         var handler = new IpyTestRequestHandler(null!);
         var json = JsonSerializer.SerializeToElement(new { workspace_root = "C:\\ws" });
 
-        var response = await handler.HandleAsync("2", PytestBridgeMethods.IpyTestsRun, json, TestContext.CancellationToken);
+        var response = await handler.HandleAsync("2", PytestBridgeMethods.IpyTestsRun, json, (_, _) => { }, TestContext.CancellationToken);
 
         Assert.IsFalse(response.IsError);
         Assert.IsNotNull(response.Result);

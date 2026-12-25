@@ -27,7 +27,7 @@ public sealed class MarshaledTestRequestHandlerTests
             new TestHelloRequest(provider.FrameworkId, TestingProtocol.Sender),
             TestingJsonContext.Default.TestHelloRequest);
         var helloResponse = await handler.HandleAsync(
-            "hello", TestingProtocol.Hello, hello, TestContext.CancellationToken);
+            "hello", TestingProtocol.Hello, hello, (_, _) => { }, TestContext.CancellationToken);
         Assert.IsFalse(helloResponse.IsError);
         Assert.AreEqual(0, executor.ExecutionCount);
 
@@ -40,7 +40,7 @@ public sealed class MarshaledTestRequestHandlerTests
                 TestSelection.FromTestIds(["opaque-id"])),
             TestingJsonContext.Default.TestRunRequest);
         var runResponse = await handler.HandleAsync(
-            "run", TestingProtocol.Run, run, TestContext.CancellationToken);
+            "run", TestingProtocol.Run, run, (_, _) => { }, TestContext.CancellationToken);
 
         Assert.IsFalse(runResponse.IsError);
         Assert.AreEqual(1, executor.ExecutionCount);

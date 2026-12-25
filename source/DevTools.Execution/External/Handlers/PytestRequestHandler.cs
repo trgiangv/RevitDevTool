@@ -11,11 +11,9 @@ public sealed class PytestRequestHandler(
     IHostContextExecutor hostContext,
     PytestDependencyService dependencyService,
     PytestExecutionService executionService,
-    ITelemetry? telemetry = null) : IBridgeRequestHandler, IBridgeNotificationPublisher
+    ITelemetry? telemetry = null) : IBridgeRequestHandler
 {
     private readonly ITelemetry _telemetry = telemetry ?? new NoOpTelemetry();
-
-    public Action<string, JsonElement?>? NotificationSender { get; set; }
 
     public IReadOnlyCollection<string> SupportedMethods { get; } =
     [
@@ -26,15 +24,19 @@ public sealed class PytestRequestHandler(
         string requestId,
         string method,
         JsonElement? @params,
+        Action<string, JsonElement?> notify,
         CancellationToken ct = default)
     {
         return string.Equals(method, PytestBridgeMethods.TestsRun, StringComparison.OrdinalIgnoreCase)
-            ? HandleRunAsync(requestId, @params)
+            ? HandleRunAsync(requestId, @params, notify)
             : Task.FromResult(BridgeMessage.Error(requestId, IpcErrorCodes.MethodNotFound, $"Unknown method: {method}"));
 
     }
 
-    private async Task<BridgeMessage> HandleRunAsync(string id, JsonElement? @params)
+    private async Task<BridgeMessage> HandleRunAsync(
+        string id,
+        JsonElement? @params,
+        Action<string, JsonElement?> notify)
     {
         using var operation = _telemetry.StartOperation(TelemetryKeys.Operation.Test, "pytest");
         if (!PytestExecutionService.TryParseRunRequest(@params, out var request, out var error))
@@ -62,7 +64,7 @@ public sealed class PytestRequestHandler(
         {
             ExecutionGuardContext.Mode = ExecutionGuardMode.Suppress;
             result = await hostContext
-                .ExecuteAsync(() => executionService.Run(request!, CreateProgressCallback()))
+                .ExecuteAsync(() => executionService.Run(request!, CreateProgressCallback(notify)))
                 .ConfigureAwait(false);
             operation.Complete();
         }
@@ -76,14 +78,8 @@ public sealed class PytestRequestHandler(
         return BridgeMessage.Response(id, json);
     }
 
-    private Action<string>? CreateProgressCallback()
-    {
-        var sender = NotificationSender;
-        if (sender is null)
-            return null;
-
-        return resultJson => sender(
+    private static Action<string> CreateProgressCallback(Action<string, JsonElement?> notify) =>
+        resultJson => notify(
             PytestBridgeMethods.NotifyTestProgress,
             JsonSerializer.Deserialize<JsonElement>(resultJson));
-    }
 }

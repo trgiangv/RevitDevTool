@@ -8,7 +8,7 @@ using System.Text.Json;
 namespace DevTools.Testing.Host;
 
 /// <summary>Runs <c>testing/run</c> on the host context while leaving control messages on the pipe thread.</summary>
-public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler, IBridgeNotificationPublisher
+public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler
 {
     private readonly TestingRequestHandler _inner;
     private readonly IHostContextExecutor _hostContext;
@@ -27,17 +27,11 @@ public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler, IBridge
 
     public IReadOnlyCollection<string> SupportedMethods => _inner.SupportedMethods;
 
-    public Action<string, JsonElement?>? NotificationSender
-    {
-        get => _inner.NotificationSender;
-        set => _inner.NotificationSender = value;
-    }
-
     public Task<BridgeMessage> HandleAsync(string requestId, string method, JsonElement? @params,
-        CancellationToken ct = default) =>
+        Action<string, JsonElement?> notify, CancellationToken ct = default) =>
         string.Equals(method, TestingProtocol.Run, StringComparison.OrdinalIgnoreCase)
-            ? _inner.HandleRunAsync(requestId, @params, QueueOnHost, ct)
-            : _inner.HandleAsync(requestId, method, @params, ct);
+            ? _inner.HandleRunAsync(requestId, @params, notify, QueueOnHost, ct)
+            : _inner.HandleAsync(requestId, method, @params, notify, ct);
 
     /// <summary>
     /// The pipe-disconnect token reaches the run inside <paramref name="run"/>, never

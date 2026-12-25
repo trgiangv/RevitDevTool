@@ -108,13 +108,13 @@ public sealed class OutputRunTests
         var manifest = File.ReadAllText(workspace.ManifestPath);
         File.Delete(workspace.ManifestPath);
 
-        var stopped = await handler.HandleAsync("1", TestingProtocol.Run, workspace.RunParams());
+        var stopped = await handler.HandleAsync("1", TestingProtocol.Run, workspace.RunParams(), (_, _) => { });
         Assert.IsTrue(stopped.IsError);
         Assert.AreEqual(TestingErrorCodes.ProtocolIncompatible, stopped.ErrorDetail!.Code);
 
         File.WriteAllText(workspace.ManifestPath, manifest);
 
-        var next = await handler.HandleAsync("2", TestingProtocol.Run, workspace.RunParams());
+        var next = await handler.HandleAsync("2", TestingProtocol.Run, workspace.RunParams(), (_, _) => { });
         Assert.IsFalse(next.IsError, next.ErrorDetail?.Message);
     }
 

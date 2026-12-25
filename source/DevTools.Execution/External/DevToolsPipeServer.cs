@@ -55,10 +55,6 @@ public sealed class DevToolsPipeServer(
         if (_cts is not null) return Task.CompletedTask;
         _pipeName = HostPipeName.FormatTest(hostInfo.Host.ToString(), hostInfo.VersionNumber, Environment.ProcessId);
 
-        var notificationPublishers = handlers.OfType<IBridgeNotificationPublisher>().ToList();
-        foreach (var publisher in notificationPublishers)
-            publisher.NotificationSender = SendNotification;
-
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _acceptLoopTask = AcceptLoopAsync(_cts.Token);
 
@@ -153,6 +149,11 @@ public sealed class DevToolsPipeServer(
             logger.ZLogWarning($"Test pipe frame fault: {reason}");
             OnDisconnected(connectionId);
         };
+        conn.SendFault += reason =>
+        {
+            logger.ZLogWarning($"Test pipe send fault, closing the connection: {reason}");
+            OnDisconnected(connectionId);
+        };
         conn.Disconnected += () => OnDisconnected(connectionId);
         conn.StartReadLoop();
     }
@@ -187,7 +188,7 @@ public sealed class DevToolsPipeServer(
             BridgeMessage response;
             try
             {
-                response = await HandleRequestAsync(msg, requestCt).ConfigureAwait(false);
+                response = await HandleRequestAsync(entry.Connection, msg, requestCt).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (requestCt.IsCancellationRequested)
             {
@@ -245,44 +246,28 @@ public sealed class DevToolsPipeServer(
 
     internal const string OversizeResponseMessage = "The response is larger than the pipe limit of 16 MB.";
 
-    private async Task<BridgeMessage> HandleRequestAsync(BridgeMessage request, CancellationToken ct)
+    private async Task<BridgeMessage> HandleRequestAsync(
+        BridgePipeConnection connection,
+        BridgeMessage request,
+        CancellationToken ct)
     {
         var id = request.Id!;
         if (HandlerMap.TryGetValue(request.Method!, out var handler))
-            return await handler.HandleAsync(id, request.Method!, request.Params, ct).ConfigureAwait(false);
+            return await handler
+                .HandleAsync(id, request.Method!, request.Params, (method, data) => Notify(connection, method, data), ct)
+                .ConfigureAwait(false);
         return BridgeMessage.Error(id, IpcErrorCodes.MethodNotFound, $"Unknown method: {request.Method}");
     }
 
-    private void SendNotification(string method, JsonElement? data = null)
-    {
-        var sending = SendNotificationAsync(method, data);
-        if (sending.Exception is { } sendingException)
-            logger.ZLogWarning(sendingException, $"Test pipe notification failed");
-    }
-
-    private async Task SendNotificationAsync(string method, JsonElement? data = null)
+    private void Notify(BridgePipeConnection connection, string method, JsonElement? data)
     {
         try
         {
-            if (_connections.IsEmpty) return;
-
-            var notification = BridgeMessage.Notification(method, data);
-
-            foreach (var entry in _connections.Values)
-            {
-                try
-                {
-                    await entry.Connection.WriteAsync(notification).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    logger.ZLogWarning($"Notification '{method}' failed: {ex.Message}");
-                }
-            }
+            connection.Post(BridgeMessage.Notification(method, data));
         }
         catch (Exception ex)
         {
-            logger.ZLogError($"Unhandled error in SendNotification: {ex}");
+            logger.ZLogWarning($"Notification '{method}' failed: {ex.Message}");
         }
     }
 
