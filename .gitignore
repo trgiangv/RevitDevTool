@@ -43,6 +43,7 @@ superpowers/
 .cocoindex_code/
 .cursor/hooks-state/
 .artifacts/
+.modularpipelines/
 .tmp/
 .junie/
 

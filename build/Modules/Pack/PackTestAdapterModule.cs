@@ -1,9 +1,7 @@
 using Build.Pipeline;
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Modules;
 using Sourcy.DotNet;
 
 namespace Build.Modules;
@@ -16,25 +14,24 @@ namespace Build.Modules;
 ///     so a consumer restore never reuses an older extraction.
 /// </summary>
 [DependsOn<TestProductModule>(Optional = true)]
-[UsedImplicitly]
 public sealed class PackTestAdapterModule(BuildRun run) : Module<string>
 {
     private const string PackageId = "RevitDevTool.TestAdapter";
 
-    protected override async Task<string?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<string> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var adapterProject = Projects.DevTools_TestAdapter.FullName;
         var version = run.Version.Version;
         var outputDir = Directory.CreateDirectory(run.Output).FullName;
         foreach (var stale in Directory.GetFiles(outputDir, $"{PackageId}.*.nupkg")) File.Delete(stale);
 
-        await context.DotNet().Restore(new DotNetRestoreOptions
+        await context.Tools.DotNet.RestoreAsync(new DotNetRestoreOptions
         {
             ProjectSolution = adapterProject,
             Properties = [("Version", version)]
         }, cancellationToken: cancellationToken);
 
-        await context.DotNet().Pack(new DotNetPackOptions
+        await context.Tools.DotNet.PackAsync(new DotNetPackOptions
         {
             ProjectSolution = adapterProject,
             Configuration = "Release",

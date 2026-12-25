@@ -1,10 +1,10 @@
 using Build.Modules;
 using Build.Options;
 using Build.Products;
+using Build.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ModularPipelines;
-using ModularPipelines.Extensions;
 
 namespace Build.Pipeline;
 
@@ -14,57 +14,69 @@ namespace Build.Pipeline;
 /// </summary>
 public static class ProductPipeline
 {
-    public static async Task RunAsync(BuildRun run)
+    private const int KeptRuns = 10;
+
+    public static async Task RunAsync(BuildRun run) => await Create(run).RunAsync();
+
+    public static PipelineBuilder Create(BuildRun run)
     {
         var builder = ModularPipelines.Pipeline.CreateBuilder();
-        builder.Configuration.AddJsonFile("appsettings.json");
+        builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"));
         builder.Configuration.AddUserSecrets<BuildRun>();
         builder.Configuration.AddEnvironmentVariables();
 
         builder.Services.AddOptions<BundleOptions>().Bind(builder.Configuration.GetSection("Bundle"));
         builder.Services.AddOptions<UpdateOptions>().Bind(builder.Configuration.GetSection("Update"));
         builder.Services.AddSingleton(run);
-        AddModules(builder.Services, run);
-
-        await builder.Build().RunAsync();
+        builder.ConfigureOptions(options => options with
+        {
+            RunReport = options.RunReport with
+            {
+                HistoryRetention = KeptRuns,
+                PipelineIdentity = $"{run.Product.Name} {run.Stages} {run.HostVersion}".TrimEnd()
+            }
+        });
+        if (run.Product == Product.PyTest) builder.AddRequirement<PixiRequirement>();
+        AddModules(builder, run);
+        return builder;
     }
 
-    private static void AddModules(IServiceCollection services, BuildRun run)
+    private static void AddModules(PipelineBuilder builder, BuildRun run)
     {
         var product = run.Product;
-        if (run.Has(Stage.Compile) && product.IsDotNet) AddCompile(services, product);
-        if (run.Has(Stage.Test)) AddTests(services, product);
-        if (run.Has(Stage.Pack)) AddPack(services, product);
+        if (run.Has(Stage.Compile) && product.IsDotNet) AddCompile(builder, product);
+        if (run.Has(Stage.Test)) AddTests(builder, product);
+        if (run.Has(Stage.Pack)) AddPack(builder, product);
     }
 
-    private static void AddCompile(IServiceCollection services, Product product)
+    private static void AddCompile(PipelineBuilder builder, Product product)
     {
         if (product != Product.Addin)
         {
-            services.AddModule<CompileProductModule>();
+            builder.AddModule<CompileProductModule>();
             return;
         }
 
-        services.AddModule<ResolveConfigsModule>();
-        services.AddModule<CompileBaseModule>();
-        services.AddModule<CompileExpandModule>();
+        builder.AddModule<ResolveConfigsModule>();
+        builder.AddModule<CompileBaseModule>();
+        builder.AddModule<CompileExpandModule>();
     }
 
-    private static void AddTests(IServiceCollection services, Product product)
+    private static void AddTests(PipelineBuilder builder, Product product)
     {
-        if (product == Product.PyTest) services.AddModule<TestPyTestModule>();
-        else services.AddModule<TestProductModule>();
+        if (product == Product.PyTest) builder.AddModule<TestPyTestModule>();
+        else builder.AddModule<TestProductModule>();
     }
 
-    private static void AddPack(IServiceCollection services, Product product)
+    private static void AddPack(PipelineBuilder builder, Product product)
     {
-        if (product == Product.Daemon) services.AddModule<PackDaemonModule>();
-        if (product == Product.NetTest) services.AddModule<PackTestAdapterModule>();
-        if (product == Product.PyTest) services.AddModule<PackPyTestModule>();
+        if (product == Product.Daemon) builder.AddModule<PackDaemonModule>();
+        if (product == Product.NetTest) builder.AddModule<PackTestAdapterModule>();
+        if (product == Product.PyTest) builder.AddModule<PackPyTestModule>();
         if (product != Product.Addin) return;
 
-        services.AddModule<CreateBundleModule>();
-        services.AddModule<PackPayloadsModule>();
-        services.AddModule<GenerateUpdateManifestModule>();
+        builder.AddModule<CreateBundleModule>();
+        builder.AddModule<PackPayloadsModule>();
+        builder.AddModule<GenerateUpdateManifestModule>();
     }
 }

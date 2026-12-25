@@ -681,7 +681,7 @@ public sealed class AdapterArchitectureTests
         var module = File.ReadAllText(Path.Combine(
             RepositoryRoot, "build", "Modules", "Pack", "PackTestAdapterModule.cs"));
 
-        Assert.Contains("product == Product.NetTest) services.AddModule<PackTestAdapterModule>()", pipeline, StringComparison.Ordinal);
+        Assert.Contains("product == Product.NetTest) builder.AddModule<PackTestAdapterModule>()", pipeline, StringComparison.Ordinal);
         Assert.DoesNotContain("DependsOn<Compile", module, StringComparison.Ordinal);
         Assert.DoesNotContain("powershell", module, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Projects.DevTools_TestAdapter", module, StringComparison.Ordinal);

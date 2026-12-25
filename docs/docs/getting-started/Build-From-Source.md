@@ -15,7 +15,7 @@ The required .NET SDK is defined in `global.json`.
 Current requirement:
 
 ```text
-.NET SDK 10.0.0
+.NET SDK 11.0.100
 ```
 
 ## Build Matrix

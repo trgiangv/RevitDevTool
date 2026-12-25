@@ -44,7 +44,7 @@
         <PackageVersion Include="ZLogger.Scintilla" Version="0.1.1" />
         <!--Utilities-->
         <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0" />
-        <GlobalPackageReference Include="Polyfill" Version="12.0.0" />
+        <GlobalPackageReference Include="Polyfill" Version="12.1.0" />
         <PackageVersion Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
         <!-- Assembly -->
         <PackageVersion Include="Lokad.ILPack" Version="0.3.1" />
@@ -67,9 +67,8 @@
         <PackageVersion Include="ILRepack" Version="2.0.48" />
         <PackageVersion Include="Sourcy.DotNet" Version="1.1.1" />
         <PackageVersion Include="Shouldly" Version="4.3.0" />
-        <PackageVersion Include="ModularPipelines" Version="3.2.8" />
-        <PackageVersion Include="ModularPipelines.Git" Version="3.2.8" />
-        <PackageVersion Include="ModularPipelines.DotNet" Version="3.2.8" />
+        <PackageVersion Include="ModularPipelines" Version="4.2.1" />
+        <PackageVersion Include="ModularPipelines.DotNet" Version="4.2.1" />
         <PackageVersion Include="Microsoft.VisualStudio.SolutionPersistence" Version="1.0.52" />
         <PackageVersion Include="Microsoft.VisualStudio.Interop" Version="18.13.1091" />
         <!--FileIO-->

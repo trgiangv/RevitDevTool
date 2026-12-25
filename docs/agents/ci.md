@@ -68,6 +68,9 @@ all ──► result
 `Debug.Autodesk.2027` with `-m:1` (2.2 min, Autodesk configurations share one `obj` folder) and `Debug` (1.5 min),
 then 16 test projects one at a time (3.8 min). On push the `Autodesk <v>` plus bundle path takes about 8.5 min.
 
+Since 2026-12-25 `TestProductModule` runs 2 to 4 test projects at a time (half the cores). `test addin` on a 20-core
+machine went from 626 s to 211-227 s; the CI times above are from before that change.
+
 ## Diagnostics
 
 - A test past 5 minutes writes a hang dump; a failed job uploads `**/TestResults/*_hang.*` as `diagnostics-<job>`.

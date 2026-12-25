@@ -1,8 +1,7 @@
 using Build.Pipeline;
 using DevTools.Update.Autodesk;
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.Modules;
 using System.IO.Compression;
 
 namespace Build.Modules;
@@ -14,10 +13,9 @@ namespace Build.Modules;
 /// </summary>
 [DependsOn<CompileExpandModule>(Optional = true)]
 [DependsOn<TestProductModule>(Optional = true)]
-[UsedImplicitly]
 public sealed class CreateBundleModule(BuildRun run) : Module<string[]>
 {
-    protected override async Task<string[]?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<string[]> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var hostVersions = await ResolveConfigsModule.HostVersionsAsync(cancellationToken);
         var hostFolders = AddinHosts.Require(run.Root, hostVersions, run.Version.Version);

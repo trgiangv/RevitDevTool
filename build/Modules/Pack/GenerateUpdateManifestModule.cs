@@ -1,12 +1,11 @@
 using Build.Options;
 using Build.Pipeline;
-using Build.Releases;
 using Build.Products;
+using Build.Releases;
 using DevTools.Update.Releases;
 using Microsoft.Extensions.Options;
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.Modules;
 
 namespace Build.Modules;
 
@@ -16,13 +15,12 @@ namespace Build.Modules;
 /// </summary>
 /// <seealso href="../../docs/decisions/0046-per-year-release-payloads-and-update-manifest.md">0046</seealso>
 [DependsOn<PackPayloadsModule>]
-[UsedImplicitly]
 public sealed class GenerateUpdateManifestModule(
     BuildRun run,
     IOptions<BundleOptions> bundleOptions,
     IOptions<UpdateOptions> updateOptions) : Module<string>
 {
-    protected override async Task<string?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<string> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var payloadsResult = await context.GetModule<PackPayloadsModule>();
         var version = run.Version;
@@ -36,7 +34,7 @@ public sealed class GenerateUpdateManifestModule(
             NotesUrl = $"{bundleOptions.Value.VendorUrl?.TrimEnd('/')}/releases/tag/{version.Tag}",
             MinUpdaterVersion = VersionFile.ReadProperty(run.Root, run.Product.VersionFile, ReleaseRules.MinUpdaterProperty),
             IpcCompat = updateOptions.Value.IpcCompat,
-            Payloads = payloadsResult.ValueOrDefault!
+            Payloads = payloadsResult.Value
         };
 
         var manifestPath = Path.Combine(run.Output, UpdateManifest.FileName);

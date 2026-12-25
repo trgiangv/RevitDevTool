@@ -1,9 +1,8 @@
 using Build.Pipeline;
 using DevTools.Update.Autodesk;
 using DevTools.Update.Releases;
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.Modules;
 using Shouldly;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -15,13 +14,12 @@ namespace Build.Modules;
 ///     one zip per template component that has its module file in the bundle.
 /// </summary>
 [DependsOn<CreateBundleModule>]
-[UsedImplicitly]
 public sealed class PackPayloadsModule(BuildRun run) : Module<ManifestPayload[]>
 {
-    protected override async Task<ManifestPayload[]?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<ManifestPayload[]> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var bundleResult = await context.GetModule<CreateBundleModule>();
-        var bundles = bundleResult.ValueOrDefault!.Select(root => new AutodeskBundle(root)).ToDictionary(bundle => bundle.Name);
+        var bundles = bundleResult.Value.Select(root => new AutodeskBundle(root)).ToDictionary(bundle => bundle.Name);
         var version = run.Version.Version;
 
         foreach (var name in bundles.Keys)

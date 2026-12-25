@@ -1,9 +1,8 @@
 using Build.Pipeline;
-using Build.Tools;
 using Build.Products;
-using ModularPipelines.Attributes;
+using Build.Tools;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.Modules;
 
 namespace Build.Modules;
 
@@ -12,12 +11,11 @@ namespace Build.Modules;
 ///     <c>pyproject.toml</c> carries the product version, so the working tree keeps its version line.
 /// </summary>
 [DependsOn<TestPyTestModule>(Optional = true)]
-[UsedImplicitly]
 public sealed class PackPyTestModule(BuildRun run) : Module<string[]>
 {
     private static readonly string[] PackageFiles = ["pyproject.toml", "README.md", "LICENSE"];
 
-    protected override async Task<string[]?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<string[]> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var version = run.Version.Version;
         var source = Path.Combine(run.Root, ModuleShell.PyTestProject);

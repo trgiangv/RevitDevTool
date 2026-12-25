@@ -5,11 +5,9 @@ using Build.Releases;
 using Build.Tools;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ModularPipelines.Attributes;
+using ModularPipelines;
 using ModularPipelines.Context;
-using ModularPipelines.DotNet.Extensions;
 using ModularPipelines.DotNet.Options;
-using ModularPipelines.Modules;
 using Sourcy.DotNet;
 
 namespace Build.Modules;
@@ -27,7 +25,6 @@ namespace Build.Modules;
 /// <seealso href="../../docs/decisions/0053-velopack-for-daemon-distribution.md">0053</seealso>
 [DependsOn<CompileProductModule>(Optional = true)]
 [DependsOn<TestProductModule>(Optional = true)]
-[UsedImplicitly]
 public sealed class PackDaemonModule(
     BuildRun run,
     IOptions<BundleOptions> bundleOptions,
@@ -39,7 +36,7 @@ public sealed class PackDaemonModule(
     private const string VelopackLowestCore = "0.0.1-";
     private static readonly string[] VelopackArtifacts = ["*.nupkg", "releases.*.json", "assets.*.json", "*-Setup.exe"];
 
-    protected override async Task<string?> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
+    protected override async Task<string> ExecuteAsync(IModuleContext context, CancellationToken cancellationToken)
     {
         var versioning = run.Version;
         var version = VelopackVersion(versioning.Version);
@@ -88,7 +85,7 @@ public sealed class PackDaemonModule(
 
     private static Task PublishAsync(IModuleContext context, string project, string output, string version, CancellationToken cancellationToken)
     {
-        return context.DotNet().Publish(new DotNetPublishOptions
+        return context.Tools.DotNet.PublishAsync(new DotNetPublishOptions
         {
             ProjectSolution = project,
             Configuration = "Release",
