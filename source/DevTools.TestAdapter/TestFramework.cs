@@ -7,7 +7,6 @@ using Microsoft.Testing.Platform.Extensions.Messages;
 using Microsoft.Testing.Platform.Extensions.TestFramework;
 using Microsoft.Testing.Platform.Requests;
 using System.Diagnostics;
-#pragma warning disable TPEXP
 
 namespace DevTools.TestAdapter;
 
@@ -102,13 +101,14 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
             var filter = ResolveDiscoverSelection(assemblyPath, request.Filter);
             foreach (var node in DiscoverNodes(assemblyPath, filter))
             {
+                context.CancellationToken.ThrowIfCancellationRequested();
                 await context.MessageBus.PublishAsync(
                         this,
                         new TestNodeUpdateMessage(request.Session.SessionUid, node))
                     .ConfigureAwait(false);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsCancellation(ex, context.CancellationToken))
         {
             await context.MessageBus.PublishAsync(
                     this,
@@ -147,12 +147,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
             if (await TryPublishEmptyConstrainedAsync(publish, testCount).ConfigureAwait(false))
                 return;
 
-            if (context.CancellationToken.IsCancellationRequested)
-            {
-                await PublishRunErrorAsync(context, request, new OperationCanceledException())
-                    .ConfigureAwait(false);
-                return;
-            }
+            context.CancellationToken.ThrowIfCancellationRequested();
 
             if (!TryRunHost(
                     transport,
@@ -162,17 +157,21 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
                     out var response,
                     out var runError))
             {
+                context.CancellationToken.ThrowIfCancellationRequested();
                 await PublishHostFailureAsync(publish, runError!).ConfigureAwait(false);
                 return;
             }
 
             await PublishCompletedRunAsync(publish, response).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!IsCancellation(ex, context.CancellationToken))
         {
             await PublishRunErrorAsync(context, request, ex).ConfigureAwait(false);
         }
     }
+
+    private static bool IsCancellation(Exception exception, CancellationToken cancellationToken) =>
+        exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 
     private static int IdCount(TestSelection filter) =>
         filter.Kind == TestSelectionKind.TestIds ? filter.TestIds.Count : 0;
@@ -282,6 +281,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
         var published = publish.Bridge.RunMapper.FoldResults(publish.Filter, publish.Cases, response.Results);
         await PublishResultNodesAsync(publish, NotYetPublished(published, publish.StreamedIds))
             .ConfigureAwait(false);
+        publish.Context.CancellationToken.ThrowIfCancellationRequested();
         var overlay = DiagnosticOverlay(response);
         var unreportedCount = await PublishUnreportedAsync(publish, published, overlay)
             .ConfigureAwait(false);

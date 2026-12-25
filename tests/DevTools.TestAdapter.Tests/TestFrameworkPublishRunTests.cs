@@ -297,17 +297,61 @@ public sealed class TestFrameworkPublishRunTests
         var bus = new CapturingMessageBus();
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        await ExecuteRunAsync(
+
+        var cancelled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => ExecuteRunAsync(
             transport,
             bus,
             new SelectionAwareDiscoverer([new TestDiscoveredTest("known", "Known", "known")]),
             PassThroughRunMapper.Instance,
             filter: null,
-            cts.Token);
+            cts.Token));
 
+        Assert.AreEqual(cts.Token, cancelled.CancellationToken);
         Assert.IsNull(transport.LastRequest);
-        var node = Assert.ContainsSingle(bus.Nodes);
-        Assert.AreEqual("devtools.testadapter.run", node.Uid.Value);
+        Assert.IsEmpty(bus.Nodes);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Cancelled_run_reports_no_error(bool runnerFails)
+    {
+        using var runEntered = new ManualResetEventSlim();
+        using var blockRun = new ManualResetEventSlim();
+        var transport = new FakeTestRunnerTransport
+        {
+            RunEntered = runEntered,
+            BlockRun = blockRun,
+            RunException = runnerFails ? new InvalidOperationException("runner stopped") : null,
+            Response = new TestRunResponse(
+                Guid.NewGuid(),
+                TestFrameworkId.NUnit,
+                "gen",
+                [new TestCaseResult("done", "Done", TestOutcomes.Passed, 1, null, null, null, null, [], [], FullName: "done")],
+                true,
+                null,
+                null),
+        };
+        var bus = new CapturingMessageBus();
+        using var cts = new CancellationTokenSource();
+        var run = Task.Run(
+            () => ExecuteRunAsync(
+                transport,
+                bus,
+                new SelectionAwareDiscoverer(
+                    [new TestDiscoveredTest("done", "Done", "done"), new TestDiscoveredTest("left", "Left", "left")]),
+                new UnreportedMapper(),
+                filter: null,
+                cts.Token),
+            TestContext.CancellationToken);
+
+        Assert.IsTrue(runEntered.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
+        cts.Cancel();
+        blockRun.Set();
+        var cancelled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => run);
+
+        Assert.AreEqual(cts.Token, cancelled.CancellationToken);
+        Assert.AreSequenceEqual(runnerFails ? [] : new[] { "done" }, bus.Nodes.Select(node => node.Uid.Value).ToArray());
     }
 
     [TestMethod]
@@ -335,7 +379,8 @@ public sealed class TestFrameworkPublishRunTests
         Assert.IsTrue(runEntered.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
         cts.Cancel();
         blockRun.Set();
-        await run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(
+            () => run.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken));
 
         Assert.IsTrue(transport.Cancelled);
     }

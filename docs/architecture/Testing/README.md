@@ -267,6 +267,11 @@ testing session is busy.") at once. The reservation ends when the run
 completes, fails, or is cancelled by a disconnect. After `testing/hello`,
 TestRunner fails the execute if host/year/framework mismatch or `IsBusy`.
 A provider `ArgumentException` (including a rejected NUnit `FrameworkFilter`
+Results that arrived are published; the adapter then throws
+`OperationCanceledException` with the platform's token and adds no error node, so
+MTP reports the session as aborted. When the TUnit or MSTest engine returns after
+a cancel, a test still in progress maps to cancelled; when TUnit's engine throws
+the cancel instead, the host run has no response.
 format) is `testing/invalid_request` and keeps the session. Any other exception
 from a runtime session (not `TestingRuntimeIncompatibleException`, not a cancel
 after disconnect) makes `TestingRuntimeSessionManager` retire that session, so the

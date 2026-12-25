@@ -77,7 +77,10 @@ internal static class TUnitEngineHost
         if (messageBus.BindFailure is { } bindFailure)
             ExceptionDispatchInfo.Capture(bindFailure).Throw();
 
-        return TUnitEngineResults.Map(messageBus.Nodes.Values, messageBus.CapturedByUid);
+        return TUnitEngineResults.Map(
+            messageBus.Nodes.Values,
+            cancellationToken.IsCancellationRequested,
+            messageBus.CapturedByUid);
     }
 
     // Same id the engine publishes as TestNode.Uid. Metadata.DisplayName is not the node's

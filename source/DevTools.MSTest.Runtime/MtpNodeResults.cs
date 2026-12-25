@@ -4,9 +4,6 @@ using Microsoft.Testing.Platform.Extensions.Messages;
 
 namespace DevTools.Testing.Mtp;
 
-#pragma warning disable CS0618
-#pragma warning disable MTP0001
-
 /// <summary>
 /// MTP <see cref="TestNode"/> to <see cref="TestCaseResult"/> core shared by the
 /// MSTest and TUnit runtimes (owned by DevTools.MSTest.Runtime, linked into

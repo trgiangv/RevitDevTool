@@ -32,6 +32,7 @@ public sealed class TUnitRuntimeSession : CancellableRuntimeSession
         return CreateCompletedResponse(
             request,
             results,
-            results.Any(result => result.Outcome == TestOutcomes.Cancelled));
+            cancellationToken.IsCancellationRequested
+                || results.Any(result => result.Outcome == TestOutcomes.Cancelled));
     }
 }

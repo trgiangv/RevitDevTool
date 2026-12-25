@@ -5,9 +5,6 @@ using Microsoft.Testing.Platform.Extensions.Messages;
 
 namespace DevTools.MSTest.Runtime;
 
-#pragma warning disable CS0618
-#pragma warning disable MTP0001
-
 internal readonly record struct MSTestCaseOutput(string? Console, string? Trace);
 
 internal static class MSTestNodeResults

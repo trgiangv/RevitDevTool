@@ -5,19 +5,17 @@ using Microsoft.Testing.Platform.Extensions.Messages;
 
 namespace DevTools.TUnit.Runtime;
 
-#pragma warning disable CS0618
-#pragma warning disable MTP0001
-
 internal static class TUnitEngineResults
 {
     public static IReadOnlyList<TestCaseResult> Map(
         IEnumerable<TestNode> nodes,
+        bool runCancelled,
         IReadOnlyDictionary<string, string?>? capturedByUid = null)
     {
         var results = new List<TestCaseResult>();
         foreach (var node in nodes)
         {
-            var mapped = MtpNodeResults.Map(node, runCancelled: false);
+            var mapped = MtpNodeResults.Map(node, runCancelled);
             if (mapped is null)
                 continue;
 
