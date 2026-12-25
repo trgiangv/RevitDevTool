@@ -2,14 +2,17 @@ namespace DevTools.Ipc;
 
 /// <summary>
 /// The ordered outgoing frames of one connection. One writer drains them, so a caller never
-/// blocks on the peer. <see cref="Close"/> completes every waiting write, including the one
-/// the stream has not finished.
+/// blocks on the peer, and it sends the frames that are already waiting in one stream write.
+/// <see cref="Close"/> completes every waiting write, including those the stream has not finished.
 /// </summary>
 internal sealed class OutgoingFrames(Stream stream, Action<string> fault, CancellationToken lifetime)
 {
+    private const int WriteSize = 64 * 1024;
+
     private readonly object _gate = new();
     private readonly Queue<Frame> _queue = new();
-    private Frame? _current;
+    private List<Frame> _inFlight = [];
+    private byte[]? _buffer;
     private long _pendingBytes;
     private bool _writing;
     private bool _closed;
@@ -45,11 +48,9 @@ internal sealed class OutgoingFrames(Stream stream, Action<string> fault, Cancel
                 return false;
 
             _closed = true;
-            abandoned = [.. _queue];
-            if (_current is not null)
-                abandoned.Add(_current);
+            abandoned = [.. _inFlight, .. _queue];
             _queue.Clear();
-            _current = null;
+            _inFlight = [];
             _pendingBytes = 0;
         }
 
@@ -72,59 +73,75 @@ internal sealed class OutgoingFrames(Stream stream, Action<string> fault, Cancel
 
     private async Task DrainAsync()
     {
-        while (TryTake(out var frame))
+        while (TryTake(out var batch))
         {
             try
             {
-                if (!frame.IsAbandoned)
-                    await WriteAsync(frame.Body).ConfigureAwait(false);
-                Complete(frame);
+                await WriteAsync(batch).ConfigureAwait(false);
+                Complete(batch);
             }
             catch (Exception ex)
             {
-                frame.Fail(ex);
+                batch.ForEach(frame => frame.Fail(ex));
                 Abort($"Write failed: {ex.Message}");
                 return;
             }
         }
     }
 
-    private bool TryTake(out Frame frame)
+    /// <summary>Takes what is waiting now, up to <see cref="WriteSize"/>; a larger frame goes alone.</summary>
+    private bool TryTake(out List<Frame> batch)
     {
         lock (_gate)
         {
+            batch = [];
             if (_closed || _queue.Count == 0)
             {
                 _writing = false;
-                frame = null!;
                 return false;
             }
 
-            frame = _current = _queue.Dequeue();
+            var size = 0;
+            do
+            {
+                size += _queue.Peek().WireLength;
+                batch.Add(_queue.Dequeue());
+            }
+            while (_queue.Count > 0 && size + _queue.Peek().WireLength <= WriteSize);
+
+            _inFlight = batch;
             return true;
         }
     }
 
-    private async Task WriteAsync(byte[] body)
+    private async Task WriteAsync(List<Frame> batch)
     {
-        var header = BitConverter.GetBytes(body.Length);
-        await stream.WriteAsync(header.AsMemory(0, 4), lifetime).ConfigureAwait(false);
-        await stream.WriteAsync(body.AsMemory(), lifetime).ConfigureAwait(false);
+        var frames = batch.FindAll(frame => !frame.IsAbandoned);
+        var length = frames.Sum(frame => frame.WireLength);
+        if (length == 0)
+            return;
+
+        var buffer = length <= WriteSize ? _buffer ??= new byte[WriteSize] : new byte[length];
+        var offset = 0;
+        foreach (var frame in frames)
+            offset = frame.CopyTo(buffer, offset);
+
+        await stream.WriteAsync(buffer.AsMemory(0, length), lifetime).ConfigureAwait(false);
         await stream.FlushAsync(lifetime).ConfigureAwait(false);
     }
 
-    private void Complete(Frame frame)
+    private void Complete(List<Frame> batch)
     {
         lock (_gate)
         {
             if (_closed)
                 return;
 
-            _current = null;
-            _pendingBytes -= frame.Body.Length;
+            _inFlight = [];
+            _pendingBytes -= batch.Sum(frame => (long)frame.Body.Length);
         }
 
-        frame.Succeed();
+        batch.ForEach(frame => frame.Succeed());
     }
 
     /// <summary>Closes once and reports off the caller's thread, which may be the host thread.</summary>
@@ -138,12 +155,23 @@ internal sealed class OutgoingFrames(Stream stream, Action<string> fault, Cancel
 
     internal sealed class Frame(byte[] body, TaskCompletionSource<bool>? sent = null)
     {
+        private const int HeaderLength = 4;
+
         public byte[] Body { get; } = body;
+
+        public int WireLength => HeaderLength + Body.Length;
 
         public bool IsAbandoned => sent?.Task.IsCompleted == true;
 
         public void Succeed() => sent?.TrySetResult(true);
 
         public void Fail(Exception error) => sent?.TrySetException(error);
+
+        public int CopyTo(byte[] buffer, int offset)
+        {
+            BitConverter.GetBytes(Body.Length).CopyTo(buffer, offset);
+            Body.CopyTo(buffer, offset + HeaderLength);
+            return offset + WireLength;
+        }
     }
 }

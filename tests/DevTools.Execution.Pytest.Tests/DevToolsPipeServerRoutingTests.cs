@@ -72,6 +72,78 @@ public sealed class DevToolsPipeServerRoutingTests
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => second.WaitAsync(Limit));
     }
 
+    [TestMethod]
+    public async Task Frames_queued_for_a_peer_that_reads_late_arrive_complete_and_in_order()
+    {
+        var name = Guid.NewGuid().ToString("N");
+        using var serverPipe = NamedPipes.Open(name);
+        using var clientPipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var accepted = serverPipe.WaitForConnectionAsync(TestContext.CancellationToken);
+        await clientPipe.ConnectAsync((int)Limit.TotalMilliseconds, TestContext.CancellationToken);
+        await accepted;
+        using var sender = new BridgePipeConnection(serverPipe);
+        using var reader = new BridgePipeConnection(clientPipe);
+
+        var sizes = Enumerable.Range(0, 400).Select(i => i == 200 ? 300_000 : 450).ToArray();
+        foreach (var (size, index) in sizes.Select((size, index) => (size, index)))
+            sender.Post(Numbered(index, size));
+        var last = sender.WriteAsync(Numbered(sizes.Length, 450), TestContext.CancellationToken);
+        Assert.IsFalse(last.IsCompleted);
+
+        var received = new ConcurrentQueue<JsonElement>();
+        var all = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        reader.MessageReceived += message =>
+        {
+            received.Enqueue(message.Params!.Value);
+            if (received.Count == sizes.Length + 1)
+                all.TrySetResult(true);
+        };
+        reader.StartReadLoop();
+        await all.Task.WaitAsync(Limit, TestContext.CancellationToken);
+        await last.WaitAsync(Limit, TestContext.CancellationToken);
+
+        CollectionAssert.AreEqual(
+            Enumerable.Range(0, sizes.Length + 1).ToArray(),
+            received.Select(data => data.GetProperty("index").GetInt32()).ToArray());
+        CollectionAssert.AreEqual(
+            sizes.Append(450).ToArray(),
+            received.Select(data => data.GetProperty("padding").GetString()!.Length).ToArray());
+    }
+
+    [TestMethod]
+    public async Task Waiting_frames_share_a_write()
+    {
+        var stream = new GatedStream();
+        using var connection = new BridgePipeConnection(stream);
+        connection.Post(Numbered(0, 450));
+        await stream.Started.Task.WaitAsync(Limit, TestContext.CancellationToken);
+        for (var i = 1; i < 100; i++)
+            connection.Post(Numbered(i, 450));
+        var last = connection.WriteAsync(Numbered(100, 450), TestContext.CancellationToken);
+
+        stream.Release.TrySetResult(true);
+        await last.WaitAsync(Limit, TestContext.CancellationToken);
+
+        Assert.HasCount(2, stream.Writes);
+    }
+
+    private static BridgeMessage Numbered(int index, int size) =>
+        BridgeMessage.Notification(Progress, JsonSerializer.SerializeToElement(new { index, padding = new string('x', size) }));
+
+    private sealed class GatedStream : MemoryStream
+    {
+        public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ConcurrentQueue<int> Writes { get; } = new();
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Writes.Enqueue(buffer.Length);
+            Started.TrySetResult(true);
+            await Release.Task;
+        }
+    }
+
     private sealed class EmitHandler(int count, int size) : IBridgeRequestHandler
     {
         public const string Method = "tests/emit";
