@@ -660,8 +660,9 @@ public sealed class AdapterArchitectureTests
             targets,
             StringComparison.Ordinal);
         Assert.DoesNotContain("TestingRunnerPath", targets, StringComparison.Ordinal);
-        Assert.Contains("<BeforePack>$(BeforePack);PackRunner</BeforePack>", csproj, StringComparison.Ordinal);
-        Assert.Contains("PackagePath=\"tools\\runner\\\"", csproj, StringComparison.Ordinal);
+        Assert.Contains("<BeforePack>$(BeforePack);PackTools</BeforePack>", csproj, StringComparison.Ordinal);
+        Assert.Contains("<PackTool Include=\"DevTools.TestRunner\" Folder=\"runner\"/>", csproj, StringComparison.Ordinal);
+        Assert.Contains("PackagePath=\"tools\\%(PackTool.Folder)\\\"", csproj, StringComparison.Ordinal);
     }
 
     [TestMethod]

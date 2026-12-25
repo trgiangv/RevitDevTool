@@ -594,7 +594,9 @@ public sealed class PackageConsumerTests
         Assert.Contains("build/hooks/NUnitMtpBuilderHook.cs", entries, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("build/hooks/TUnitMtpBuilderHook.cs", entries, StringComparer.OrdinalIgnoreCase);
         Assert.Contains("build/hooks/MSTestMtpBuilderHook.cs", entries, StringComparer.OrdinalIgnoreCase);
-        Assert.ContainsSingle(entries.Where(entry => entry.StartsWith("tools/", StringComparison.OrdinalIgnoreCase)));
+        CollectionAssert.AreEquivalent(
+            new[] { "tools/binding/DevTools.BindingFixer.exe", "tools/runner/DevTools.TestRunner.exe" },
+            entries.Where(entry => entry.StartsWith("tools/", StringComparison.OrdinalIgnoreCase)).ToArray());
         Assert.Contains("tools/runner/DevTools.TestRunner.exe", entries, StringComparer.OrdinalIgnoreCase);
 
         foreach (var entry in entries.Where(entry => entry.StartsWith("lib/", StringComparison.OrdinalIgnoreCase)))

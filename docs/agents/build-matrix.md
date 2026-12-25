@@ -39,7 +39,7 @@ through *Y*. Override `RevitVersionMinimal` / `AutoCadVersionMinimal`, or set
 - `test <product>` builds its test projects in one MSBuild call per configuration through `output/tests/<product>.<configuration>.proj` (`Debug`, or the newest `Debug.Autodesk` on one node for tests that reach a host), then runs them one at a time with `--no-build`.
 - The add-in compile builds the solution with `-t:RevitDevTool;ACadDevTool`, so only the host projects and their references build, with the solution's configuration mapping.
 - On one machine host versions stay sequential. Shared projects are solution-mapped to `Debug`/`Release`, so later host versions reuse `bin/<Debug|Release>/<tfm>`.
-- Targets are stages: `compile`, `test`, `ci` (compile + test), `pack`, `release` (all three). The add-in compile empties the host `bin/<configuration>` folders first, then collects each host version into `output/hosts/<v>`: `shared` (files both hosts publish, byte-identical) and one folder per bundle (`RevitDevTool.bundle`, `AcadDevTool.bundle`), and writes `output/hosts/<v>.version` with the version it stamped. `pack addin` builds one bundle per host from `shared` plus that host's folder (0061), only from `output/hosts`, at that version, and refuses when a `Release.Autodesk.*` host version is missing or was compiled at another version, so run `compile addin` first.
+- Targets are stages: `compile`, `test`, `ci` (compile + test), `pack`, `release` (all three). The add-in compile empties the host `bin/<configuration>` folders first, then collects each host version into `output/hosts/<v>`: `shared` (files both hosts publish, byte-identical) and one folder per bundle (`RevitDevTool.bundle`, `AcadDevTool.bundle`), and writes `output/hosts/<v>.version` with the version it stamped. It refuses a host whose DLLs call an init setter that the shipped DLL does not have, which means a package lost its build for that target framework ([0084](../decisions/0084-net8-binds-init-setters-with-cecil.md)). `pack addin` builds one bundle per host from `shared` plus that host's folder (0061), only from `output/hosts`, at that version, and refuses when a `Release.Autodesk.*` host version is missing or was compiled at another version, so run `compile addin` first.
 - `ci.yml` runs each add-in host version on its own runner instead; jobs, caches, and timing are in [ci.md](ci.md). `release.yml` still runs `release addin` on one runner.
 - NUnit, TUnit, and MSTest host packaging builds those runtime projects with `Debug` or `Release`, not `*.Autodesk.YYYY`.
 - `CompileBaseModule` builds the first release configuration. `CompileExpandModule` builds the later years, still one at a time. Bundle creation waits for every year.
@@ -77,7 +77,7 @@ dotnet publish source/DevTools.Daemon -c Release -p:DeployDaemon=true
 
 ## DevTools.TestRunner
 
-`DevTools.TestRunner` is the host-test CLI (`DevTools.TestRunner.exe`). It locates/reuses Revit or AutoCAD pipes. It ships only inside `RevitDevTool.TestAdapter` at `tools/runner/` (the csproj `PackRunner` target publishes it during `dotnet pack`); no command deploys it to the bundle or the Velopack folder.
+`DevTools.TestRunner` is the host-test CLI (`DevTools.TestRunner.exe`). It locates/reuses Revit or AutoCAD pipes. It ships only inside `RevitDevTool.TestAdapter` at `tools/runner/` (the csproj `PackTools` target publishes it during `dotnet pack`); no command deploys it to the bundle or the Velopack folder.
 
 ### Build Characteristics
 

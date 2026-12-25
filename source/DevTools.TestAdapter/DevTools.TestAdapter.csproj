@@ -13,7 +13,8 @@
         3. build/*.props|targets (+ build/netfx source shim) — the consumer build order
            lives in those files. The selected sibling is a normal Reference, not a
            runtime plugin.
-        4. PackRunner (once, outer build) — publish DevTools.TestRunner to tools/runner.
+        4. PackTools (once, outer build) — publish DevTools.TestRunner to tools/runner and
+           DevTools.BindingFixer to tools/binding.
 
       Constraints:
         - Do not flatten obj/bin: the three TFMs would collide (CS2012 / MSB3713).
@@ -47,7 +48,7 @@
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <NoPackageAnalysis>true</NoPackageAnalysis>
         <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);PackRuntime</TargetsForTfmSpecificContentInPackage>
-        <BeforePack>$(BeforePack);PackRunner</BeforePack>
+        <BeforePack>$(BeforePack);PackTools</BeforePack>
         <IsTestProject>false</IsTestProject>
         <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
         <DisableTestingPlatformServerCapability>true</DisableTestingPlatformServerCapability>
@@ -121,28 +122,32 @@
             </TfmSpecificPackageFile>
         </ItemGroup>
     </Target>
-    <!-- Once per pack (outer build): publish the framework-dependent single-file runner
-         and ship it at tools/runner. The consumer targets point devtools.runnerPath there. -->
+    <!-- Once per pack (outer build): publish the framework-dependent single-file tools. The consumer
+         targets point devtools.runnerPath at the runner and run the binding fixer on net8 output. -->
     <Import Project="..\..\props\TestingRuntime.props"/>
 
-    <PropertyGroup>
-        <_RunnerProject>$(MSBuildThisFileDirectory)..\DevTools.TestRunner\DevTools.TestRunner.csproj</_RunnerProject>
-        <_RunnerExe>$(MSBuildThisFileDirectory)..\DevTools.TestRunner\bin\$(Configuration)\$(TestRunnerTargetFramework)\win-x64\publish\DevTools.TestRunner.exe</_RunnerExe>
-    </PropertyGroup>
+    <ItemGroup>
+        <PackTool Include="DevTools.TestRunner" Folder="runner"/>
+        <PackTool Include="DevTools.BindingFixer" Folder="binding"/>
+        <PackTool Update="@(PackTool)">
+            <Project>$(MSBuildThisFileDirectory)..\%(Identity)\%(Identity).csproj</Project>
+            <Exe>$(MSBuildThisFileDirectory)..\%(Identity)\bin\$(Configuration)\$(TestRunnerTargetFramework)\win-x64\publish\%(Identity).exe</Exe>
+        </PackTool>
+    </ItemGroup>
 
-    <Target Name="PackRunner">
-        <MSBuild Projects="$(_RunnerProject)"
+    <Target Name="PackTools">
+        <MSBuild Projects="@(PackTool->'%(Project)')"
                  Targets="Restore"
                  Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())"
                  RemoveProperties="TargetFramework"/>
-        <MSBuild Projects="$(_RunnerProject)"
+        <MSBuild Projects="@(PackTool->'%(Project)')"
                  Targets="Publish"
                  Properties="Configuration=$(Configuration)"
                  RemoveProperties="TargetFramework"/>
-        <Error Condition="!Exists('$(_RunnerExe)')"
-               Text="Pack requires the published TestRunner at $(_RunnerExe)."/>
+        <Error Condition="!Exists('%(PackTool.Exe)')"
+               Text="Pack requires the published tool at %(PackTool.Exe)."/>
         <ItemGroup>
-            <None Include="$(_RunnerExe)" Pack="true" PackagePath="tools\runner\"/>
+            <None Include="%(PackTool.Exe)" Pack="true" PackagePath="tools\%(PackTool.Folder)\"/>
         </ItemGroup>
     </Target>
 

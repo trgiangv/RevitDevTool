@@ -12,6 +12,7 @@
       4. WriteDiscoveryRefs    compile-only reference paths for host-free discovery
       5. CheckFrameworkPackage TUnit needs the TUnit package
       6. CopyFrameworkRuntime  selected framework runtime + manifest + pdb to the output, never a Reference
+      7. FixInitSetters        net8 only: bind init setter calls to the package builds in the output
 
     Nothing here reads the consumer configuration or repo paths. In-repo
     samples restore RevitDevTool.TestAdapter from the local nupkg feed, the
@@ -179,6 +180,22 @@
           SkipUnchangedFiles="true" />
     <ItemGroup>
       <FileWrites Include="@(_FrameworkRuntimeFile->'$(TargetDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 7. A package without a net8 build, such as Microsoft.Testing.Platform 3, gives net8 its netstandard2.0
+       build. Init setter calls compiled against a net8 build throw MissingMethodException on it. The tool
+       changes only DLLs in the output that have such a call. Opt out: FixInitSetters=false. -->
+  <Target Name="FixInitSetters"
+          AfterTargets="CopyFrameworkRuntime"
+          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(FixInitSetters)' != 'false' And $(_PackageRuntimeDir.Contains('net8.0')) And Exists('$(MSBuildThisFileDirectory)..\tools\binding\DevTools.BindingFixer.exe')">
+    <PropertyGroup>
+      <_BindingReferences>$(IntermediateOutputPath)binding-references.txt</_BindingReferences>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_BindingReferences)" Lines="@(ReferencePath)" Overwrite="true" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\tools\binding\DevTools.BindingFixer.exe&quot; &quot;$(TargetDir).&quot; &quot;$(_BindingReferences)&quot;" />
+    <ItemGroup>
+      <FileWrites Include="$(_BindingReferences)" />
     </ItemGroup>
   </Target>
 </Project>

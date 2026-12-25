@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+          Build tool (0084). props/BindingFixer.targets runs it on net8 output of this repo.
+          Shipped inside the RevitDevTool.TestAdapter package at tools/binding, for net8 test projects.
+    -->
+
+    <Import Project="..\..\props\TestingRuntime.props"/>
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>$(TestRunnerTargetFramework)</TargetFramework>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <SelfContained>false</SelfContained>
+        <PublishSingleFile>true</PublishSingleFile>
+        <RollForward>Major</RollForward>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+        <DebugType Condition="$(Configuration.Contains('Release'))">none</DebugType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Mono.Cecil"/>
+    </ItemGroup>
+
+</Project>

@@ -166,3 +166,4 @@ here.
 | [0061](0061-one-bundle-per-host.md) | One bundle per host; the payload is one platform at one host version | Accepted |
 | [0082](0082-test-engine-core-contract-and-dotnet-run.md) | Test engine: the only framework contract is what our runtime uses (no version floor); `dotnet run` is the one command; one-pass generations; cancel and session fixes | Accepted |
 | [0083](0083-daemon-and-mcp-stdio-native-aot.md) | Daemon and MCP stdio ship as two Native AOT executables on net10; code_mode on Jint; Avalonia UI | Accepted |
+| [0084](0084-net8-binds-init-setters-with-cecil.md) | net8 uses current packages; Mono.Cecil repairs init setter calls after ILRepack; `compile addin` refuses calls that do not bind | Accepted |

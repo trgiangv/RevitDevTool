@@ -29,7 +29,7 @@ public sealed record Product(
     public static Product Addin { get; } = new(
         "addin",
         ["source/RevitDevTool/RevitDevTool.csproj", "source/AcadDevTool/ACadDevTool.csproj"],
-        ["props/AcadDevTool.bundle/**", "props/RevitDevTool.bundle/**", "source/RevitDevTool.PyTest/tests/golden/**"],
+        ["source/DevTools.BindingFixer/**", "props/AcadDevTool.bundle/**", "props/RevitDevTool.bundle/**", "source/RevitDevTool.PyTest/tests/golden/**"],
         "props/AddinVersion.props",
         "CHANGELOG.md",
         VersionGrammar.SemVer,
@@ -47,7 +47,7 @@ public sealed record Product(
             "source/DevTools.MSTest.MTP/DevTools.MSTest.MTP.csproj",
             "source/DevTools.MSTest.Runtime/DevTools.MSTest.Runtime.csproj"
         ],
-        ["props/TestingRuntime.props"],
+        ["source/DevTools.BindingFixer/**", "props/TestingRuntime.props"],
         "source/DevTools.TestAdapter/DevTools.TestAdapter.csproj",
         "source/DevTools.TestAdapter/CHANGELOG.md",
         VersionGrammar.SemVer,

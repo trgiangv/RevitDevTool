@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A cancel sent before the test runner is ready is no longer lost: the adapter creates the cancel event before it starts the runner.
 - Mapping NUnit results onto discovered tests takes time linear in the test count.
 - A test that loads WPF content from the DevTools.UI theme no longer fails in the host with a `XamlParseException`. The host now binds DevTools.UI to its own loaded copy instead of a second copy from the test output.
+- A net8 test project can use a package without a net8 build, such as Microsoft Testing Platform 3. The build repairs init setter calls in the test output that would throw `MissingMethodException`; `FixInitSetters=false` turns it off.
 - An Inconclusive result is reported as skipped, and an Inconclusive `[Explicit]` NUnit test shows its own message.
 
 ## [0.3.0]

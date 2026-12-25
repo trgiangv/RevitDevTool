@@ -1,0 +1,33 @@
+<Project>
+
+    <!-- net8 loads the netstandard2.0 build of a package that dropped net8, and init setter calls compiled
+         against a net8 build do not bind to it. The tool repairs the DLLs that ILRepack leaves (0084). -->
+    <PropertyGroup>
+        <!-- Microsoft.Extensions 11 warns that it has no net8 build. -->
+        <SuppressTfmSupportBuildWarnings Condition="$(TargetFramework.StartsWith('net8.0'))">true</SuppressTfmSupportBuildWarnings>
+        <FixInitSetters Condition="'$(FixInitSetters)' == '' And '$(ILRepackable)' == 'true' And $(TargetFramework.StartsWith('net8.0'))">true</FixInitSetters>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(FixInitSetters)' == 'true'">
+        <ProjectReference Include="$(MSBuildThisFileDirectory)..\source\DevTools.BindingFixer\DevTools.BindingFixer.csproj"
+                          ReferenceOutputAssembly="false"
+                          SkipGetTargetFrameworkProperties="true"
+                          GlobalPropertiesToRemove="TargetFramework;RuntimeIdentifier"
+                          OutputItemType="BindingFixerOutput"
+                          Private="false"
+                          PrivateAssets="all"/>
+    </ItemGroup>
+
+    <Target Name="FixInitSetters"
+            AfterTargets="RepackAddinFiles"
+            BeforeTargets="PublishAddinFiles"
+            Condition="'$(FixInitSetters)' == 'true'">
+        <PropertyGroup>
+            <_BindingFixer>@(BindingFixerOutput->'%(RootDir)%(Directory)%(Filename).exe')</_BindingFixer>
+            <_BindingReferences>$(IntermediateOutputPath)binding-references.txt</_BindingReferences>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(_BindingReferences)" Lines="@(ReferencePath)" Overwrite="true"/>
+        <Exec Command="&quot;$(_BindingFixer)&quot; &quot;$(TargetDir).&quot; &quot;$(_BindingReferences)&quot;"/>
+    </Target>
+
+</Project>

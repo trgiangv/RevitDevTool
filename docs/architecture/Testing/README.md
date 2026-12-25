@@ -72,7 +72,8 @@ Consumer copy/layout lives in `build/RevitDevTool.TestAdapter.targets`.
 
 - `lib/{tfm}/DevTools.TestAdapter.dll` — MTP compile surface (Ipc + Transport merged in; net48 also merges STJ BCL).
 - `build/runtime/{tfm}/` — `DevTools.NUnit.MTP.dll`, `DevTools.TUnit.MTP.dll`, `DevTools.MSTest.MTP.dll`, `DevTools.Testing.Abstractions.dll` (shared `TestingDiscovery`), and each `DevTools.{NUnit,TUnit,MSTest}.Runtime` as `.dll`, `.json`, `.pdb`. Same files on net48, net8, and net10. The targets copy the selected runtime to the output with `Copy`, not `Reference`, so it stays out of the testhost's compile and `deps.json`.
-- `tools/runner/DevTools.TestRunner.exe` — the runner, published once per pack (`PackRunner`, outer build) as a framework-dependent single-file `win-x64` exe with `RollForward=Major`. Its target framework major lives in `props/TestingRuntime.props`; Transport generates `TestRunnerRuntime.Major` from it.
+- `tools/runner/DevTools.TestRunner.exe` — the runner, published once per pack (`PackTools`, outer build) as a framework-dependent single-file `win-x64` exe with `RollForward=Major`. Its target framework major lives in `props/TestingRuntime.props`; Transport generates `TestRunnerRuntime.Major` from it.
+- `tools/binding/DevTools.BindingFixer.exe` — published the same way. On net8 the consumer target `FixInitSetters` runs it on the test output, so init setter calls bind when a package such as MTP 3 has no net8 build ([0084](../../decisions/0084-net8-binds-init-setters-with-cecil.md)).
 - Testhost 3rd-party BCL comes from `Microsoft.Testing.Platform.MSBuild` 2.5.3 plus net48 binding redirects, not from this nupkg. The adapter csproj references it with `PrivateAssets=none` (NuGet's default `PrivateAssets` would drop build assets from the nuspec) and with **all** assets (`include="All"` in the nuspec) so pack writes a dependency that restores both testhost generation and `Microsoft.Testing.Platform.dll` — an NUnit-only consumer has no other source of the MTP runtime. `RepackBinariesExcludes` keeps those testhost DLLs out of the merged adapter. `DevTools.TestAdapter.Tests` uses `ProjectReference` `PrivateAssets=all` plus a direct Abstractions reference so that graph does not flow into xunit. Other PackageReference / ProjectReference stay `PrivateAssets=all`. Testhost BCL is not packed as files.
 
 ### Pack order (`PackTestAdapterModule`)
@@ -86,6 +87,7 @@ Consumer copy/layout lives in `build/RevitDevTool.TestAdapter.targets`.
      build/runtime/{tfm}  MTP siblings + Abstractions (existing DLLs, per TFM)
      build/*.props|targets consumer build files
      tools/runner         restore + publish DevTools.TestRunner once (BeforePack)
+     tools/binding        restore + publish DevTools.BindingFixer once (BeforePack)
 ```
 
 Not in this graph: `Testing.Host` as a testhost project, `NUnit.Runtime` /

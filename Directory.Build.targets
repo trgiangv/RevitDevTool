@@ -4,6 +4,7 @@
     <!-- Common -->
     <Import Project="$(MSBuildThisFileDirectory)props\Common.props" />
     <Import Project="$(MSBuildThisFileDirectory)props\ILRepack.targets" />
+    <Import Project="$(MSBuildThisFileDirectory)props\BindingFixer.targets" />
 
     <!-- Native AOT -->
     <Import Project="$(MSBuildThisFileDirectory)props\NativeAot.targets" />

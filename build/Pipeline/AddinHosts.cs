@@ -1,3 +1,4 @@
+using Build.Tools;
 using System.Security.Cryptography;
 using System.Xml.Linq;
 
@@ -19,7 +20,7 @@ public static class AddinHosts
 
     /// <summary>
     ///     Splits the publish folders of the hosts into <see cref="Shared"/> and one folder per bundle. A file that two hosts
-    ///     publish must be byte-identical (0046).
+    ///     publish must be byte-identical (0046), and the DLLs of a host must bind to each other (0084).
     /// </summary>
     public static void Collect(BuildRun run, string configuration)
     {
@@ -28,6 +29,8 @@ public static class AddinHosts
         if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
 
         var hosts = run.Product.Roots.Select(project => Publish(run.Root, project, configuration, hostVersion)).ToArray();
+        foreach (var host in hosts) RequireBinding(host.Folder);
+
         var files = hosts.SelectMany(host => Directory.EnumerateFiles(host.Folder, "*", SearchOption.AllDirectories)
                 .Select(file => (host.Bundle, File: file, Relative: Path.GetRelativePath(host.Folder, file))))
             .GroupBy(item => item.Relative, StringComparer.OrdinalIgnoreCase);
@@ -90,6 +93,14 @@ public static class AddinHosts
             throw new InvalidOperationException($"{Path.GetFileNameWithoutExtension(project)} published nothing into {publish}.");
 
         return (XDocument.Load(manifest).Root!.Attribute("Name")!.Value + ".bundle", contents);
+    }
+
+    private static void RequireBinding(string folder)
+    {
+        var broken = InitSetterBinding.Broken(folder);
+        if (broken.Count > 0)
+            throw new InvalidOperationException(
+                $"{folder} has {broken.Count} calls that fail at run time. A package has no build for this target framework, so NuGet took its netstandard2.0 build (0084):{Environment.NewLine}{string.Join(Environment.NewLine, broken.Take(10))}");
     }
 
     private static void Copy(string source, string destination)
