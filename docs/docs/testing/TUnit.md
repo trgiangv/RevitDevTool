@@ -2,7 +2,7 @@
 
 Run TUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** TUnit. The adapter is built against `1.95.7`; other versions run too
+- **Framework:** TUnit. Use `1.95.7` or later; an older version does not load
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); only the framework and attributes differ
 

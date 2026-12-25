@@ -7,14 +7,15 @@ Supports **NUnit** (default), **TUnit**, and **MSTest**. Reference the framework
 in the test project — the adapter does not pull it. It depends on
 `Microsoft.Testing.Platform.MSBuild`; do not add or override it.
 
-No framework version rule: any version you reference runs. A framework update needs
-no adapter or RevitDevTool update, unless it changed an API the adapter uses; then the
+Reference the version below or a newer one. An older version stops the
+build. A framework update needs no
+adapter or RevitDevTool update, unless it changed an API the adapter uses; then the
 run stops with one sentence that names the version found and the version below.
 
-| Package | Built against |
+| Package | Built against (lowest version) |
 |---------|----------|
 | `NUnit` | 5.0.0 |
-| `TUnit` | 1.95.7 |
+| `TUnit` | 1.95.10 |
 | `MSTest` (`MSTest.Sdk` / `MSTest.TestFramework`) | 4.5.3 |
 
 All three work with every host below. Set `HostName` and `HostVersion` to
@@ -67,7 +68,7 @@ Reference the `TUnit` package, not only `TUnit.Core`.
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
-  <PackageReference Include="TUnit" Version="1.95.7" />
+  <PackageReference Include="TUnit" Version="1.95.10" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
 </ItemGroup>

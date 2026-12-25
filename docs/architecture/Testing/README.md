@@ -105,7 +105,7 @@ stays in `MSTest.MTP` and does not compile-link the in-host session.
                          runtime folder, TestingFramework, MSTest runner, HostName, HostVersion
 3. AssemblyMetadata      devtools.<key> items -> [assembly: AssemblyMetadata] in the testhost
 4. WriteDiscoveryRefs    AfterTargets=Build       $(TargetName).discovery-refs.txt
-5. CheckFrameworkPackage TUnit needs the TUnit package (no framework version rule)
+5. CheckFrameworkPackage framework >= manifest version; TUnit needs the TUnit package
 6. CopyFrameworkRuntime  selected framework runtime + manifest + pdb to the output
 ```
 
@@ -267,6 +267,11 @@ disconnect cancels the request token that reaches the runtime session. There
 is no `testing/cancel` method. `ProcessTestRunnerClient` publishes
 `_activeProcess` only after `Start()`, and `Cancel` must not throw if the
 process was never started or is already disposed.
+Results that arrived are published; the adapter then throws
+`OperationCanceledException` with the platform's token and adds no error node, so
+MTP reports the session as aborted. When the TUnit or MSTest engine returns after
+a cancel, a test still in progress maps to cancelled; when TUnit's engine throws
+the cancel instead, the host run has no response.
 
 Busy: the request handler reserves the host before `testing/run` is queued on
 the host thread. A second `testing/run` meanwhile gets `testing/busy` ("Host
@@ -274,11 +279,6 @@ testing session is busy.") at once. The reservation ends when the run
 completes, fails, or is cancelled by a disconnect. After `testing/hello`,
 TestRunner fails the execute if host/year/framework mismatch or `IsBusy`.
 A provider `ArgumentException` (including a rejected NUnit `FrameworkFilter`
-Results that arrived are published; the adapter then throws
-`OperationCanceledException` with the platform's token and adds no error node, so
-MTP reports the session as aborted. When the TUnit or MSTest engine returns after
-a cancel, a test still in progress maps to cancelled; when TUnit's engine throws
-the cancel instead, the host run has no response.
 format) is `testing/invalid_request` and keeps the session. Any other exception
 from a runtime session (not `TestingRuntimeIncompatibleException`, not a cancel
 after disconnect) makes `TestingRuntimeSessionManager` retire that session, so the
@@ -426,7 +426,7 @@ singletons from a provider extension.
 
 Decision: [0060](../../decisions/0060-framework-runtime-shims-ship-with-nettest.md),
 amended by [0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md)
-(no framework version rule). User rules and sentences: [host-testing.md](../../product/host-testing.md#framework-versions).
+(a newer framework is accepted, an older one stops the build). User rules and sentences: [host-testing.md](../../product/host-testing.md#framework-versions).
 
 `DevTools.{NUnit,TUnit,MSTest}.Runtime.dll` ship in the adapter nupkg and reach
 the host through the user's output and the generation copy. The add-in keeps only
@@ -443,13 +443,14 @@ reads it too. `props/TestingRuntime.targets` writes it at build:
   also generates `TestingRuntimeContract`.
 - `version`: the package version the runtime was built against, from the
   `NuGetPackageVersion` of the framework reference (assembly version when that is
-  empty). It is the "built against" text of the bind failure sentence and nothing
-  else: no check compares it with the user's framework. The host reads the product
+  empty). It is the "built against" text of the bind failure sentence and
+  the lowest framework version the build accepts: the siblings and runtimes carry
+  that assembly version in their references, and .NET does not bind to a lower one. The host reads the product
   version of the user's framework assembly (assembly version when empty) for that sentence.
 
 Check order, each stop in one sentence:
 
-1. Build: `CheckFrameworkPackage` in the adapter targets checks for a missing `TUnit` package.
+1. Build: `CheckFrameworkPackage` in the adapter targets checks for a framework older than the manifest `version` and a missing `TUnit` package.
 2. `testing/hello`: the runner compares the host's range with the manifest. A host
    without the field reads as too old.
 3. Generation: `RuntimeCompatChecker.Check` runs manifest present, ranges overlap,

@@ -360,7 +360,7 @@ public sealed class PackageConsumerTests
     }
 
     [TestMethod]
-    public void Framework_below_the_manifest_version_builds_and_missing_TUnit_package_fails()
+    public void Old_framework_or_missing_TUnit_package_fails_the_build()
     {
         const string lowerNUnit = "4.3.2";
         var root = FindRepositoryRoot();
@@ -377,9 +377,8 @@ public sealed class PackageConsumerTests
             foreach (var tfm in new[] { "net48", "net10.0-windows" })
             {
                 var suffix = tfm.Replace('.', '_');
-                var lower = $"LowerNUnit{suffix}";
-                WriteConsumer(work, globalPackages, lower, tfm, adapter, "nunit", "NUnit", lowerNUnit);
-                Run("dotnet", $"build {lower}.csproj -c Release --no-restore", Path.Combine(work, lower), globalPackages);
+                AssertBuildFails(work, globalPackages, $"LowerNUnit{suffix}", tfm, adapter, "nunit", "NUnit", lowerNUnit,
+                    "Update NUnit to 5.0.0 or later.");
                 AssertBuildFails(work, globalPackages, $"TUnitCoreOnly{suffix}", tfm, adapter, "tunit", "TUnit.Core", TUnitVersion,
                     "RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core.");
             }

@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - TUnit and MSTest test bodies, setup and cleanup methods, and test class constructors run on the host API thread. They ran on a thread-pool thread, where Autodesk API calls could fail or crash the host.
 
+### Changed
+
+- The build stops on a framework older than the adapter was built against (`NUnit` 5.0.0, `TUnit` 1.95.10, `MSTest` 4.5.3) and names the version to update to. Such a version never ran: it failed with `Could not load file or assembly`, although the 0.4.0 notes said that any version runs. Any newer version is accepted.
+
 ## [0.4.0]
 
 ### Breaking

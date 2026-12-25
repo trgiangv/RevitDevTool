@@ -11,6 +11,15 @@ and 4, §7, the floor in §9 and §10). Everything else in 0060 stays, including
 host process (§5), and add-only `Testing.Abstractions` (§8).
 [Plan](../plans/active/2026-12-19-test-engine-finish-0082.md).
 
+> Amended 2026-12-26: the build stops on a framework older than the manifest
+> `version` (`CheckFrameworkPackage`). Any newer version, another major included, is
+> still accepted. Reason: §1 says a runtime runs on whatever framework the user
+> references. Only newer versions do. Our DLLs reference the framework assembly
+> version they were built against, and .NET does not bind to a lower one, so an older
+> framework fails with `Could not load file or assembly` before any sentence of ours.
+> Moving a repo pin raises the lowest version for consumers of the next adapter only:
+> the runtimes ship in the adapter package, so no add-in release is involved. Seen on net10 and net48 with NUnit 4.6.0, TUnit 1.95.9 and MSTest 4.5.2.
+
 ## Context
 
 - 0060 requires the user's framework to have the same major as, and be no lower

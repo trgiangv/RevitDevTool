@@ -77,7 +77,9 @@ decides this, not the runtime.
 
 Positive:
 
-- One set of package versions. net8 test projects can bring a package that dropped net8.
+- One set of package versions. net8 test projects can bring a package that dropped net8
+  if it still has a netstandard2.0 build. `MSTest.TestAdapter` 5 has none, so MSTest 5
+  cannot run on net8; the adapter package stops that build with one sentence.
 
 Tradeoffs:
 

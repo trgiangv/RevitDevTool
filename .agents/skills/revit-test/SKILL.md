@@ -39,9 +39,10 @@ conflict with it.
 ## Quick start
 
 NUnit is the default. TUnit: `TestingFramework=tunit` plus the `TUnit` package.
-MSTest: `Sdk="MSTest.Sdk"` plus `TestingFramework=mstest`. Any framework version
-runs. No framework version rule applies; if a member the runtime uses changed, the
-run stops with one sentence naming the version found.
+MSTest: `Sdk="MSTest.Sdk"` plus `TestingFramework=mstest`. Use the framework
+version in the [adapter README](https://www.nuget.org/packages/RevitDevTool.TestAdapter)
+or a newer one; an older one stops the build. If a newer one changed a member the
+runtime uses, the run stops with one sentence naming the version found.
 
 ```xml
 <PropertyGroup>

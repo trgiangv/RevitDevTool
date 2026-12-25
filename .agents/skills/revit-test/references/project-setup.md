@@ -22,8 +22,9 @@ Run commands are in [SKILL.md](../SKILL.md).
 </ItemGroup>
 ```
 
-The adapter does not pull NUnit, TUnit, or MSTest. Reference the framework you test with;
-no framework version rule applies. A framework change that breaks what the runtime uses
+The adapter does not pull NUnit, TUnit, or MSTest. Reference the framework you test with,
+in the version the adapter was built against or newer. An older one
+stops the build. A newer one that breaks what the runtime uses
 stops the run with one sentence
 ([Framework versions](../../../../docs/product/host-testing.md#framework-versions)).
 `Microsoft.Testing.Platform.MSBuild` comes transitively from the adapter, so leave

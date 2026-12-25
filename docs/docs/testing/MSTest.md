@@ -2,7 +2,7 @@
 
 Run MSTest tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** MSTest (`MSTest.Sdk`). The adapter is built against `4.5.3`; other versions run too
+- **Framework:** MSTest (`MSTest.Sdk`). Use `4.5.3` or later; an older version does not load
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0`
 - **Microsoft.Testing.Platform:** `2.5.3`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); the project SDK and attributes differ
@@ -42,7 +42,7 @@ Pin `MSTest.Sdk` on the `Sdk` attribute, or in `global.json`:
 `HostName` and `HostVersion` are required. For the full list of host names and the optional launch and timeout settings, see [Host settings](/docs/testing/Testing-Overview#host-settings).
 
 :::warning Keep the packages exact
-- No MSTest version rule applies. If a member the runtime uses changed in your MSTest version, the run stops with one sentence that names the version found.
+- Use MSTest `4.5.3` or later. If a newer version changed a member the runtime uses, the run stops with one sentence that names the version found.
 - Do not add `NUnit3TestAdapter`, `Microsoft.Testing.Extensions.VSTestBridge` or a `.runsettings` file.
 - Do not set `<RuntimeIdentifier>` on net8 or net10.
 - On net48, set `win-x64` only when the SDK needs it for an x64 executable.

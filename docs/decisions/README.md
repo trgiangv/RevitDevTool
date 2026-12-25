@@ -164,6 +164,6 @@ here.
 | [0059](0059-independent-product-releases-and-one-gate-ci.md) | Four independently released products (daemon, addin, nettest, pytest), signed channel index, version grammar, prerelease flow, one-gate CI | Accepted |
 | [0060](0060-framework-runtime-shims-ship-with-nettest.md) | Framework runtimes ship with nettest; the user's framework needs the same major and no lower than the baseline; add-in and adapter meet only through the `testing.runtime` range | Accepted; framework version rule removed by 0082 |
 | [0061](0061-one-bundle-per-host.md) | One bundle per host; the payload is one platform at one host version | Accepted |
-| [0082](0082-test-engine-core-contract-and-dotnet-run.md) | Test engine: the only framework contract is what our runtime uses (no version floor); `dotnet run` is the one command; one-pass generations; cancel and session fixes | Accepted |
+| [0082](0082-test-engine-core-contract-and-dotnet-run.md) | Test engine: the only framework contract is what our runtime uses (no older than the runtime was built against; any newer version); `dotnet run` is the one command; one-pass generations; cancel and session fixes | Accepted |
 | [0083](0083-daemon-and-mcp-stdio-native-aot.md) | Daemon and MCP stdio ship as two Native AOT executables on net10; code_mode on Jint; Avalonia UI | Accepted |
 | [0084](0084-net8-binds-init-setters-with-cecil.md) | net8 uses current packages; Mono.Cecil repairs init setter calls after ILRepack; `compile addin` refuses calls that do not bind | Accepted |

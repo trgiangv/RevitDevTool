@@ -10,7 +10,7 @@
       2. CheckTestProject      TestingFramework, runtime folder, HostName, HostVersion
       3. AssemblyMetadata      csproj options -> [assembly: AssemblyMetadata("devtools.*")]
       4. WriteDiscoveryRefs    compile-only reference paths for host-free discovery
-      5. CheckFrameworkPackage TUnit needs the TUnit package
+      5. CheckFrameworkPackage framework no older than the runtime was built against, TUnit package; CheckMSTestAdapter: MSTest needs an adapter for the TFM
       6. CopyFrameworkRuntime  selected framework runtime + manifest + pdb to the output, never a Reference
       7. FixInitSetters        net8 only: bind init setter calls to the package builds in the output
 
@@ -53,15 +53,15 @@
     <Compile Include="$(MSBuildThisFileDirectory)hooks\MSTestMtpBuilderHook.cs" />
   </ItemGroup>
 
-  <!-- TUnit's package registers its own outer MTP framework. RevitDevTool owns
-       the outer testhost so execution remains TestRunner -> testing/run IPC. -->
-  <ItemGroup Condition="'$(TestingFramework)' == 'tunit'">
-    <TestingPlatformBuilderHook Remove="6ADF853A-6945-4A06-9A4B-D99BC1DC1094" />
-  </ItemGroup>
-  <!-- MSTest.TestAdapter buildTransitive props registers this outer hook. -->
-  <ItemGroup Condition="'$(TestingFramework)' == 'mstest'">
-    <TestingPlatformBuilderHook Remove="031F8871-2660-4208-8F6B-FC142B40ABFF" />
-  </ItemGroup>
+  <!-- The TUnit and MSTest packages register their own outer MTP framework. RevitDevTool owns
+       the outer testhost so execution remains TestRunner -> testing/run IPC. In a target, because
+       MSTest 5 registers its hook in a .targets file that is imported after this one. -->
+  <Target Name="RemoveFrameworkHook" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <TestingPlatformBuilderHook Remove="6ADF853A-6945-4A06-9A4B-D99BC1DC1094" Condition="'$(TestingFramework)' == 'tunit'" />
+      <TestingPlatformBuilderHook Remove="031F8871-2660-4208-8F6B-FC142B40ABFF" Condition="'$(TestingFramework)' == 'mstest'" />
+    </ItemGroup>
+  </Target>
 
   <!-- net4x + TUnit: the generated infrastructure applies [ModuleInitializer], which
        .NET Framework does not declare. Skipped when Polyfill or another declaration
@@ -154,17 +154,37 @@
     </ItemGroup>
   </Target>
 
-  <!-- 5. TUnit needs the TUnit package (TUnit.Engine). No framework version rule:
-       a framework member the runtime uses that is gone is named at run time. -->
+  <!-- 5. .NET does not bind the runtime to a framework assembly older than the one it was built
+       against (the manifest version). A newer framework is accepted: a member that is gone is
+       named at run time. TUnit needs the TUnit package (TUnit.Engine). -->
   <Target Name="CheckFrameworkPackage"
           AfterTargets="ResolveAssemblyReferences"
-          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(DesignTimeBuild)' != 'true' And '$(TestingFramework)' == 'tunit'">
+          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(DesignTimeBuild)' != 'true' And Exists('$(_PackageRuntimeDir)$(_FrameworkRuntimeName).json')">
     <ItemGroup>
+      <_FrameworkReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == '$(_FrameworkPackageId)'" />
       <_TUnitEngineReference Include="@(ReferencePath)" Condition="'%(ReferencePath.NuGetPackageId)' == 'TUnit.Engine'" />
     </ItemGroup>
+    <PropertyGroup>
+      <_FrameworkVersion>@(_FrameworkReference->'%(NuGetPackageVersion)'->Distinct())</_FrameworkVersion>
+      <_RuntimeManifest>$([System.IO.File]::ReadAllText('$(_PackageRuntimeDir)$(_FrameworkRuntimeName).json'))</_RuntimeManifest>
+      <_LowestFrameworkVersion>$([System.Text.RegularExpressions.Regex]::Match($(_RuntimeManifest), '"version": "([^"]+)"').Groups[1].Value)</_LowestFrameworkVersion>
+      <_FrameworkPackageName>$(_FrameworkPackageId.Split('.')[0])</_FrameworkPackageName>
+    </PropertyGroup>
     <Error
-        Condition="'@(_TUnitEngineReference)' == ''"
+        Condition="'$(_FrameworkVersion)' != '' And $([MSBuild]::VersionLessThan('$(_FrameworkVersion)', '$(_LowestFrameworkVersion)'))"
+        Text="$(_FrameworkPackageName) $(_FrameworkVersion) is older than $(_LowestFrameworkVersion), the version this RevitDevTool.TestAdapter was built against. Update $(_FrameworkPackageName) to $(_LowestFrameworkVersion) or later." />
+    <Error
+        Condition="'$(TestingFramework)' == 'tunit' And '@(_TUnitEngineReference)' == ''"
         Text="RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core." />
+  </Target>
+
+  <!-- MSTest.TestAdapter 5 has no net8 or netstandard2.0 assembly, and NuGet restores it without one. -->
+  <Target Name="CheckMSTestAdapter"
+          AfterTargets="CopyFilesToOutputDirectory"
+          Condition="'$(IsTestingPlatformApplication)' == 'true' And '$(TestingFramework)' == 'mstest'">
+    <Error
+        Condition="!Exists('$(TargetDir)MSTestAdapter.PlatformServices.dll')"
+        Text="The referenced MSTest.TestAdapter version has no assembly for $(TargetFramework). MSTest 5 needs net10.0 or .NET Framework; use MSTest 4 for net8.0." />
   </Target>
 
   <!-- 6. Framework runtime + manifest + pdb to the output. -->

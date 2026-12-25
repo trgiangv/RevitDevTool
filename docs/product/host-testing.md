@@ -62,10 +62,13 @@ The framework in your test output is the copy that runs inside the host. The
 add-in ships no framework and no framework version. The adapter was built against
 one version of each framework, listed in the
 [adapter README](../../source/DevTools.TestAdapter/README.md). That version is
-only the "built against" text of the bind failure sentence below.
+the lowest one that loads.
 
-- No framework version rule: any version of the framework you reference runs. A
-  framework update needs no add-in or adapter update, unless it changed an API the
+- An older framework does not run, not even `--list-tests`. The adapter's DLLs
+  reference the framework assembly they were built against, and .NET does not bind
+  a reference to a lower assembly version. The build stops and names the version to
+  update to. This holds for NUnit, TUnit and MSTest, on .NET and .NET Framework.
+- A newer framework needs no add-in or adapter update, unless it changed an API the
   adapter uses.
 - `TestingFramework=tunit` needs the `TUnit` package; `TUnit.Core` alone is not
   enough.
@@ -78,6 +81,7 @@ name of the host, such as Revit or Civil 3D.
 
 | Case | When | Sentence |
 |---|---|---|
+| Framework older than the adapter's | Build | `<Framework> <found> is older than <built-against>, the version this RevitDevTool.TestAdapter was built against. Update <Framework> to <built-against> or later.` |
 | No `TUnit` package | Build | `RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core.` |
 | Adapter too old for the add-in | Run | `RevitDevTool.TestAdapter <v> is not compatible with RevitDevTool <v>. Update RevitDevTool.TestAdapter to the latest version.` |
 | Add-in and adapter ranges do not overlap | Run | `<A> is not compatible with <B>. <update message of the older side>` ([0055](../decisions/0055-product-version-wire-contracts-and-satellite-compatibility.md)) |
