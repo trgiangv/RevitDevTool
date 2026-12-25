@@ -30,7 +30,8 @@ public sealed class TestRunTraceScope : IDisposable
 
     /// <summary>
     /// Forwards framework-captured Console text to process <see cref="Trace"/>
-    /// (host pane) without copying it into the IDE buffer.
+    /// (host pane) without copying it into the IDE buffer. Only the calling thread
+    /// stops capturing: the next case can write its own trace meanwhile.
     /// </summary>
     public void WriteThrough(string? text)
     {
@@ -42,15 +43,7 @@ public sealed class TestRunTraceScope : IDisposable
             return;
 
         EnsureRegistered();
-        _listener.SuspendCapture();
-        try
-        {
-            Trace.Write(trimmed);
-        }
-        finally
-        {
-            _listener.ResumeCapture();
-        }
+        _listener.WriteUncaptured(trimmed);
     }
 
     public static string? Merge(string? frameworkOutput, string? traceOutput)
@@ -114,7 +107,9 @@ public sealed class TestRunTraceScope : IDisposable
     {
         private readonly Lock _sync = new();
         private readonly Dictionary<string, StringBuilder> _buckets = new(StringComparer.Ordinal);
-        private int _suspendCount;
+
+        [ThreadStatic]
+        private static Listener? _uncapturedOnThisThread;
 
         public override bool IsThreadSafe => true;
 
@@ -124,18 +119,17 @@ public sealed class TestRunTraceScope : IDisposable
             return key ?? string.Empty;
         }
 
-        public void SuspendCapture()
+        public void WriteUncaptured(string message)
         {
-            lock (_sync)
-                _suspendCount++;
-        }
-
-        public void ResumeCapture()
-        {
-            lock (_sync)
+            var previous = _uncapturedOnThisThread;
+            _uncapturedOnThisThread = this;
+            try
             {
-                if (_suspendCount > 0)
-                    _suspendCount--;
+                Trace.Write(message);
+            }
+            finally
+            {
+                _uncapturedOnThisThread = previous;
             }
         }
 
@@ -152,14 +146,11 @@ public sealed class TestRunTraceScope : IDisposable
 
         public override void Write(string? message)
         {
-            if (string.IsNullOrEmpty(message))
+            if (string.IsNullOrEmpty(message) || ReferenceEquals(_uncapturedOnThisThread, this))
                 return;
 
             lock (_sync)
             {
-                if (_suspendCount > 0)
-                    return;
-
                 var key = CurrentKey();
                 if (!_buckets.TryGetValue(key, out var buffer))
                 {

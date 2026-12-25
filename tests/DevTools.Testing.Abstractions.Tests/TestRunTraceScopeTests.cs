@@ -80,6 +80,35 @@ public sealed class TestRunTraceScopeTests
     }
 
     [TestMethod]
+    public void WriteThrough_keeps_trace_another_thread_writes_meanwhile()
+    {
+        using var scope = new TestRunTraceScope();
+        var capture = Trace.Listeners[0];
+
+        // The listener is called directly: Trace.WriteLine would wait for the global lock WriteThrough holds.
+        var pane = new CallbackTraceListener(() =>
+        {
+            var nextCase = new Thread(() => capture.WriteLine("next-case-marker"));
+            nextCase.Start();
+            nextCase.Join();
+        });
+        Trace.Listeners.Add(pane);
+        try
+        {
+            scope.WriteThrough("console-marker");
+            var captured = scope.CompleteCase();
+
+            Assert.IsNotNull(captured);
+            Assert.Contains("next-case-marker", captured, StringComparison.Ordinal);
+            Assert.IsFalse(captured.Contains("console-marker", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Trace.Listeners.Remove(pane);
+        }
+    }
+
+    [TestMethod]
     [DataRow("console", "trace", "console\ntrace")]
     [DataRow("console", null, "console")]
     [DataRow(null, "trace", "trace")]
@@ -137,6 +166,13 @@ public sealed class TestRunTraceScopeTests
         {
             Trace.Listeners.Remove(pane);
         }
+    }
+
+    private sealed class CallbackTraceListener(Action onWrite) : TraceListener
+    {
+        public override void Write(string? message) => onWrite();
+
+        public override void WriteLine(string? message) => onWrite();
     }
 
     private sealed class RecordingTraceListener : TraceListener
