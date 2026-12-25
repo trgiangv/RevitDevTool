@@ -32,7 +32,7 @@ public static class Program
 
         var executable = Process.GetCurrentProcess().MainModule?.FileName
             ?? Assembly.GetExecutingAssembly().Location;
-        foreach (var check in new[] { "identity", "generation", "output", "selection", "cancel" })
+        foreach (var check in new[] { "metadata", "identity", "generation", "output", "selection", "cancel" })
         {
             var code = RunChild(executable, check);
             if (code != 0)
@@ -96,6 +96,7 @@ public static class Program
 
     private static int RunCheck(string name) => name switch
     {
+        "metadata" => Metadata(),
         "identity" => Identity(),
         "generation" => Generation(),
         "output" => Output(),
@@ -103,6 +104,16 @@ public static class Program
         "cancel" => Cancel(),
         _ => Fail("unknown check " + name),
     };
+
+    private static int Metadata()
+    {
+        var removed = RemovedPlatformApis.ReferencedBy(typeof(MSTestRuntimeSession).Assembly.Location);
+        if (removed.Count != 0)
+            return Fail("runtime references API removed in MTP 3: " + string.Join(", ", removed));
+
+        Console.WriteLine("PASS metadata");
+        return 0;
+    }
 
     private static int Identity()
     {

@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Remove="Fixtures\**\*.cs" />
     <EmbeddedResource Remove="Fixtures\**\*" />
+    <Compile Include="..\Shared\RemovedPlatformApis.cs" Link="RemovedPlatformApis.cs" />
   </ItemGroup>
 
   <ItemGroup>

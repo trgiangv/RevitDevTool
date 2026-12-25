@@ -20,6 +20,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\Shared\RemovedPlatformApis.cs" Link="RemovedPlatformApis.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
     </ItemGroup>
 

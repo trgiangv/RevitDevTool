@@ -1,4 +1,5 @@
 using DevTools.Testing.Abstractions.Contracts;
+using DevTools.Testing.Abstractions.Runtime;
 using Microsoft.Testing.Platform.Extensions.Messages;
 
 namespace DevTools.Testing.Mtp;
@@ -14,6 +15,10 @@ namespace DevTools.Testing.Mtp;
 /// </summary>
 internal static class MtpNodeResults
 {
+    /// <summary>MTP 2.x only; MTP 3 removed the type, so it is matched by name.</summary>
+    private const string CancelledStateTypeName =
+        "Microsoft.Testing.Platform.Extensions.Messages.CancelledTestNodeStateProperty";
+
     public static bool HasTerminalState(TestNode node)
     {
         var properties = node.Properties;
@@ -21,7 +26,7 @@ internal static class MtpNodeResults
             || properties.SingleOrDefault<FailedTestNodeStateProperty>() is not null
             || properties.SingleOrDefault<ErrorTestNodeStateProperty>() is not null
             || properties.SingleOrDefault<TimeoutTestNodeStateProperty>() is not null
-            || properties.SingleOrDefault<CancelledTestNodeStateProperty>() is not null
+            || CancelledState(properties) is not null
             || properties.SingleOrDefault<PassedTestNodeStateProperty>() is not null;
     }
 
@@ -46,7 +51,7 @@ internal static class MtpNodeResults
         var failed = properties.SingleOrDefault<FailedTestNodeStateProperty>();
         var error = properties.SingleOrDefault<ErrorTestNodeStateProperty>();
         var timeout = properties.SingleOrDefault<TimeoutTestNodeStateProperty>();
-        var cancelled = properties.SingleOrDefault<CancelledTestNodeStateProperty>();
+        var cancelled = CancelledState(properties);
         var terminal = HasTerminalState(node);
         var abandoned = !terminal
             && runCancelled
@@ -55,7 +60,7 @@ internal static class MtpNodeResults
             return null;
 
         var outcome = GetOutcome(skipped, failed, error, timeout, cancelled, abandoned);
-        var exception = failed?.Exception ?? error?.Exception ?? timeout?.Exception ?? cancelled?.Exception;
+        var exception = failed?.Exception ?? error?.Exception ?? timeout?.Exception ?? ExceptionOf(cancelled);
         var message = skipped?.Explanation
             ?? failed?.Explanation
             ?? error?.Explanation
@@ -83,12 +88,23 @@ internal static class MtpNodeResults
             SkipReason: skipped?.Explanation);
     }
 
+    private static TestNodeStateProperty? CancelledState(PropertyBag properties)
+    {
+        var state = properties.SingleOrDefault<TestNodeStateProperty>();
+        return state?.GetType().FullName == CancelledStateTypeName ? state : null;
+    }
+
+    private static Exception? ExceptionOf(TestNodeStateProperty? state) =>
+        state is null
+            ? null
+            : InternalMembers.Property(state.GetType(), "Exception").GetValue(state) as Exception;
+
     private static string GetOutcome(
         SkippedTestNodeStateProperty? skipped,
         FailedTestNodeStateProperty? failed,
         ErrorTestNodeStateProperty? error,
         TimeoutTestNodeStateProperty? timeout,
-        CancelledTestNodeStateProperty? cancelled,
+        TestNodeStateProperty? cancelled,
         bool abandoned)
     {
         if (cancelled is not null || abandoned)
