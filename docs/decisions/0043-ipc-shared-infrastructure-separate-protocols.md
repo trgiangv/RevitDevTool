@@ -139,9 +139,11 @@ Defects on `develop`:
    Peer close stays `Disconnected`. Each pipe keeps its own limit.
    The daemon control pipe does not use the test-pipe reader.
 
-9. **`SendNotification` can stay a write to every test-pipe connection
-   until a publisher has a connection id or a run id.** Clients already
-   drop other run ids. Do not change progress method names for this.
+9. **Progress goes only to the connection whose request is running**
+   (amended 2026-12-25). Before, it was a write to every test-pipe
+   connection, one after another, so one client that did not read stopped
+   progress for all of them. Each connection has one ordered send queue.
+   Progress method names do not change.
 
 10. **Each message format keeps its serializer.** MCP SDK options,
     `IpcJsonContext`, `ControlJsonContext`, and `TestingJsonContext` stay
@@ -192,8 +194,8 @@ Tradeoffs:
 - The add-in cannot tell if the Daemon is up, or if sign-in succeeded.
   That state stays on the Daemon.
 - Three serializers remain. The daemon control pipe has no reply records.
-- `SendNotification` still writes to every test-pipe connection until a
-  publisher has a connection id.
+- A client that leaves more than 64 MiB unread is disconnected, which
+  cancels its run.
 - Host work can still run after the client disconnects. That keeps the
   next `testing/run` able to start after a breakpoint.
 

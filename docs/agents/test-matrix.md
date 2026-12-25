@@ -166,7 +166,7 @@ Well covered:
 - Framing: length-prefixed `BridgeMessage`, distinct from MCP NDJSON.
 - Parse and routing: `PytestExecutionService.TryParseRunRequest`, `PytestPathResolver`, unknown method and invalid params on `PytestRequestHandler` / `IpyTestRequestHandler`, `instance/info`.
 - Pipe server: `DevToolsPipeServer` start, stop, dispose, and an in-process `instance/info` round trip (`DevToolsPipeServerTests`, unique pipe names).
-- Progress vs batch: a null `NotificationSender` creates no progress callback; a set sender does.
+- Send queue: an idle client delays no other, events arrive before the response, overflow closes only the slow client (`DevToolsPipeServerRoutingTests`).
 
 Not in headless CI:
 
