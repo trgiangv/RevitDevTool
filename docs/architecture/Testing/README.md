@@ -92,7 +92,7 @@ Consumer copy/layout lives in `build/RevitDevTool.TestAdapter.targets`.
 
 Not in this graph: `Testing.Host` as a testhost project, `NUnit.Runtime` /
 `TUnit.Runtime` / `MSTest.Runtime` as packed nupkg contents.
-TUnit runtime sources are Compile-linked into `TUnit.MTP`. `MtpNodeResults` (owned by `MSTest.Runtime`) is linked into `TUnit.Runtime` as the shared MTP node to result core. MSTest discovery
+TUnit runtime sources are Compile-linked into `TUnit.MTP`. `MtpNodeResults` (MTP node to result core) and `ThreadContext`, both owned by `MSTest.Runtime`, are linked into `TUnit.Runtime`. MSTest discovery
 stays in `MSTest.MTP` and does not compile-link the in-host session.
 
 ### Consumer build order (`build/RevitDevTool.TestAdapter.targets`)
@@ -243,6 +243,13 @@ always runs NUnit on the calling thread (the main-thread dispatcher), so the
 stop is armed before the run starts. MSTest passes the token on
 `TestApplicationOptions` into `CreateBuilderAsync`; TUnit passes it to its
 engine. A test body already on the host thread is not interrupted.
+
+TUnit and MSTest schedule their work on the thread pool. `ThreadContext`
+(owned by `MSTest.Runtime`, linked into `TUnit.Runtime`) turns the calling host thread into a
+work queue for the length of the run. MSTest sends code there through the method and
+constructor invokers of `ReflectionMetadataHook`; TUnit through `TUnitHostExecutor`,
+which the attribute in `TUnitMtpBuilderHook.cs` installs from `TestingProcessHold`.
+Both seams are public framework API.
 
 Timeout: the host must start the run within `PerTestTimeout`. The host sends a
 `started` event once the run begins on its main thread; if it never comes, the

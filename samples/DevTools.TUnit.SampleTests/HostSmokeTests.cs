@@ -34,4 +34,11 @@ public sealed class HostSmokeTests
         Trace.WriteLine("ERR devtools-tunit-sample-trace");
         Debug.WriteLine("ERR devtools-tunit-sample-debug");
     }
+
+    [Test]
+    public async Task Runs_in_api_mode()
+    {
+        await Task.Yield();
+        await Assert.That(Nice3point.Revit.Toolkit.RevitContext.IsRevitInApiMode).IsTrue();
+    }
 }

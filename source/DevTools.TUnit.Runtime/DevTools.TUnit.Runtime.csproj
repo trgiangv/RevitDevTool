@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <Compile Include="..\DevTools.MSTest.Runtime\MtpNodeResults.cs" Link="MtpNodeResults.cs" />
+    <Compile Include="..\DevTools.MSTest.Runtime\ThreadContext.cs" Link="ThreadContext.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -85,7 +85,7 @@ public sealed class AdapterArchitectureTests
         Assert.Contains("SourceRegistrar.IsEnabled", host, StringComparison.Ordinal);
         Assert.Contains("TUnitSourceCatalog.Retain", host, StringComparison.Ordinal);
         Assert.Contains("TUnitSourceCatalog.Retain", catalog, StringComparison.Ordinal);
-        Assert.Contains("SynchronizationContext.SetSynchronizationContext(null)", host, StringComparison.Ordinal);
+        Assert.Contains("ThreadContext.Run", host, StringComparison.Ordinal);
         Assert.Contains("TUnit.Engine", project, StringComparison.Ordinal);
         Assert.Contains("TUnit.Core", project, StringComparison.Ordinal);
         Assert.DoesNotContain("PackageReference Include=\"System.Text.Json\"", project, StringComparison.Ordinal);

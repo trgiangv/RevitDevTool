@@ -132,15 +132,18 @@ Skip/Explicit, and timeout. Nested `TestApplication` / `AddTUnit()` is not
 used.
 
 `TUnitEngineCommandLine` implements MTP `ICommandLineOptions` and answers
-`maximum-parallel-tests` with `["1"]` so work stays on the host API
-thread. `TUnitEngineConfiguration` answers
+`maximum-parallel-tests` with `["1"]` so tests run one at a time. `TUnitEngineConfiguration` answers
 `platformOptions:resultDirectory`, `currentWorkingDirectory`, and
 `testHostWorkingDirectory`. Those keys are Engine/MTP, not DevTools
 config.
 
-In-host Engine execution clears `SynchronizationContext` so
-`await Task.Delay` / `Task.Yield` on the API thread does not deadlock
-`GetResult()`.
+The engine itself runs on the thread pool. `ThreadContext.Run` keeps the host API
+thread as a work queue until the engine ends, and test bodies, their code after an
+`await`, and every hook run there. So do the test class constructor, property
+injection, `IAsyncInitializer` and disposal. The adapter compiles
+`ThreadExecutorAttribute` into the test assembly, and TUnit gets the
+executor from it. A test's own executor attribute wins. Data sources and shared
+fixtures stay on the engine thread, so they must not call the host API.
 
 `TUnit.Core`, `TUnit.Engine`, and `Microsoft.Testing.Platform` come from the
 test output. Collectible load contexts apply on modern host TFMs. .NET Framework

@@ -1,5 +1,7 @@
 using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
+using DevTools.Testing.Mtp;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text;
@@ -32,7 +34,7 @@ public static class Program
 
         var executable = Process.GetCurrentProcess().MainModule?.FileName
             ?? Assembly.GetExecutingAssembly().Location;
-        foreach (var check in new[] { "metadata", "identity", "generation", "output", "selection", "cancel" })
+        foreach (var check in new[] { "metadata", "identity", "generation", "output", "selection", "threads", "cancel" })
         {
             var code = RunChild(executable, check);
             if (code != 0)
@@ -101,6 +103,7 @@ public static class Program
         "generation" => Generation(),
         "output" => Output(),
         "selection" => Selection(),
+        "threads" => Threads(),
         "cancel" => Cancel(),
         _ => Fail("unknown check " + name),
     };
@@ -149,7 +152,11 @@ public static class Program
         var assemblyB = LoadFixture(pathB);
         // Another generation registered its copy last (MTP keeps ONE process-wide hook).
         // A session must still run the copy it was created for.
-        MSTestAssemblyRegistration.Register(assemblyB);
+        ThreadContext.Run(threadContext =>
+        {
+            MSTestAssemblyRegistration.Register(assemblyB, threadContext);
+            return Task.FromResult(true);
+        });
         using var session = new MSTestRuntimeSession(assemblyA, pathA, "generation");
         var response = session.Run(Request(pathA, TestSelection.All), new Sink(), CancellationToken.None);
         var executed = GetField(assemblyA, "ExecutingAssembly") as Assembly;
@@ -388,6 +395,24 @@ public static class Program
             return Fail("selection names " + names.DiagnosticCode);
 
         Console.WriteLine("PASS selection");
+        return 0;
+    }
+
+    private static int Threads()
+    {
+        var path = FindFixture("Threads", "DevTools.MSTest.ThreadsProbe");
+        var assembly = LoadFixture(path);
+        using var session = new MSTestRuntimeSession(assembly, path, "threads");
+        var response = session.Run(Request(path, TestSelection.All), new Sink(), CancellationToken.None);
+        var marks = (ConcurrentDictionary<string, int>)GetField(assembly, "Threads")!;
+        var elsewhere = marks.Where(mark => mark.Value != Environment.CurrentManagedThreadId).Select(mark => mark.Key).ToList();
+        if (marks.Count != 11 || elsewhere.Count != 0)
+            return Fail("threads marks=" + string.Join(",", marks.Keys) + " elsewhere=" + string.Join(",", elsewhere));
+        var failed = response.Results.Single(result => result.Outcome != TestOutcomes.Passed);
+        if (response.Results.Count != 4 || failed.Message?.Contains("expected failure") != true)
+            return Fail("threads results " + Describe(response));
+
+        Console.WriteLine("PASS threads");
         return 0;
     }
 

@@ -1,5 +1,6 @@
 using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
+using DevTools.Testing.Mtp;
 using Microsoft.Testing.Platform.Extensions.Messages;
 using Microsoft.Testing.Platform.Extensions.TestFramework;
 using Microsoft.Testing.Platform.Requests;
@@ -27,19 +28,14 @@ internal static class TUnitEngineHost
         SourceRegistrar.IsEnabled = true;
         RuntimeHelpers.RunModuleConstructor(testAssembly.ManifestModule.ModuleHandle);
         TUnitSourceCatalog.Retain(testAssembly);
-        var captured = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(null);
-        try
+        return ThreadContext.Run(async threadContext =>
         {
-            return RunEngine(selection, cancellationToken);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(captured);
-        }
+            using (TUnitHostExecutor.Install(threadContext))
+                return await RunEngine(selection, cancellationToken).ConfigureAwait(false);
+        });
     }
 
-    private static IReadOnlyList<TestCaseResult> RunEngine(
+    private static async Task<IReadOnlyList<TestCaseResult>> RunEngine(
         TestSelection selection,
         CancellationToken cancellationToken)
     {
@@ -64,14 +60,14 @@ internal static class TUnitEngineHost
         var createContext = bindings.CreateCreateContext(sessionUid, cancellationToken);
         var closeContext = bindings.CreateCloseContext(sessionUid, cancellationToken);
 
-        framework.CreateTestSessionAsync(createContext).GetAwaiter().GetResult();
+        await framework.CreateTestSessionAsync(createContext).ConfigureAwait(false);
         try
         {
-            framework.ExecuteRequestAsync(executeContext).GetAwaiter().GetResult();
+            await framework.ExecuteRequestAsync(executeContext).ConfigureAwait(false);
         }
         finally
         {
-            framework.CloseTestSessionAsync(closeContext).GetAwaiter().GetResult();
+            await framework.CloseTestSessionAsync(closeContext).ConfigureAwait(false);
         }
 
         if (messageBus.BindFailure is { } bindFailure)

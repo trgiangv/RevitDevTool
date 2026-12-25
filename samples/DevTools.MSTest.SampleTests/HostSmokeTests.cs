@@ -33,4 +33,10 @@ public sealed class HostSmokeTests
         Trace.WriteLine("ERR devtools-mstest-sample-trace");
         Debug.WriteLine("ERR devtools-mstest-sample-debug");
     }
+
+    [TestMethod]
+    public void Runs_in_api_mode()
+    {
+        Assert.IsTrue(Nice3point.Revit.Toolkit.RevitContext.IsRevitInApiMode);
+    }
 }

@@ -1,6 +1,7 @@
 using DevTools.MSTest.MTP;
 using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
+using DevTools.Testing.Mtp;
 using Microsoft.Testing.Platform.Builder;
 using System.Reflection;
 using System.Text;
@@ -39,7 +40,8 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
             default:
                 {
                     var selection = WithDependencies(request.Selection);
-                    return RunApplication(request, selection, eventSink, cancellationToken).GetAwaiter().GetResult();
+                    return ThreadContext.Run(threadContext =>
+                        RunApplication(request, selection, eventSink, threadContext, cancellationToken));
                 }
         }
 
@@ -65,10 +67,11 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
         TestRunRequest request,
         TestSelection selection,
         ITestEventSink eventSink,
+        ThreadContext threadContext,
         CancellationToken cancellationToken)
     {
         // MTP keeps one process-wide metadata hook; the last generation to register wins.
-        MSTestAssemblyRegistration.Register(_testAssembly);
+        MSTestAssemblyRegistration.Register(_testAssembly, threadContext);
 
         var configPath = Path.Combine(Path.GetTempPath(), "devtools-mstest-" + request.RunId.ToString("N") + ".testconfig.json");
         var resultsDirectory = Path.Combine(Path.GetTempPath(), "devtools-mstest-" + request.RunId.ToString("N"));

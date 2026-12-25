@@ -88,8 +88,9 @@ Filters, `--filter-uid`, and exit 8: [mtp-filter.md](references/mtp-filter.md).
 
 ## Write tests
 
-NUnit bodies run on the Autodesk API context; MSTest bodies do not
-([mstest.md](references/mstest.md)). WPF `Dispatcher.Invoke` is not an API
+Test bodies run on the Autodesk API context in all three frameworks. The code each
+framework keeps off it is listed in [tunit.md](references/tunit.md) and
+[mstest.md](references/mstest.md). WPF `Dispatcher.Invoke` is not an API
 context. Locate fixtures and outputs with `[CallerFilePath]`: test assemblies are
 stream-loaded, and NUnit's `TestContext.WorkDirectory` points at a generation
 shadow.

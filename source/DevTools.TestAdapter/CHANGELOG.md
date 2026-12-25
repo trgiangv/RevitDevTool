@@ -3,6 +3,12 @@
 All notable changes to `RevitDevTool.TestAdapter` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- TUnit and MSTest test bodies, setup and cleanup methods, and test class constructors run on the host API thread. They ran on a thread-pool thread, where Autodesk API calls could fail or crash the host.
+
 ## [0.4.0]
 
 ### Breaking

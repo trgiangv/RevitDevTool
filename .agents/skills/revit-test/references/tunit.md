@@ -62,7 +62,10 @@ Select Explicit with `--filter MethodName` (same adapter filter as NUnit).
 
 Common shapes that run in-host: `[Arguments]`, method/class data sources,
 property injection, `[Repeat]`, `[Retry]`, `[DependsOn]`, Before/After hooks.
-Autodesk API calls in hooks still run on the host API thread via the provider.
+Test bodies (also after an `await`), hooks, and the test class constructor run on
+the host API thread. Data sources and shared `ClassDataSource` fixtures do not:
+keep Autodesk API calls out of them. An executor attribute of your own, such as
+`[STAThreadExecutor]`, moves the test off the API thread.
 
 Discovery expands data/repeat into leaves locally (no host). Run executes those
 leaves inside the host.
