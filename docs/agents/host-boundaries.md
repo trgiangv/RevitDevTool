@@ -71,7 +71,7 @@ normal testhost assembly reference, not a private bootstrap loader.
 shared-framework probing are outside the kernel; the repository loading scan
 skips that submodule and asserts it stays decoupled.
 
-Native dialog/stdio P/Invoke for launch stays inside `DevTools.Hosting` (`DialogNative`, `HostLaunchService.StdioInheritance`). Do not create `Hosting → Utilities` for Interop. WPF owner/title-bar stays `DevTools.UI/Win32Utils`.
+Native dialog and process-start P/Invoke for launch stays inside `DevTools.Hosting` (`DialogNative`, `HostProcessLauncher`). The launched host inherits no handle of the launching process. Do not create `Hosting → Utilities` for Interop. WPF owner/title-bar stays `DevTools.UI/Win32Utils`.
 
 ## Standalone Daemon
 

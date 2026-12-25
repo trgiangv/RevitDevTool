@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace DevTools.Hosting;
 
@@ -90,78 +89,14 @@ public sealed class HostLaunchService : IHostLaunchService
     {
         try
         {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = exePath,
-                UseShellExecute = false,
-                CreateNoWindow = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                WorkingDirectory = Path.GetDirectoryName(exePath) ?? Environment.CurrentDirectory,
-            };
-            foreach (var arg in arguments)
-                startInfo.ArgumentList.Add(arg);
-
-            Process process;
-            using (StdioInheritance.Suppress())
-            {
-                process = Process.Start(startInfo)
-                    ?? throw new InvalidOperationException($"Failed to start {hostApp} process.");
-            }
-
-            process.StandardInput.Close();
-            _ = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-            return process;
-        }
-        catch (InvalidOperationException)
-        {
-            throw;
+            return HostProcessLauncher.Start(
+                exePath,
+                arguments,
+                Path.GetDirectoryName(exePath) ?? Environment.CurrentDirectory);
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Failed to launch {hostApp}: {ex.Message}", ex);
-        }
-    }
-
-    private static class StdioInheritance
-    {
-        private const uint HandleFlagInherit = 1;
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern IntPtr GetStdHandle(int nStdHandle);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool GetHandleInformation(IntPtr hObject, out uint lpdwFlags);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
-
-        public static IDisposable Suppress()
-        {
-            var previous = new List<(IntPtr Handle, uint Flags)>();
-            foreach (var std in new[] { -10, -11, -12 })
-            {
-                var handle = GetStdHandle(std);
-                if (handle == IntPtr.Zero || handle == new IntPtr(-1))
-                    continue;
-                if (!GetHandleInformation(handle, out var flags))
-                    continue;
-                previous.Add((handle, flags));
-                SetHandleInformation(handle, HandleFlagInherit, 0);
-            }
-
-            return new Restore(previous);
-        }
-
-        private sealed class Restore(List<(IntPtr Handle, uint Flags)> previous) : IDisposable
-        {
-            public void Dispose()
-            {
-                foreach (var entry in previous)
-                    SetHandleInformation(entry.Handle, HandleFlagInherit, entry.Flags & HandleFlagInherit);
-            }
         }
     }
 }

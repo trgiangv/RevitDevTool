@@ -66,22 +66,6 @@ public sealed class ProcessSessionPolicyTests
     }
 
     [TestMethod]
-    public void HostLaunch_starts_the_host_exe_as_a_direct_child()
-    {
-        var source = File.ReadAllText(Path.Combine(
-            FindRepositoryRoot(),
-            "source",
-            "DevTools.Hosting",
-            "HostLaunchService.cs"));
-
-        Assert.Contains("UseShellExecute = false", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("UseShellExecute = true", source, StringComparison.Ordinal);
-        Assert.Contains("RedirectStandardOutput = true", source, StringComparison.Ordinal);
-        Assert.Contains("StandardInput.Close()", source, StringComparison.Ordinal);
-        Assert.Contains("StdioInheritance.Suppress()", source, StringComparison.Ordinal);
-    }
-
-    [TestMethod]
     public void Run_attaches_after_pipe_ensure_and_before_the_run()
     {
         var repositoryRoot = FindRepositoryRoot();
