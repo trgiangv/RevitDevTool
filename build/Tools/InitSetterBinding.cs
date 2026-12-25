@@ -17,17 +17,23 @@ public static class InitSetterBinding
     /// <summary>One line per broken call, for the DLLs that load together from <paramref name="folder"/>.</summary>
     public static IReadOnlyList<string> Broken(string folder)
     {
-        var modules = Directory.EnumerateFiles(folder, "*.dll")
+        var opened = Directory.EnumerateFiles(folder, "*.dll")
             .Select(Module.TryOpen)
             .OfType<Module>()
-            .ToDictionary(module => module.Name, StringComparer.OrdinalIgnoreCase);
+            .ToArray();
+        var modules = opened
+            .GroupBy(module => module.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(module => module.Name.Equals(module.FileName, StringComparison.OrdinalIgnoreCase)).First(),
+                StringComparer.OrdinalIgnoreCase);
         try
         {
             return modules.Values.SelectMany(module => BrokenCalls(module, modules)).Distinct().Order(StringComparer.Ordinal).ToArray();
         }
         finally
         {
-            foreach (var module in modules.Values) module.Dispose();
+            foreach (var module in opened) module.Dispose();
         }
     }
 
@@ -48,7 +54,7 @@ public static class InitSetterBinding
         }
     }
 
-    private sealed class Module(PEReader image, MetadataReader reader) : IDisposable
+    private sealed class Module(string path, PEReader image, MetadataReader reader) : IDisposable
     {
         private readonly Lazy<ILookup<string, TypeDefinitionHandle>> _types =
             new(() => reader.TypeDefinitions.ToLookup(handle => DefinitionName(reader, handle), StringComparer.Ordinal));
@@ -57,13 +63,15 @@ public static class InitSetterBinding
 
         public string Name { get; } = reader.GetString(reader.GetAssemblyDefinition().Name);
 
+        public string FileName { get; } = Path.GetFileNameWithoutExtension(path);
+
         public static Module? TryOpen(string path)
         {
             var image = new PEReader(File.OpenRead(path));
             try
             {
                 if (image.HasMetadata && image.GetMetadataReader() is { IsAssembly: true } reader)
-                    return new Module(image, reader);
+                    return new Module(path, image, reader);
             }
             catch (BadImageFormatException)
             {

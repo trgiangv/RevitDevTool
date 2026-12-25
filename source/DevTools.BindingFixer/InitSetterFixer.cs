@@ -26,80 +26,20 @@ public static class InitSetterFixer
     public static IReadOnlyList<(string File, int Calls)> Fix(string folder, IEnumerable<string> references)
     {
         using var resolver = new ReferenceResolver(folder, references);
-        var modules = Directory.EnumerateFiles(folder, "*.dll")
-            .Select(path => (Path: path, Module: TryRead(path, resolver, symbols: false)))
-            .Where(item => item.Module?.Assembly != null)
-            .ToDictionary(item => item.Module!.Assembly.Name.Name, item => (item.Path, Module: item.Module!), StringComparer.OrdinalIgnoreCase);
-        try
+        using var shipped = new ShippedModules(folder, resolver);
+        var changed = new List<(string, int)>();
+        foreach (var (path, module) in shipped.Loaded)
         {
-            var changed = new List<(string, int)>();
-            foreach (var (path, module) in modules.Values)
-            {
-                if (!module.GetMemberReferences().OfType<MethodReference>().Any(call => Mismatch(call, module) != null)) continue;
+            if (!shipped.HasBrokenCall(module)) continue;
 
-                using var writable = TryRead(path, resolver, symbols: true)!;
-                var calls = 0;
-                foreach (var call in Calls(writable))
-                {
-                    if (Mismatch(call, writable) is not { } shipped) continue;
-
-                    call.ReturnType = new RequiredModifierType(Import(shipped, writable), ((RequiredModifierType)call.ReturnType).ElementType);
-                    calls++;
-                }
-
-                Replace(path, writable);
-                changed.Add((Path.GetFileName(path), calls));
-            }
-
-            return changed;
-        }
-        finally
-        {
-            foreach (var (_, module) in modules.Values) module.Dispose();
+            using var writable = TryRead(path, resolver, symbols: true)!;
+            var calls = shipped.Repair(writable);
+            Replace(path, writable);
+            changed.Add((Path.GetFileName(path), calls));
         }
 
-        // The modifier the shipped setter has, when the call names another one.
-        TypeReference? Mismatch(MethodReference call, ModuleDefinition caller)
-        {
-            if (InitModifier(call.ReturnType) is not { } named) return null;
-
-            var type = call.DeclaringType.GetElementType();
-            // After a merge the caller and the setter are in one DLL.
-            var assembly = type.Scope is AssemblyNameReference scope ? scope.Name : caller.Assembly.Name.Name;
-            if (!modules.TryGetValue(assembly, out var target)) return null;
-
-            var setter = target.Module.GetType(type.FullName)?.Methods.FirstOrDefault(method => method.Name == call.Name);
-            return InitModifier(setter?.ReturnType) is { } shipped && Owner(shipped, target.Module) != Owner(named, caller) ? shipped : null;
-        }
-
-        // A build for .NET 5 or later has no copy of its own: it uses the type of .NET, and some forward to it.
-        // Without the type or a forward the name leads nowhere, so it keeps the assembly and matches no setter.
-        (string Assembly, string Type) Owner(TypeReference modifier, ModuleDefinition module)
-        {
-            var assembly = modifier.Scope is AssemblyNameReference reference ? reference.Name : module.Assembly.Name.Name;
-            return modules.TryGetValue(assembly, out var owner)
-                   && !owner.Module.ExportedTypes.Any(type => type.IsForwarder && type.FullName == modifier.FullName)
-                ? (owner.Module.Assembly.Name.Name, modifier.FullName)
-                : (Runtime, InitType);
-        }
-
-        TypeReference Import(TypeReference shipped, ModuleDefinition caller)
-        {
-            var (assembly, _) = Owner(shipped, shipped.Module);
-            if (assembly == caller.Assembly.Name.Name) return caller.GetType(shipped.FullName);
-
-            var name = assembly == Runtime ? SystemRuntime : modules[assembly].Module.Assembly.Name;
-            var scope = caller.AssemblyReferences.FirstOrDefault(reference => reference.Name == name.Name);
-            if (scope == null)
-            {
-                scope = new AssemblyNameReference(name.Name, name.Version) { PublicKeyToken = name.PublicKeyToken };
-                caller.AssemblyReferences.Add(scope);
-            }
-
-            return new TypeReference(shipped.Namespace, shipped.Name, caller, scope);
-        }
+        return changed;
     }
-
     private static TypeReference? InitModifier(TypeReference? type) =>
         type is RequiredModifierType { ModifierType: var modifier } && modifier.Name.EndsWith(InitType, StringComparison.Ordinal) ? modifier : null;
 
@@ -153,17 +93,100 @@ public static class InitSetterFixer
         }
     }
 
+    /// <summary>The DLLs of the folder that .NET loads: of two files with one assembly name, the file that has that name.</summary>
+    private sealed class ShippedModules : IDisposable
+    {
+        private readonly (string Path, ModuleDefinition Module)[] _read;
+        private readonly Dictionary<string, (string Path, ModuleDefinition Module)> _byName;
+
+        public ShippedModules(string folder, IAssemblyResolver resolver)
+        {
+            _read = Directory.EnumerateFiles(folder, "*.dll")
+                .Select(path => (Path: path, Module: TryRead(path, resolver, symbols: false)))
+                .Where(item => item.Module?.Assembly != null)
+                .Select(item => (item.Path, Module: item.Module!))
+                .ToArray();
+            _byName = _read
+                .GroupBy(item => item.Module.Assembly.Name.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.OrderByDescending(HasAssemblyFileName).First(), StringComparer.OrdinalIgnoreCase);
+        }
+
+        public IEnumerable<(string Path, ModuleDefinition Module)> Loaded => _byName.Values;
+
+        public bool HasBrokenCall(ModuleDefinition module) =>
+            module.GetMemberReferences().OfType<MethodReference>().Any(call => Mismatch(call, module) != null);
+
+        public int Repair(ModuleDefinition module)
+        {
+            var calls = 0;
+            foreach (var call in Calls(module))
+            {
+                if (Mismatch(call, module) is not { } setter) continue;
+
+                call.ReturnType = new RequiredModifierType(Import(setter, module), ((RequiredModifierType)call.ReturnType).ElementType);
+                calls++;
+            }
+
+            return calls;
+        }
+
+        public void Dispose()
+        {
+            foreach (var (_, module) in _read) module.Dispose();
+        }
+
+        private static bool HasAssemblyFileName((string Path, ModuleDefinition Module) item) =>
+            item.Module.Assembly.Name.Name.Equals(Path.GetFileNameWithoutExtension(item.Path), StringComparison.OrdinalIgnoreCase);
+
+        // The modifier the shipped setter has, when the call names another one.
+        private TypeReference? Mismatch(MethodReference call, ModuleDefinition caller)
+        {
+            if (InitModifier(call.ReturnType) is not { } named) return null;
+
+            var type = call.DeclaringType.GetElementType();
+            // After a merge the caller and the setter are in one DLL.
+            if (!_byName.TryGetValue(AssemblyOf(type, caller), out var target)) return null;
+
+            var setter = target.Module.GetType(type.FullName)?.Methods.FirstOrDefault(method => method.Name == call.Name);
+            return InitModifier(setter?.ReturnType) is { } shipped && Owner(shipped, target.Module) != Owner(named, caller) ? shipped : null;
+        }
+
+        // A build for .NET 5 or later has no copy of its own: it uses the type of .NET, and some forward to it.
+        // Without the type or a forward the name leads nowhere, so it keeps the assembly and matches no setter.
+        private (string Assembly, string Type) Owner(TypeReference modifier, ModuleDefinition module) =>
+            _byName.TryGetValue(AssemblyOf(modifier, module), out var owner)
+            && !owner.Module.ExportedTypes.Any(type => type.IsForwarder && type.FullName == modifier.FullName)
+                ? (owner.Module.Assembly.Name.Name, modifier.FullName)
+                : (Runtime, InitType);
+
+        private TypeReference Import(TypeReference shipped, ModuleDefinition caller)
+        {
+            var (assembly, _) = Owner(shipped, shipped.Module);
+            if (assembly == caller.Assembly.Name.Name) return caller.GetType(shipped.FullName);
+
+            var name = assembly == Runtime ? SystemRuntime : _byName[assembly].Module.Assembly.Name;
+            var scope = caller.AssemblyReferences.FirstOrDefault(reference => reference.Name == name.Name);
+            if (scope == null)
+            {
+                scope = new AssemblyNameReference(name.Name, name.Version) { PublicKeyToken = name.PublicKeyToken };
+                caller.AssemblyReferences.Add(scope);
+            }
+
+            return new TypeReference(shipped.Namespace, shipped.Name, caller, scope);
+        }
+
+        private static string AssemblyOf(TypeReference type, ModuleDefinition module) =>
+            type.Scope is AssemblyNameReference reference ? reference.Name : module.Assembly.Name.Name;
+    }
     private sealed class ReferenceResolver : DefaultAssemblyResolver
     {
-        private readonly Dictionary<string, string> _references;
-
         public ReferenceResolver(string folder, IEnumerable<string> references)
         {
             AddSearchDirectory(folder);
-            _references = references.Where(File.Exists)
+            var dictionary = references.Where(File.Exists)
                 .GroupBy(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-            ResolveFailure += (_, name) => _references.TryGetValue(name.Name, out var path)
+            ResolveFailure += (_, name) => dictionary.TryGetValue(name.Name, out var path)
                 ? AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = this, InMemory = true })
                 : null;
         }

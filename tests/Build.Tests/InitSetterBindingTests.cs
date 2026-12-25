@@ -49,6 +49,23 @@ public sealed class InitSetterBindingTests
     }
 
     [TestMethod]
+    [DataRow("Copy.dll")]
+    [DataRow("Other.dll")]
+    public void Copy_under_another_name_is_ignored(string copy)
+    {
+        var compiled = Library(ownIsExternalInit: false);
+        WriteCaller(compiled);
+        File.WriteAllBytes(Path.Combine(_folder, "Lib.dll"), Library(ownIsExternalInit: true));
+        File.WriteAllBytes(Path.Combine(_folder, copy), compiled);
+
+        Assert.HasCount(1, InitSetterBinding.Broken(_folder));
+        Assert.AreEqual(("App.dll", 1), Assert.ContainsSingle(InitSetterFixer.Fix(_folder, [])));
+
+        Assert.IsEmpty(InitSetterBinding.Broken(_folder));
+        RunCaller();
+    }
+
+    [TestMethod]
     public void Fixer_leaves_a_working_caller_alone()
     {
         var library = Library(ownIsExternalInit: true);
