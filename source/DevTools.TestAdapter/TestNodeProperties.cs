@@ -83,29 +83,38 @@ internal static class TestNodeProperties
         AddAttachments(properties, result.Attachments);
     }
 
+    /// <summary>
+    /// Sets the init-only members by reflection. A net8 test project gets MTP 3's netstandard2.0
+    /// build, whose init setters have another signature than the net8 build this compiles against.
+    /// </summary>
+    private static TestNode CreateNode(string uid, string displayName, PropertyBag properties)
+    {
+        var node = (TestNode)Activator.CreateInstance(typeof(TestNode))!;
+        InternalMembers.Property(typeof(TestNode), nameof(TestNode.Uid)).SetValue(node, new TestNodeUid(uid));
+        InternalMembers.Property(typeof(TestNode), nameof(TestNode.DisplayName)).SetValue(node, displayName);
+        InternalMembers.Property(typeof(TestNode), nameof(TestNode.Properties)).SetValue(node, properties);
+        return node;
+    }
+
     public static TestNode CreateErrorNode(string uid, string displayName, Exception exception)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(uid);
         ArgumentNullException.ThrowIfNull(exception);
 
-        return new TestNode
-        {
-            Uid = new TestNodeUid(uid),
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? uid : displayName,
-            Properties = new PropertyBag(new ErrorTestNodeStateProperty(exception)),
-        };
+        return CreateNode(
+            uid,
+            string.IsNullOrWhiteSpace(displayName) ? uid : displayName,
+            new PropertyBag(new ErrorTestNodeStateProperty(exception)));
     }
 
     public static TestNode CreateStopNode(string sentence)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sentence);
 
-        return new TestNode
-        {
-            Uid = new TestNodeUid("devtools.testadapter.stop"),
-            DisplayName = sentence,
-            Properties = new PropertyBag(new ErrorTestNodeStateProperty()),
-        };
+        return CreateNode(
+            "devtools.testadapter.stop",
+            sentence,
+            new PropertyBag(new ErrorTestNodeStateProperty()));
     }
 
     private static Exception CreateException(TestCaseResult result)
@@ -121,12 +130,10 @@ internal static class TestNodeProperties
         var properties = new List<IProperty> { DiscoveredTestNodeStateProperty.CachedInstance };
         AddMethodIdentifier(properties, test, assemblyPath);
         TestNodeProperties.AddSource(properties, test.Source);
-        return new TestNode
-        {
-            Uid = new TestNodeUid(OpaqueUid(test.TestId, test.FullName, test.DisplayName)),
-            DisplayName = test.DisplayName,
-            Properties = new PropertyBag(properties),
-        };
+        return CreateNode(
+            OpaqueUid(test.TestId, test.FullName, test.DisplayName),
+            test.DisplayName,
+            new PropertyBag(properties));
     }
 
     internal static TestNode ToResultNode(
@@ -138,12 +145,10 @@ internal static class TestNodeProperties
         TestNodeProperties.AddCommonResultProperties(properties, result);
         AddMethodIdentifier(properties, FindDiscovered(discovered, result), assemblyPath);
 
-        return new TestNode
-        {
-            Uid = new TestNodeUid(OpaqueUid(result.TestId, result.FullName, result.DisplayName)),
-            DisplayName = result.DisplayName,
-            Properties = new PropertyBag(properties),
-        };
+        return CreateNode(
+            OpaqueUid(result.TestId, result.FullName, result.DisplayName),
+            result.DisplayName,
+            new PropertyBag(properties));
     }
 
     private static readonly ConditionalWeakTable<IReadOnlyList<TestDiscoveredTest>, Dictionary<string, TestDiscoveredTest>> DiscoveredById = new();
