@@ -13,8 +13,7 @@
 
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />
-    <PackageVersion Include="MSTest.TestFramework" Version="$(MSTestSdkVersion)" />
-    <PackageReference Include="MSTest.TestFramework">
+    <PackageReference Include="MSTest.TestFramework" VersionOverride="$(MSTestSdkVersion)">
       <ExcludeAssets>analyzers;build;buildTransitive</ExcludeAssets>
     </PackageReference>
   </ItemGroup>

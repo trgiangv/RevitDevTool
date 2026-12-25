@@ -14,12 +14,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="MSTest.TestFramework" Version="$(MSTestSdkVersion)" />
-    <PackageVersion Include="MSTest.TestAdapter" Version="$(MSTestSdkVersion)" />
-    <PackageReference Include="MSTest.TestFramework">
+    <PackageReference Include="MSTest.TestFramework" VersionOverride="$(MSTestSdkVersion)">
       <ExcludeAssets>analyzers</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="MSTest.TestAdapter">
+    <PackageReference Include="MSTest.TestAdapter" VersionOverride="$(MSTestSdkVersion)">
       <ExcludeAssets>analyzers</ExcludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Testing.Platform" />
@@ -37,7 +35,7 @@
   <!-- Same listing and [DependsOn] closure the testhost uses. The in-host session
        adds the prerequisites of a run by id itself, from its own listing. -->
   <ItemGroup>
-    <Compile Include="..\DevTools.MSTest.MTP\MSTestListing.cs" Link="MSTestListing.cs" />
+    <Compile Include="..\DevTools.MSTest.MTP\MSTestCatalog.cs" Link="MSTestCatalog.cs" />
     <Compile Include="..\DevTools.MSTest.MTP\MSTestExpansion.cs" Link="MSTestExpansion.cs" />
     <Compile Include="..\DevTools.MSTest.MTP\MtpDiscoveryInternals.cs" Link="MtpDiscoveryInternals.cs" />
   </ItemGroup>

@@ -68,7 +68,7 @@ a public replacement.
    | Seam | Why it stays |
    |------|----------------|
    | `ReflectionMetadataHook.Register` before `AddMSTest` | MSTest 4.5 still resolves the test assembly through that hook. No public "use this `Assembly` instance" API was added. |
-   | `MtpDiscoveryInternals` (`_host`, `_discoveredTestsForJson`, stdout silence) | `--list-tests json` still buffers nodes on the platform output device and writes JSON to process stdout. `MSTestListing` still cannot read discovery from `IDataConsumer`. |
+   | `MtpDiscoveryInternals` (`_host`, `_discoveredTestsForJson`, stdout silence) | `--list-tests json` still buffers nodes on the platform output device and writes JSON to process stdout. `MSTestCatalog` still cannot read discovery from `IDataConsumer`. |
    | `MSTestConsoleCapture` and `mstest:output:captureTrace=false` | 4.5 does not stop MSTest from replacing `Console` / `Trace` unless that switch stays off. |
    | `[DependsOn]` closure before `--filter-uid` | Filtered runs still contain only the requested ids. MSTest still orders dependencies only inside that set. |
    | `Logger.OnLogMessage` handler accumulated per `UnitTestRunner` | Not listed as fixed in 4.5.1. The handler still roots a delegate on the loaded framework. |

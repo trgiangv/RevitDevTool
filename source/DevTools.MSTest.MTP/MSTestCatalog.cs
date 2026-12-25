@@ -10,9 +10,9 @@ namespace DevTools.MSTest.MTP;
 /// One <c>--list-tests</c> pass. Both the testhost discoverer and the in-host runtime
 /// use it, so a filtered run and the tree that published it share the same uids.
 /// </summary>
-internal static class MSTestListing
+internal static class MSTestCatalog
 {
-    public static List<TestDiscoveredTest> List(Assembly testAssembly)
+    public static List<TestDiscoveredTest> Discover(Assembly testAssembly)
     {
         ArgumentNullException.ThrowIfNull(testAssembly);
         var resultsDirectory = Path.Combine(Path.GetTempPath(), "devtools-mstest-list-" + Guid.NewGuid().ToString("N"));

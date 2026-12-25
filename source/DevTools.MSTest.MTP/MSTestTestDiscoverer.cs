@@ -28,7 +28,7 @@ public sealed class MSTestTestDiscoverer : ITestDiscoverer
         using var load = DiscoveryAssemblyLoad.Open(fullPath);
         var testAssembly = load.Assembly;
         RegisterWhenAnotherCopyIsLoaded(testAssembly);
-        var listed = MSTestListing.List(testAssembly);
+        var listed = MSTestCatalog.Discover(testAssembly);
         var selected = Select(listed, selection);
         return selection.Kind == TestSelectionKind.All
             ? selected

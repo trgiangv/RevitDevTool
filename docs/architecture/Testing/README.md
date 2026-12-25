@@ -525,5 +525,5 @@ MSTest `[DependsOn]` does not add a prerequisite to a filtered run. Both the
 testhost (`MSTestTestDiscoverer`) and the in-host session
 (`MSTestRuntimeSession`, before `--filter-uid`) close the selected ids over
 those edges, so running one test also runs the tests it depends on. The
-session lists through the same `MSTestListing` the discoverer uses, which is
+session lists through the same `MSTestCatalog` the discoverer uses, which is
 why a testhost that sends only the clicked uid still executes the chain.

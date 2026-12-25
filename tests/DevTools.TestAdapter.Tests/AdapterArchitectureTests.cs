@@ -299,7 +299,7 @@ public sealed class AdapterArchitectureTests
         var pack = File.ReadAllText(Path.Combine(RepositoryRoot, "build", "Modules", "Pack", "PackTestAdapterModule.cs"));
         var mtpDir = Path.Combine(RepositoryRoot, "source", "DevTools.MSTest.MTP");
         var discoverer = File.ReadAllText(Path.Combine(mtpDir, "MSTestTestDiscoverer.cs"));
-        var listing = File.ReadAllText(Path.Combine(mtpDir, "MSTestListing.cs"));
+        var catalog = File.ReadAllText(Path.Combine(mtpDir, "MSTestCatalog.cs"));
         var mtpProject = File.ReadAllText(Path.Combine(mtpDir, "DevTools.MSTest.MTP.csproj"));
 
         Assert.Contains("nunit, tunit, or mstest", File.ReadAllText(Path.Combine(
@@ -322,12 +322,12 @@ public sealed class AdapterArchitectureTests
 
         var session = File.ReadAllText(Path.Combine(
             RepositoryRoot, "source", "DevTools.MSTest.Runtime", "MSTestRuntimeSession.cs"));
-        Assert.Contains("MSTestListing.List", discoverer, StringComparison.Ordinal);
-        Assert.Contains("--list-tests", listing, StringComparison.Ordinal);
-        Assert.Contains("AddMSTest", listing, StringComparison.Ordinal);
-        Assert.Contains("node.Uid.Value", listing, StringComparison.Ordinal);
+        Assert.Contains("MSTestCatalog.Discover", discoverer, StringComparison.Ordinal);
+        Assert.Contains("--list-tests", catalog, StringComparison.Ordinal);
+        Assert.Contains("AddMSTest", catalog, StringComparison.Ordinal);
+        Assert.Contains("node.Uid.Value", catalog, StringComparison.Ordinal);
         Assert.DoesNotContain("FullyQualifiedName", discoverer, StringComparison.Ordinal);
-        Assert.DoesNotContain("FullyQualifiedName", listing, StringComparison.Ordinal);
+        Assert.DoesNotContain("FullyQualifiedName", catalog, StringComparison.Ordinal);
         Assert.Contains("--filter-uid", session, StringComparison.Ordinal);
         Assert.Contains("--config-file", session, StringComparison.Ordinal);
         Assert.DoesNotContain("FullyQualifiedName", session, StringComparison.Ordinal);

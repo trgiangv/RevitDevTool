@@ -56,7 +56,7 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
         if (selection.Kind != TestSelectionKind.TestIds)
             return selection;
 
-        _listed ??= MSTestListing.List(_testAssembly);
+        _listed ??= MSTestCatalog.Discover(_testAssembly);
         return TestSelection.FromTestIds(
             MSTestExpansion.Expand(_testAssembly, _listed, selection.TestIds).ToList());
     }

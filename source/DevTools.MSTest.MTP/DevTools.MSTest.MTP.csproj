@@ -12,12 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="MSTest.TestFramework" Version="$(MSTestSdkVersion)" />
-    <PackageVersion Include="MSTest.TestAdapter" Version="$(MSTestSdkVersion)" />
-    <PackageReference Include="MSTest.TestFramework">
+    <PackageReference Include="MSTest.TestFramework" VersionOverride="$(MSTestSdkVersion)">
       <ExcludeAssets>analyzers</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="MSTest.TestAdapter">
+    <PackageReference Include="MSTest.TestAdapter" VersionOverride="$(MSTestSdkVersion)">
       <ExcludeAssets>analyzers</ExcludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Testing.Platform" />
