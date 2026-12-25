@@ -8,6 +8,11 @@ Date: 2026-10-13
 [2026-10-13-ipc-shared-pipes](../plans/completed/2026-10-13-ipc-shared-pipes.md).
 The defect list below is the code before that change.
 
+**Amendment 2026-12-25.** Decision 9 changed and is implemented. Decisions 3
+and 4 changed, and decisions 11 to 14 are new: typed test-pipe methods, one
+end-of-connection result, and no reactive library. They are accepted and not
+implemented. The bytes on the test pipe do not change.
+
 Does not change [0010](0010-daemon-sole-mcp-host.md),
 [0027](0027-mcp-product-surface.md),
 [0031](0031-daemon-json-source-gen.md), or
@@ -93,11 +98,16 @@ Defects on `develop`:
    `StreamClientTransport` and `StreamServerTransport`.
    The test pipe keeps request, response, and notification, matched by
    message id. The daemon control pipe has no reply.
+   The typed method layer of decision 11 is not an engine: it has no
+   proxies, no remote objects, no reconnect, and no second formatter. When
+   the test pipe needs one of these, or host-to-client calls, use
+   `StreamJsonRpc` with its System.Text.Json formatter. Do not grow our own.
 
 4. **`DevTools.Ipc` keeps the test-pipe frame and the server factory.**
    It owns `NamedPipes`, `BridgePipeConnection`, `BridgeMessage`, and
    shutdown signals. It does not own host execution, retry, MCP dispatch,
-   or timeouts. `IBridgeRequestHandler` stays the test-pipe method hook.
+   or timeouts. `IBridgeRequestHandler` stays the test-pipe method hook
+   until each method is declared as in decision 11. Then it goes.
    Do not add a handler interface for the MCP pipe or the daemon control
    pipe. Method names stay with their owner: `TestingProtocol`, pytest
    methods, and `IpcConstants` for `control/sign_in`.
@@ -152,6 +162,51 @@ Defects on `develop`:
     format, and a protocol error you can tell from EOF. Do not merge the
     message types. Do not make one error-code enum for the three pipes.
 
+11. **A test-pipe method is declared once, with its types.** The
+    declaration holds the method name, the `JsonTypeInfo` of the request
+    and the response, and the progress method with its type if it has one.
+    The host and the .NET client use the same declaration, for example
+    `Run: TestRunRequest -> TestRunResponse, progress TestEvent`.
+    - A host handler takes the typed request, an `IProgress<T>`, and a
+      `CancellationToken`, and returns the typed response. It does not see
+      `JsonElement`, a method string, or `BridgeMessage`.
+    - Parsing, an unknown method, and mapping an exception to an error code
+      happen in one place. A handler reports an expected failure with an
+      exception that carries the code.
+    - Our `IProgress<T>` sends in call order. Do not use `Progress<T>`: it
+      posts each report to a captured context or the thread pool.
+    - Registration is explicit code. No reflection scan and no generated
+      proxy, so `DevTools.Ipc` stays safe for Native AOT
+      ([0083](0083-daemon-and-mcp-stdio-native-aot.md)).
+
+12. **A connection ends once, with a reason.** `BridgePipeConnection`
+    has one `Task<ConnectionEnd> Completion` in place of `Disconnected`,
+    `FrameFault`, `SendFault`, and `ReadError`. The reason is one of: closed
+    by us, closed by the peer, bad frame, peer not reading, or stream
+    error. Every waiting request ends with that reason. Today
+    `TestPipeClient` reports each of these as "Host pipe disconnected."
+
+13. **No R3 or other reactive library in IPC.** Use what the platform has:
+
+    | Need | Use |
+    |------|-----|
+    | one answer | `Task<T>` |
+    | a request that stops | `CancellationToken` |
+    | many events, then one answer | `IProgress<T>` and `Task<T>` |
+    | the end of a connection | `Completion` |
+
+    The queue in `OutgoingFrames` stays ours, because its limit is in bytes
+    and an overflow must close the connection. A UI that reduces a stream
+    of events (throttle, combine) can propose R3 for itself. It then
+    subscribes above the client and `DevTools.Ipc` does not reference it.
+
+14. **Golden files hold the format.** `testing/hello`, `testing/run`, and
+    `testing/progress` get golden JSON files before decision 11 changes any
+    code, and the files do not change with it. net48, net8, and net10 read
+    them. The Python plugin keeps its own files for `tests/run`. New fields
+    are optional. A renamed or removed field raises the `ProtocolRange`
+    minimum ([0055](0055-product-version-wire-contracts-and-satellite-compatibility.md)).
+
 The refactor is done when there is less task state to manage, and when new
 text uses the names in decision 1. The goal is not more interfaces.
 
@@ -177,6 +232,21 @@ text uses the names in decision 1. The goal is not more interfaces.
 7. **Rename `BridgeMessage` to a test-pipe type.** Rejected for this
    decision. Decision 1 separates the pipe name from the type name.
    A type rename is a separate change.
+8. **Adopt `StreamJsonRpc` now** (looked at again 2026-12-25). Rejected.
+   It adds about 12 assemblies to each Revit add-in and changes the format
+   the Python plugin reads. It replaces the frame reader and id matching.
+   The defects we had were in connection tracking and the progress queue,
+   which would stay ours. Decision 3 says when to adopt it.
+9. **MessagePack body.** Rejected. For 5,000 events, JSON costs 298 ms on
+   net48 and 91 ms on .NET 8; MessagePack 4.1.2 costs 18 ms and 6 ms. That is
+   about 0.06 ms for each test on net48. Look at it again for binary data or
+   large payloads.
+10. **R3 for messages and progress.** Rejected. Its README leaves
+    backpressure to Channels and `IAsyncEnumerable`. `Subject<T>.OnNext` is
+    not thread-safe, and an error that no subscriber handles goes to one
+    process-wide handler. Each of these is a hidden rule in a path where
+    order, a limit, and the reason for a failure must be visible. On net48 it also
+    adds R3 and its dependencies to the add-in.
 
 ## Consequences
 
@@ -201,7 +271,21 @@ Tradeoffs:
 
 ## Follow-Up
 
-The refactor applies decision 1 in the same change as the behavior:
+Order for decisions 11 to 14, one change each:
+
+1. Golden files for `testing/*`.
+2. `Completion` in `BridgePipeConnection`, the pipe server, and
+   `TestPipeClient`.
+3. Typed `testing/hello` and `testing/run`.
+4. Typed `tests/run`, `ipytests/run`, and `instance/info`. Remove
+   `IBridgeRequestHandler`.
+
+Not decided: a cancel message for one request. Today a client cancels by
+closing the pipe, and there is no `testing/cancel` method. A message would
+be an optional addition, and it could not stop code that holds the host
+thread (decision 7).
+
+The refactor of 2026-10-13 applied decision 1 in the same change as the behavior:
 
 - Comments that call the test pipe "pytest/control" or "Bridge".
   `HostPipeName` is one of these.

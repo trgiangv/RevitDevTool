@@ -67,6 +67,8 @@ here.
   and landed (2026-10-13). The names are test pipe, MCP pipe, and
   daemon control pipe. The daemon control pipe has no reply. `DevTools.Ipc`
   stays the shared project. No `StreamJsonRpc` and no RPC engine.
+  Amended 2026-12-25: progress goes only to the requesting connection (landed);
+  typed test-pipe methods, one `Completion`, and no R3 in IPC (not implemented).
   [0045](0045-sentry-telemetry-operations-and-internal-errors.md) is **Accepted**
   and landed (2026-10-24). One Sentry transaction per execution, MCP call, and
   in-host test run. Errors only for DevTools code; external code is marked.
