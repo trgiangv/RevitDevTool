@@ -13,7 +13,7 @@ namespace DevTools.Daemon.Desktop.Updates;
 public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableObject
 {
     private static readonly Indicator Checking = new("Checking", Tone.Primary);
-    private static readonly Indicator Downloading = new("Downloading", Tone.Primary);
+    private static readonly Indicator Updating = new("Updating", Tone.Primary);
     private static readonly Indicator Failed = new("Failed", Tone.Danger);
     private static readonly Indicator Ready = new("Ready", Tone.Success);
     private static readonly Indicator Available = new("Available", Tone.Warning);
@@ -104,6 +104,7 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
         finally
         {
             IsInstalling = false;
+            foreach (var row in Rows) row.IsWorking = false;
         }
 
         await LoadRowsAsync().ConfigureAwait(true);
@@ -152,7 +153,7 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
     private Indicator Describe()
     {
         if (_error is not null) return Failed;
-        if (IsInstalling) return Downloading;
+        if (IsInstalling) return Updating;
         if (IsBusy) return Checking;
         if (Rows.Any(row => row.IsPending)) return Ready;
         return HasUpdate ? Available : UpToDate;
@@ -160,6 +161,7 @@ public sealed partial class UpdatesViewModel(UpdateEngine engine) : ObservableOb
     partial void OnIsBusyChanged(bool value) => Refresh();
 
     partial void OnIsInstallingChanged(bool value) => Refresh();
+
     private bool IsIdle() => !IsBusy;
 
     private bool CanInstall() => !IsBusy || IsInstalling;

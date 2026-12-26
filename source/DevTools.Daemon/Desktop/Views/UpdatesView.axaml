@@ -21,72 +21,83 @@
                        Text="{Binding Updater.Daemon}" />
         </Grid>
 
+        <Border Grid.Row="1"
+                Padding="2"
+                Background="{DynamicResource RegionBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource DefaultCornerRadius}">
+            <ScrollViewer>
+                <ItemsControl AutomationProperties.AutomationId="TargetList"
+                              Grid.IsSharedSizeScope="True"
+                              IsVisible="{Binding !Updater.IsLoading}"
+                              ItemsSource="{Binding Updater.Rows}">
+                    <ItemsControl.Styles>
+                        <Style Selector="Grid.row:disabled">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="updates:TargetRow">
+                            <Grid Margin="10,5,10,2"
+                                  Classes="row"
+                                  IsEnabled="{Binding CanSelect}"
+                                  RowDefinitions="Auto,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Installed" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Latest" />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox AutomationProperties.AutomationId="TargetCheck" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
+                                <TextBlock Grid.Column="1"
+                                           Margin="8,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Text="{Binding Description}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding HostTip}" />
+                                <hc:Badge Grid.Column="2"
+                                          Margin="0,0,10,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          IsVisible="{Binding Installed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                          ShowBadge="{Binding IsPending}"
+                                          Status="Processing"
+                                          Theme="{StaticResource BadgeWarning}">
+                                    <Label Content="{Binding Installed}"
+                                           Theme="{StaticResource LabelSuccess.Small}"
+                                           ToolTip.Tip="{Binding PendingTip, TargetNullValue=Installed}" />
+                                </hc:Badge>
+                                <hc:Badge Grid.Column="3"
+                                          Margin="0,0,8,0"
+                                          HorizontalAlignment="Left"
+                                          VerticalAlignment="Center"
+                                          ShowBadge="{Binding HasUpdate}"
+                                          Status="Dot"
+                                          Theme="{StaticResource BadgeDanger}">
+                                    <Label Content="{Binding Latest}"
+                                           Theme="{StaticResource LabelPrimary.Small}"
+                                           ToolTip.Tip="Latest" />
+                                </hc:Badge>
+                                <ProgressBar Grid.Row="1"
+                                             Grid.Column="1"
+                                             Grid.ColumnSpan="3"
+                                             Margin="8,2,8,0"
+                                             IsIndeterminate="{Binding IsIndeterminate}"
+                                             IsVisible="{Binding IsWorking}"
+                                             Theme="{StaticResource ProgressBarFlat}"
+                                             ToolTip.Tip="{Binding ProgressTip}"
+                                             Value="{Binding Percent}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
         <hc:LoadingLine Grid.Row="1"
                         VerticalAlignment="Center"
                         AutomationProperties.AutomationId="UpdatesLoading"
                         IsVisible="{Binding Updater.IsLoading}" />
-        <ListBox Grid.Row="1"
-                 AutomationProperties.AutomationId="TargetList"
-                 Grid.IsSharedSizeScope="True"
-                 IsVisible="{Binding !Updater.IsLoading}"
-                 ItemsSource="{Binding Updater.Rows}"
-                 SelectionMode="Single">
-            <ListBox.Styles>
-                <Style x:DataType="updates:TargetRow" Selector="ListBoxItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="IsEnabled" Value="{Binding CanSelect}" />
-                </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="updates:TargetRow">
-                    <Grid RowDefinitions="Auto,Auto">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Installed" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Latest" />
-                        </Grid.ColumnDefinitions>
-                        <CheckBox AutomationProperties.AutomationId="TargetCheck" IsChecked="{Binding IsSelected, Mode=TwoWay}" />
-                        <TextBlock Grid.Column="1"
-                                   Margin="8,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Text="{Binding Description}"
-                                   ToolTip.Tip="{Binding HostTip}" />
-                        <hc:Badge Grid.Column="2"
-                                  Margin="0,0,10,0"
-                                  HorizontalAlignment="Left"
-                                  VerticalAlignment="Center"
-                                  IsVisible="{Binding Installed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                  ShowBadge="{Binding IsPending}"
-                                  Status="Processing"
-                                  Theme="{StaticResource BadgeWarning}">
-                            <Label Content="{Binding Installed}"
-                                   Theme="{StaticResource LabelSuccess.Small}"
-                                   ToolTip.Tip="{Binding PendingTip, TargetNullValue=Installed}" />
-                        </hc:Badge>
-                        <hc:Badge Grid.Column="3"
-                                  HorizontalAlignment="Left"
-                                  VerticalAlignment="Center"
-                                  ShowBadge="{Binding HasUpdate}"
-                                  Status="Dot"
-                                  Theme="{StaticResource BadgeDanger}">
-                            <Label Content="{Binding Latest}"
-                                   Theme="{StaticResource LabelPrimary.Small}"
-                                   ToolTip.Tip="Latest" />
-                        </hc:Badge>
-                        <ProgressBar Grid.Row="1"
-                                     Grid.Column="1"
-                                     Grid.ColumnSpan="3"
-                                     Margin="8,4,0,0"
-                                     IsIndeterminate="{Binding IsIndeterminate}"
-                                     IsVisible="{Binding IsWorking}"
-                                     Theme="{StaticResource ProgressBarFlat}"
-                                     ToolTip.Tip="{Binding ProgressTip}"
-                                     Value="{Binding Percent}" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
 
         <StackPanel Grid.Row="2" Margin="0,12,0,0">
             <CheckBox AutomationProperties.AutomationId="AutoUpdateBox"

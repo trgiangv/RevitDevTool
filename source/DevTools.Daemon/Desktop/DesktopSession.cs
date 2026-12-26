@@ -33,8 +33,11 @@ public sealed class DesktopSession(IClassicDesktopStyleApplicationLifetime lifet
             var windows = Start(_host.Services);
             await _host.StartAsync().ConfigureAwait(true);
             if (args.Contains(IpcConstants.DaemonArgs.ShowUpdates, StringComparer.OrdinalIgnoreCase)) windows.ShowUpdates(check: false);
-            else if (!background) windows.ShowMain();
-            _host.Services.GetRequiredService<UpdateTray>().ShowSetupIfNotConfigured(_host.Services.GetRequiredService<DaemonUpdater>());
+            else if (!background)
+            {
+                windows.ShowMain();
+                _host.Services.GetRequiredService<UpdateTray>().ShowSetupIfNotConfigured(_host.Services.GetRequiredService<DaemonUpdater>());
+            }
         }
         catch (Exception ex)
         {
@@ -58,15 +61,14 @@ public sealed class DesktopSession(IClassicDesktopStyleApplicationLifetime lifet
 
     private void Quit() => Dispatcher.UIThread.Post(() => lifetime.Shutdown());
 
+    private Task StopHostAsync() => _host?.StopAsync(TimeSpan.FromSeconds(AppConstants.ShutdownTimeoutSeconds)) ?? Task.CompletedTask;
+
     public void Dispose()
     {
         try
         {
-            if (_host is not null)
-            {
-                Task.Run(() => _host.StopAsync(TimeSpan.FromSeconds(AppConstants.ShutdownTimeoutSeconds))).GetAwaiter().GetResult();
-                _host.Dispose();
-            }
+            using (_host)
+                Task.Run(StopHostAsync).GetAwaiter().GetResult();
         }
         catch
         {

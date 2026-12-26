@@ -14,34 +14,35 @@
             <TextBlock Grid.Column="3" Text="Status" />
         </Grid>
 
-        <ListBox Grid.Row="1"
-                 AutomationProperties.AutomationId="HostList"
-                 ItemsSource="{Binding Connections.Rows}"
-                 Theme="{StaticResource ListBox.Small}">
-            <ListBox.Styles>
-                <Style Selector="ListBoxItem">
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                </Style>
-            </ListBox.Styles>
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="contracts:HostRow">
-                    <Grid ColumnDefinitions="*,*,80,120">
-                        <TextBlock VerticalAlignment="Center" Text="{Binding HostApp}" />
-                        <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Version}" />
-                        <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ProcessId}" />
-                        <Label Grid.Column="3"
-                               HorizontalAlignment="Left"
-                               Content="Connected"
-                               IsVisible="{Binding Connected}"
-                               Theme="{StaticResource LabelSuccess.Small}" />
-                        <Label Grid.Column="3"
-                               HorizontalAlignment="Left"
-                               Content="Idle"
-                               IsVisible="{Binding !Connected}"
-                               Theme="{StaticResource LabelDefault.Small}" />
-                    </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
+        <Border Grid.Row="1"
+                Padding="2"
+                Background="{DynamicResource RegionBrush}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource DefaultCornerRadius}">
+            <ScrollViewer>
+                <ItemsControl AutomationProperties.AutomationId="HostList" ItemsSource="{Binding Connections.Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="contracts:HostRow">
+                            <Grid Margin="7,4" ColumnDefinitions="*,*,80,120">
+                                <TextBlock VerticalAlignment="Center" Text="{Binding HostApp}" />
+                                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Version}" />
+                                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding ProcessId}" />
+                                <Label Grid.Column="3"
+                                       HorizontalAlignment="Left"
+                                       Content="Connected"
+                                       IsVisible="{Binding Connected}"
+                                       Theme="{StaticResource LabelSuccess.Small}" />
+                                <Label Grid.Column="3"
+                                       HorizontalAlignment="Left"
+                                       Content="Idle"
+                                       IsVisible="{Binding !Connected}"
+                                       Theme="{StaticResource LabelDefault.Small}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>

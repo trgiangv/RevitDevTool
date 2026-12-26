@@ -8,6 +8,7 @@ namespace DevTools.Daemon.Desktop;
 public partial class NoticeWindow : Window
 {
     private static readonly TimeSpan ShowTime = TimeSpan.FromSeconds(6);
+    private const double ExpectedHeight = 64;
 
     public NoticeWindow() => InitializeComponent();
 
@@ -18,16 +19,17 @@ public partial class NoticeWindow : Window
         MessageText.Text = message;
         if (failed) Frame.BorderBrush = this.FindResource("DangerBrush") as IBrush;
         PointerPressed += (_, _) => Close();
-        Opened += (_, _) => PlaceAtCorner();
+        PlaceAtCorner(new Size(Width, ExpectedHeight));
+        Opened += (_, _) => PlaceAtCorner(Bounds.Size);
         DispatcherTimer.RunOnce(Close, ShowTime);
     }
 
-    private void PlaceAtCorner()
+    private void PlaceAtCorner(Size expected)
     {
         if (Screens.Primary is not { } screen) return;
 
         var area = screen.WorkingArea;
-        var size = PixelSize.FromSize(Bounds.Size, screen.Scaling);
+        var size = PixelSize.FromSize(expected, screen.Scaling);
         Position = new PixelPoint(area.Right - size.Width - 16, area.Bottom - size.Height - 16);
     }
 }

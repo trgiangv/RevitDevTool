@@ -47,12 +47,14 @@ public sealed class DesktopWindows
 
     public void ShowNotice(UpdateNotice notice)
     {
+        if (Main is { IsActive: true }) return;
+
         _notice?.Close();
         _notice = new NoticeWindow(notice.Title, notice.Message, notice.Kind == UpdateNoticeKind.Failed);
         _notice.Show();
     }
 
-    public void ShowSignInFailed(string? message) => ShowMessage(SignInFailedTitle, message ?? SignInFailedMessage);
+    public static void ShowSignInFailed(string? message) => ShowMessage(SignInFailedTitle, message ?? SignInFailedMessage);
 
     public static void ShowMessage(string title, string message) => new MessageWindow(title, message).Show();
 

@@ -10,6 +10,7 @@ using DevTools.Daemon.Tests.Support;
 using DevTools.Mcp.Engine.Hosts;
 using DevTools.Settings.Configs;
 using DevTools.Tests.Daemon;
+using DevTools.Update.Apply;
 using DevTools.Update.Autodesk;
 using DevTools.Update.Engine;
 using DevTools.Update.Releases;
@@ -39,7 +40,7 @@ public sealed class ViewTests
             Assert.AreEqual($"DevTools Daemon {AppVersion.Current}", window.Title);
             Assert.AreEqual(400, window.Width);
             Assert.AreEqual(400, window.Height);
-            Assert.AreEqual(300, window.MinWidth);
+            Assert.AreEqual(400, window.MinWidth);
             Assert.AreEqual(300, window.MinHeight);
             Assert.IsNotNull(window.Icon);
             foreach (var id in new[] { "MainTabs", "AccountTab", "ConnectionsTab", "UpdatesTab", "SettingsTab" })
@@ -72,6 +73,40 @@ public sealed class ViewTests
             var count = HeadlessUi.Find<Label>(window, "ConnectionsCount");
             Assert.IsTrue(count.IsVisible);
             Assert.AreEqual(1, count.Content);
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void Connections_tab_hides_zero()
+    {
+        HeadlessUi.Run(() =>
+        {
+            var window = Open(Shells.Create(_state));
+
+            Assert.IsFalse(HeadlessUi.Find<Label>(window, "ConnectionsCount").IsVisible);
+            window.Close();
+        });
+    }
+
+    [TestMethod]
+    public void Progress_keeps_row_layout()
+    {
+        HeadlessUi.Run(async () =>
+        {
+            var state = Shells.Create(_state);
+            var window = Open(state);
+            await Select(state, ShellViewModel.UpdatesTabIndex);
+            var list = HeadlessUi.Find<ItemsControl>(window, "TargetList");
+            var item = list.ContainerFromIndex(0)!;
+            var before = item.Bounds;
+
+            state.Updater.Rows[0].Show(new PayloadProgress(state.Updater.Rows[0].Component.Target, PayloadStage.Downloading, 40));
+            HeadlessUi.Flush();
+
+            Assert.IsTrue(item.GetVisualDescendants().OfType<ProgressBar>().Single().IsEffectivelyVisible);
+            Assert.AreEqual(before, item.Bounds);
+            Assert.IsTrue(item.Bounds.Width <= list.Bounds.Width, $"The row is {item.Bounds.Width} wide in a list of {list.Bounds.Width}.");
             window.Close();
         });
     }
@@ -172,7 +207,7 @@ public sealed class ViewTests
             state.SelectedTabIndex = 1;
             HeadlessUi.Flush();
 
-            var list = HeadlessUi.Find<ListBox>(window, "HostList");
+            var list = HeadlessUi.Find<ItemsControl>(window, "HostList");
             Assert.AreEqual(1, list.ItemCount);
             Assert.IsTrue(window.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "4242"));
             Assert.IsTrue(window.GetVisualDescendants().OfType<Label>().Any(label => Equals(label.Content, "Connected")));
@@ -189,7 +224,7 @@ public sealed class ViewTests
             var window = Open(state);
             await Select(state, 2);
 
-            Assert.AreEqual(1, HeadlessUi.Find<ListBox>(window, "TargetList").ItemCount);
+            Assert.AreEqual(1, HeadlessUi.Find<ItemsControl>(window, "TargetList").ItemCount);
             var check = HeadlessUi.Find<CheckBox>(window, "TargetCheck");
             HeadlessUi.Toggle(check);
             Assert.IsTrue(state.Updater.Rows[0].IsSelected);
@@ -225,7 +260,7 @@ public sealed class ViewTests
 
             Assert.IsTrue(watch.ElapsedMilliseconds < 200, $"Opening the tab took {watch.ElapsedMilliseconds} ms.");
             Assert.IsTrue(HeadlessUi.Find<LoadingLine>(window, "UpdatesLoading").IsEffectivelyVisible);
-            Assert.IsFalse(HeadlessUi.Find<ListBox>(window, "TargetList").IsEffectivelyVisible);
+            Assert.IsFalse(HeadlessUi.Find<ItemsControl>(window, "TargetList").IsEffectivelyVisible);
             Assert.AreEqual("Checking", HeadlessUi.Find<Label>(window, "UpdateStatusLabel").Content);
 
             while (state.Updater.IsBusy)
@@ -233,7 +268,7 @@ public sealed class ViewTests
             HeadlessUi.Flush();
 
             Assert.IsFalse(HeadlessUi.Find<LoadingLine>(window, "UpdatesLoading").IsEffectivelyVisible);
-            Assert.IsTrue(HeadlessUi.Find<ListBox>(window, "TargetList").IsEffectivelyVisible);
+            Assert.IsTrue(HeadlessUi.Find<ItemsControl>(window, "TargetList").IsEffectivelyVisible);
             Assert.AreEqual("Up to date", HeadlessUi.Find<Label>(window, "UpdateStatusLabel").Content);
             Assert.IsNotEmpty(threads);
             Assert.DoesNotContain(uiThread, threads);

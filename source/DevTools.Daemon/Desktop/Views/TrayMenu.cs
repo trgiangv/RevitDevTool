@@ -79,11 +79,11 @@ public sealed partial class TrayMenu
         try
         {
             var result = await _auth.SignInAsync().ConfigureAwait(true);
-            if (!result.Success) _windows.ShowSignInFailed(result.Error);
+            if (!result.Success) DesktopWindows.ShowSignInFailed(result.Error);
         }
         catch (Exception ex)
         {
-            _windows.ShowSignInFailed(ex.Message);
+            DesktopWindows.ShowSignInFailed(ex.Message);
         }
     }
 

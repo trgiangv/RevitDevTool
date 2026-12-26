@@ -9,7 +9,7 @@
         Title="{Binding Title}"
         Width="400"
         Height="400"
-        MinWidth="300"
+        MinWidth="400"
         MinHeight="300"
         Background="{DynamicResource SecondaryRegionBrush}"
         ShowInTaskbar="True"
@@ -31,7 +31,7 @@
                     <TextBlock Text="Connections" />
                     <Label AutomationProperties.AutomationId="ConnectionsCount"
                            Content="{Binding Connections.Count}"
-                           IsVisible="{Binding Connections.Count, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=0}"
+                           IsVisible="{Binding !!Connections.Count}"
                            Theme="{StaticResource LabelPrimary.Small}" />
                 </StackPanel>
             </TabItem.Header>

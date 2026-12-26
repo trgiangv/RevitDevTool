@@ -20,7 +20,7 @@ Standalone tray application on Avalonia 12 with the HandyControl Avalonia fork (
 | `--background` | Windows start (Run value) or a host add-in (`DaemonClient`). Desktop process without a window. |
 | `--show-updates` | Velopack starts the Daemon again after an update that the user started (Check for updates, Update, Restart now). Opens the Updates tab. A scheduled update starts it again with `--background`. |
 
-The first run of an install with no host selection opens the Updates tab in all modes.
+A user start with no host selection opens the Updates tab. A `--background` start (login, host, or a scheduled update) never opens the window.
 The tab shows two versions, the Daemon and the add-in, each against the release that the
 signed `channels.json` names for the install's channel (stable or prerelease); the two
 update separately ([0059](../../decisions/0059-independent-product-releases-and-one-gate-ci.md) §7).
@@ -88,12 +88,12 @@ The exe (`PublishAot`, `EnableNativeAot`) uses Avalonia 12 and the HandyControl 
 |-------|---------------|
 | Tray icon and menu | `TrayMenu`: `TrayIcon` + `NativeMenu` (Sign In, Sign Out, the update action, Check for updates, Quit); click opens the main window |
 | Main window | `MainWindow`: tabs Account, Connections, Updates, Settings, each with an icon (geometries in `Desktop/Icons.axaml`); the Connections header shows the host count as an HC `Badge`, the Updates header a dot when an update is available; created by `DesktopWindows.ShowMain`, which resolves `ShellViewModel` and the tab view models in a new DI scope; closing the window disposes the scope. The tray (`TrayMenu`: `IAuthService`, `UpdateTray`) holds no window objects, and the avatar loads asynchronously in the window only |
-| Update notices | `NoticeWindow`: a top-most, non-activating card in the bottom-right corner for 6 s (Avalonia has no tray balloon) |
+| Update notices | `NoticeWindow`: a top-most, non-activating card in the bottom-right corner for 6 s (Avalonia has no tray balloon). Scheduled checks show the same notice once; a manual check or install shows it again. No card shows while the main window is active |
 | Sign-in failure, startup error | `MessageWindow`: title, selectable text, OK |
 | Theme | `AppThemes` sets `Application.RequestedThemeVariant` from the `AppTheme` setting (`Auto` follows Windows); window and tray icons follow the actual theme |
 | Update apply | `UpdateTray.RunAction` runs `ApplyDaemonNow` on a worker thread, so the tray stays responsive during the MCP stop |
 
-State shows as an HC `Label.Small` in a theme colour with one word (`Indicator` + `Tone`, `ToneThemeConverter`): Remote is Off, Connecting, Online, Error; a host row is Connected (a session exists) or Idle (the pipe is there, no session); the Updates status is Up to date, Checking, Available, Downloading, Ready, Failed (an error detail is the tooltip). The Updates tab loads its data on a worker thread and shows a `LoadingLine` until the list is ready. The Account tab shows the machine name that the tunnel sends to the gateway (`DeviceMetadata`).
+State shows as an HC `Label.Small` in a theme colour with one word (`Indicator` + `Tone`, `ToneThemeConverter`): Remote is Off, Connecting, Online, Error; a host row is Connected (a session exists) or Idle (the pipe is there, no session); the Updates status is Up to date, Checking, Available, Updating, Ready, Failed (an error detail is the tooltip). The Updates tab loads its data on a worker thread and shows a `LoadingLine` until the list is ready. Its rows have no selection; the checkbox is the only choice. The Connections rows are read-only and have no selection either. The Account tab shows the machine name that the tunnel sends to the gateway (`DeviceMetadata`).
 
 AutomationIds (`AutomationProperties.AutomationId`) on the interactive controls and the texts that tests read: `MainWindow`, `MainTabs`, `AccountTab`, `ConnectionsTab`, `UpdatesTab`, `SettingsTab`, `SignInButton`, `DisplayNameText`, `EmailText`, `RemoteLabel`, `DeviceNameText`, `HostList`, `UpdateStatusLabel`, `UpdatesLoading`, `TargetList`, `TargetCheck`, `DaemonVersionText`, `AutoUpdateBox`, `PrereleaseBox`, `CheckUpdatesButton`, `InstallButton`, `ThemeBox`, `AutoStartBox`, `VersionText`, `MessageWindow`, `MessageText`, `MessageOkButton`, `NoticeWindow`, `NoticeTitleText`, `NoticeMessageText`. The tray menu is a Win32 menu and has no AutomationIds. View tests run on `Avalonia.Headless` (no screen, no input) and drive controls through automation peers (`tests/DevTools.Daemon.Tests/Desktop/`).
 
