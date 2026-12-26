@@ -1,9 +1,9 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:desktop="using:DevTools.Daemon.Desktop"
+        xmlns:views="using:DevTools.Daemon.Desktop.Views"
         xmlns:hc="https://handyorg.github.io/handycontrol"
         xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
-        x:Class="DevTools.Daemon.Desktop.MainWindow"
+        x:Class="DevTools.Daemon.Desktop.Views.MainWindow"
         x:DataType="vm:ShellViewModel"
         AutomationProperties.AutomationId="MainWindow"
         Title="{Binding Title}"
@@ -22,7 +22,7 @@
                     <TextBlock Text="Account" />
                 </StackPanel>
             </TabItem.Header>
-            <desktop:AccountView />
+            <views:AccountView />
         </TabItem>
         <TabItem AutomationProperties.AutomationId="ConnectionsTab">
             <TabItem.Header>
@@ -35,7 +35,7 @@
                            Theme="{StaticResource LabelPrimary.Small}" />
                 </StackPanel>
             </TabItem.Header>
-            <desktop:ConnectionsView />
+            <views:ConnectionsView />
         </TabItem>
         <TabItem AutomationProperties.AutomationId="UpdatesTab">
             <TabItem.Header>
@@ -50,7 +50,7 @@
                     <TextBlock Text="Updates" />
                 </StackPanel>
             </TabItem.Header>
-            <desktop:UpdatesView />
+            <views:UpdatesView />
         </TabItem>
         <TabItem AutomationProperties.AutomationId="SettingsTab">
             <TabItem.Header>
@@ -59,7 +59,7 @@
                     <TextBlock Text="Settings" />
                 </StackPanel>
             </TabItem.Header>
-            <desktop:SettingsView />
+            <views:SettingsView />
         </TabItem>
     </TabControl>
 </Window>

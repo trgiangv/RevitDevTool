@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using DevTools.Daemon.Desktop.ViewModels;
 
-namespace DevTools.Daemon.Desktop;
+namespace DevTools.Daemon.Desktop.Views;
 
 public partial class MainWindow : Window
 {

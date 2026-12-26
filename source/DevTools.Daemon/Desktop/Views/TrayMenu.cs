@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using DevTools.Daemon.Core.Auth;
 using DevTools.Daemon.Desktop.Updates;
 
-namespace DevTools.Daemon.Desktop;
+namespace DevTools.Daemon.Desktop.Views;
 
 public sealed partial class TrayMenu
 {

@@ -4,6 +4,7 @@ using DevTools.Daemon.Core.Tunnel;
 using DevTools.Daemon.Desktop;
 using DevTools.Daemon.Desktop.Updates;
 using DevTools.Daemon.Desktop.ViewModels;
+using DevTools.Daemon.Desktop.Views;
 using DevTools.Daemon.Tests.Support;
 using DevTools.Tests.Daemon;
 using Microsoft.Extensions.DependencyInjection;

@@ -109,7 +109,7 @@ internal static class StructureScan
 
         var segments = inside.Substring(0, slash)
             .Split('/')
-            .Where(segment => segment.Length > 0 && !string.Equals(segment, "Views", StringComparison.Ordinal));
+            .Where(segment => segment.Length > 0);
 
         return string.Join(".", new[] { project }.Concat(segments));
     }

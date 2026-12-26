@@ -3,6 +3,7 @@ using DevTools.Daemon.Core.Settings;
 using DevTools.Daemon.Core.Tunnel;
 using DevTools.Daemon.Desktop;
 using DevTools.Daemon.Desktop.ViewModels;
+using DevTools.Daemon.Desktop.Views;
 using DevTools.Daemon.Tests.Support;
 using DevTools.Settings.Configs;
 using DevTools.Tests.Daemon;

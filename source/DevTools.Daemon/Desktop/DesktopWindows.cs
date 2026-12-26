@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using DevTools.Daemon.Desktop.Updates;
 using DevTools.Daemon.Desktop.ViewModels;
+using DevTools.Daemon.Desktop.Views;
 using DevTools.Update.Engine;
 using Microsoft.Extensions.DependencyInjection;
 

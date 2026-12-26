@@ -2,6 +2,7 @@ using DevTools.Daemon.Core;
 using DevTools.Daemon.Desktop;
 using DevTools.Daemon.Desktop.Updates;
 using DevTools.Daemon.Desktop.ViewModels;
+using DevTools.Daemon.Desktop.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 

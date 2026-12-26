@@ -4,7 +4,7 @@
              xmlns:desktop="using:DevTools.Daemon.Desktop"
              xmlns:updates="using:DevTools.Daemon.Desktop.Updates"
              xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
-             x:Class="DevTools.Daemon.Desktop.UpdatesView"
+             x:Class="DevTools.Daemon.Desktop.Views.UpdatesView"
              x:DataType="vm:ShellViewModel">
     <Grid Margin="5" RowDefinitions="Auto,*,Auto,Auto">
         <Grid Margin="0,0,0,8" ColumnDefinitions="Auto,*">

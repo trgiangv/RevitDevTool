@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using DevTools.Daemon.Core;
 using DevTools.Daemon.Core.Control;
 using DevTools.Daemon.Desktop.Updates;
+using DevTools.Daemon.Desktop.Views;
 using DevTools.Ipc;
 using DevTools.Update.Engine;
 using Microsoft.Extensions.DependencyInjection;

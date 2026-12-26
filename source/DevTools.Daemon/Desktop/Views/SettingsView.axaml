@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:DevTools.Daemon.Desktop.ViewModels"
-             x:Class="DevTools.Daemon.Desktop.SettingsView"
+             x:Class="DevTools.Daemon.Desktop.Views.SettingsView"
              x:DataType="vm:ShellViewModel">
     <StackPanel Margin="16">
         <TextBlock Margin="0,0,0,8"

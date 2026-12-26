@@ -1,4 +1,4 @@
-<Window x:Class="DevTools.Daemon.Desktop.NoticeWindow"
+<Window x:Class="DevTools.Daemon.Desktop.Views.NoticeWindow"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="320"
