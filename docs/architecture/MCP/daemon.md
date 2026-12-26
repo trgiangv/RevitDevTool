@@ -35,7 +35,7 @@ update separately ([0059](../../decisions/0059-independent-product-releases-and-
 | Session (single instance, host start and stop), windows, theme | `source/DevTools.Daemon/Desktop/` (`DesktopSession`, `DesktopWindows`, `AppThemes`) |
 | Views and tray menu | `source/DevTools.Daemon/Desktop/Views/` |
 | View models | `source/DevTools.Daemon/Desktop/ViewModels/`, `Desktop/Updates/` |
-| Tray and window icons | `source/DevTools.Daemon/Assets/` |
+| Tray and window icons | `source/DevTools.Daemon/Assets/`, exported from `docs/static/icons/DevTools-32-*.svg` (`*-Update.svg` is the red dot) |
 | Host composition without UI, app constants, startup hooks (Velopack, `--select`) | `source/DevTools.Daemon.Core/AppHostBuilder.cs`, `AppConstants.cs`, `Update/DaemonStartup.cs` |
 | Logging | `source/DevTools.Daemon.Core/Logging/` |
 | Control pipe, single-instance, and Windows auto-start | `source/DevTools.Daemon.Core/Control/` |
@@ -86,9 +86,9 @@ The exe (`PublishAot`, `EnableNativeAot`) uses Avalonia 12 and the HandyControl 
 
 | Piece | Avalonia part |
 |-------|---------------|
-| Tray icon and menu | `TrayMenu`: `TrayIcon` + `NativeMenu` (Sign In, Sign Out, the update action, Check for updates, Quit); click opens the main window |
+| Tray icon and menu | `TrayMenu`: `TrayIcon` + `NativeMenu` (Sign In, Sign Out, the update action, Check for updates, Quit); click opens the main window. While an update waits or needs an action, the icon has a red dot and the tooltip gives the reason (`Waiting for Revit 2026`, `Waiting for 2 hosts`), from `UpdateTray.Status`; else it is `DevTools Daemon` |
 | Main window | `MainWindow`: tabs Account, Connections, Updates, Settings, each with an icon (geometries in `Desktop/Icons.axaml`); the Connections header shows the host count as an HC `Badge`, the Updates header a dot when an update is available; created by `DesktopWindows.ShowMain`, which resolves `ShellViewModel` and the tab view models in a new DI scope; closing the window disposes the scope. The tray (`TrayMenu`: `IAuthService`, `UpdateTray`) holds no window objects, and the avatar loads asynchronously in the window only |
-| Update notices | `NoticeWindow`: a top-most, non-activating card in the bottom-right corner for 6 s (Avalonia has no tray balloon). Scheduled checks show the same notice once; a manual check or install shows it again. No card shows while the main window is active |
+| Update notices | `NoticeWindow`: a top-most, non-activating card in the bottom-right corner for 6 s (Avalonia has no tray balloon). Scheduled checks show the same notice once; a manual check or install shows it again. No card shows while the main window is active, or when a scheduled check installs a patch or a pre-release |
 | Sign-in failure, startup error | `MessageWindow`: title, selectable text, OK |
 | Theme | `AppThemes` sets `Application.RequestedThemeVariant` from the `AppTheme` setting (`Auto` follows Windows); window and tray icons follow the actual theme |
 | Update apply | `UpdateTray.RunAction` runs `ApplyDaemonNow` on a worker thread, so the tray stays responsive during the MCP stop |

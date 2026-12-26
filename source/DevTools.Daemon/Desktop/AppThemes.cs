@@ -9,9 +9,6 @@ namespace DevTools.Daemon.Desktop;
 
 public sealed class AppThemes(UserSettingsStore settings)
 {
-    private const string LightIcon = "avares://DevTools.Daemon/Assets/Light.ico";
-    private const string DarkIcon = "avares://DevTools.Daemon/Assets/Dark.ico";
-
     public event Action? Changed;
 
     public bool IsLight => Application.Current?.ActualThemeVariant != ThemeVariant.Dark;
@@ -23,9 +20,9 @@ public sealed class AppThemes(UserSettingsStore settings)
             app.ActualThemeVariantChanged += (_, _) => Changed?.Invoke();
     }
 
-    public WindowIcon Icon()
+    public WindowIcon Icon(bool update = false)
     {
-        using var stream = AssetLoader.Open(new Uri(IsLight ? LightIcon : DarkIcon));
+        using var stream = AssetLoader.Open(new Uri($"avares://DevTools.Daemon/Assets/{(IsLight ? "Light" : "Dark")}{(update ? "Update" : "")}.ico"));
         return new WindowIcon(stream);
     }
 

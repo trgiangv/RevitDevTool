@@ -1,11 +1,14 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DevTools.Update.Autodesk;
 using DevTools.Update.Engine;
+using DevTools.Update.Installations;
 using DevTools.Utilities;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using ZLogger;
 
 namespace DevTools.Daemon.Desktop.Updates;
@@ -23,6 +26,8 @@ public sealed partial class UpdateTray : ObservableObject
         _logger = logger;
         engine.NoticeRaised += Notify;
         engine.ShutdownRequested += Shutdown;
+        engine.Store.Changed += SyncWaiting;
+        SyncWaiting();
     }
 
     public event Action<UpdateNotice>? NoticeRaised;
@@ -32,8 +37,14 @@ public sealed partial class UpdateTray : ObservableObject
     public event Action? QuitRequested;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAction), nameof(ActionHeader))]
+    [NotifyPropertyChangedFor(nameof(HasAction), nameof(ActionHeader), nameof(Status))]
     public partial UpdateNotice? Actionable { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status))]
+    public partial string? Waiting { get; set; }
+
+    public string? Status => Waiting ?? Actionable?.Title;
 
     public bool HasAction => Actionable is not null;
 
@@ -53,11 +64,35 @@ public sealed partial class UpdateTray : ObservableObject
         {
             if (notice.Kind is UpdateNoticeKind.Available or UpdateNoticeKind.DaemonPending or UpdateNoticeKind.NewTarget or UpdateNoticeKind.Failed)
                 Actionable = notice;
-            else if (notice.Kind == UpdateNoticeKind.Applied && Actionable?.Kind == UpdateNoticeKind.Available)
+            else if (notice.Kind == UpdateNoticeKind.Applied && Actionable?.Kind is UpdateNoticeKind.Available or UpdateNoticeKind.Failed)
                 Actionable = null;
 
-            NoticeRaised?.Invoke(notice);
+            if (!notice.Quiet) NoticeRaised?.Invoke(notice);
         });
+    }
+
+    private void SyncWaiting()
+    {
+        try
+        {
+            var text = WaitingText(_engine.Store.Load());
+            Dispatcher.UIThread.Post(() => Waiting = text);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            _logger.ZLogWarning(ex, $"The pending updates could not be read");
+        }
+    }
+
+    private static string? WaitingText(Installation? installation)
+    {
+        var pending = installation?.Payloads.Where(payload => payload.PendingVersion is not null).Select(payload => payload.Target).ToArray() ?? [];
+        return pending.Length switch
+        {
+            0 => null,
+            1 => $"Waiting for {PackageContents.TemplateComponents().FirstOrDefault(component => component.Target == pending[0])?.Description ?? pending[0].HostVersion}",
+            _ => $"Waiting for {pending.Length} hosts"
+        };
     }
 
     private void Shutdown()

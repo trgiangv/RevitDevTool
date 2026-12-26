@@ -9,7 +9,7 @@ namespace DevTools.Daemon.Desktop;
 
 public sealed partial class TrayMenu
 {
-    private const string ToolTip = "DevTools Daemon";
+    private const string Name = "DevTools Daemon";
 
     private readonly IAuthService _auth;
     private readonly DesktopWindows _windows;
@@ -24,8 +24,8 @@ public sealed partial class TrayMenu
         Updates = updates;
         Menu = BuildMenu();
         _auth.StateChanged += (_, _) => Dispatcher.UIThread.Post(SyncAccount);
-        if (updates is not null) updates.PropertyChanged += (_, _) => SyncAction();
-        SyncAction();
+        if (updates is not null) updates.PropertyChanged += (_, _) => SyncUpdates();
+        SyncUpdates();
     }
 
     public event Action? QuitRequested;
@@ -36,11 +36,13 @@ public sealed partial class TrayMenu
 
     public NativeMenuItem UpdateItem { get; } = new();
 
+    public string ToolTip => Updates?.Status ?? Name;
+
     public void Start()
     {
-        _icon = new TrayIcon { ToolTipText = ToolTip, Icon = _themes.Icon(), Menu = Menu, IsVisible = true };
+        _icon = new TrayIcon { ToolTipText = ToolTip, Icon = Icon(), Menu = Menu, IsVisible = true };
         _icon.Clicked += (_, _) => _windows.ShowMain();
-        _themes.Changed += () => _icon.Icon = _themes.Icon();
+        _themes.Changed += () => _icon.Icon = Icon();
         if (Application.Current is { } app)
             TrayIcon.SetIcons(app, [_icon]);
     }
@@ -61,10 +63,16 @@ public sealed partial class TrayMenu
         return menu;
     }
 
-    private void SyncAction()
+    private WindowIcon Icon() => _themes.Icon(update: Updates?.Status is not null);
+
+    private void SyncUpdates()
     {
         UpdateItem.Header = Updates?.ActionHeader ?? string.Empty;
         UpdateItem.IsVisible = Updates?.HasAction == true;
+        if (_icon is null) return;
+
+        _icon.ToolTipText = ToolTip;
+        _icon.Icon = Icon();
     }
 
     private void SyncAccount()

@@ -1,5 +1,4 @@
 using Avalonia;
-using Avalonia.Media;
 using Avalonia.Styling;
 using DevTools.Daemon.Desktop;
 using DevTools.Daemon.Desktop.Updates;
@@ -9,6 +8,7 @@ using DevTools.Settings.Configs;
 using DevTools.Tests.Daemon;
 using DevTools.Update;
 using DevTools.Update.Engine;
+using DevTools.Update.Installations;
 using DevTools.Update.Releases;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -71,6 +71,63 @@ public sealed class TrayTests
     }
 
     [TestMethod]
+    public void Tooltip_names_waiting_host()
+    {
+        HeadlessUi.Run(() =>
+        {
+            var engine = UpdatesDoubles.CreateEngine(UpdatesDoubles.Daemon());
+            engine.Store.Save(new Installation { Payloads = [Pending("2026")] });
+            var updates = Updates(engine);
+            var themes = Shells.Themes(_state);
+            var tray = new TrayMenu(ServiceDoubles.CreateAuthService().Object, Shells.Windows(_state, themes, updates), themes, updates);
+            HeadlessUi.Flush();
+            Assert.AreEqual("Waiting for Revit 2026", tray.ToolTip);
+
+            engine.Store.Save(new Installation { Payloads = [Pending("2026"), Pending("2025")] });
+            HeadlessUi.Flush();
+            Assert.AreEqual("Waiting for 2 hosts", tray.ToolTip);
+
+            engine.Store.Save(new Installation());
+            HeadlessUi.Flush();
+            Assert.AreEqual("DevTools Daemon", tray.ToolTip);
+        });
+    }
+
+    [TestMethod]
+    public void Quiet_notice_shows_no_card()
+    {
+        HeadlessUi.Run(() =>
+        {
+            var updates = Updates(UpdatesDoubles.Daemon());
+            var shown = new List<UpdateNoticeKind>();
+            updates.NoticeRaised += notice => shown.Add(notice.Kind);
+
+            updates.Notify(new UpdateNotice(UpdateNoticeKind.Failed, "Update failed", "1.1.0", "1.1.0"));
+            updates.Notify(new UpdateNotice(UpdateNoticeKind.Applied, "Update installed", "1.1.1", "1.1.1", Quiet: true));
+            HeadlessUi.Flush();
+
+            Assert.AreSequenceEqual(new[] { UpdateNoticeKind.Failed }, shown);
+            Assert.IsNull(updates.Status);
+        });
+    }
+
+    [TestMethod]
+    public void Update_icons_load()
+    {
+        HeadlessUi.Run(() =>
+        {
+            var themes = Shells.Themes(_state);
+            foreach (var theme in new[] { AppTheme.Light, AppTheme.Dark })
+            {
+                themes.Apply(theme);
+                Assert.IsNotNull(themes.Icon(update: true));
+            }
+
+            themes.Apply(AppTheme.Auto);
+        });
+    }
+
+    [TestMethod]
     public void Apply_now_leaves_ui_free()
     {
         var daemon = new SlowDaemon();
@@ -127,9 +184,12 @@ public sealed class TrayTests
         return new TrayMenu(ServiceDoubles.CreateAuthService().Object, Shells.Windows(_state, themes, updates), themes, updates);
     }
 
-    private static UpdateTray Updates(DaemonUpdater daemon)
+    private static InstalledPayload Pending(string year) => new() { Platform = "Revit", HostVersion = year, Version = "1.0.0", PendingVersion = "1.1.0" };
+
+    private static UpdateTray Updates(DaemonUpdater daemon) => Updates(UpdatesDoubles.CreateEngine(daemon));
+
+    private static UpdateTray Updates(UpdateEngine engine)
     {
-        var engine = UpdatesDoubles.CreateEngine(daemon);
         var scheduler = new UpdateScheduler(engine, Options.Create(new UpdateEngineOptions()), NullLogger<UpdateScheduler>.Instance);
         return new UpdateTray(engine, scheduler, NullLogger<UpdateTray>.Instance);
     }
