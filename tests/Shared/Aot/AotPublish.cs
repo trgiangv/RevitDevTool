@@ -25,12 +25,14 @@ internal static class AotPublish
 
         var output = Path.Combine(AppContext.BaseDirectory, "aot-publish", Path.GetFileNameWithoutExtension(project.ExeName));
         var intermediate = Path.Combine(repoRoot, project.Folder, "obj", "Release");
-        if (Directory.Exists(intermediate))
+        var savedLog = Path.Combine(intermediate, "aot-publish.log");
+        if (Directory.Exists(intermediate) && !IsCurrent(savedLog, intermediate))
             Directory.Delete(intermediate, recursive: true);
 
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = repoRoot,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             ArgumentList = { "publish", project.Folder, "-c", "Release", "-r", "win-x64", "-o", output, "-nologo" }
@@ -44,6 +46,15 @@ internal static class AotPublish
         if (process.ExitCode != 0 || !File.Exists(exe))
             throw new InvalidOperationException($"AOT publish of {project.Folder} failed with exit code {process.ExitCode}.{Environment.NewLine}{text}");
 
+        if (IsCurrent(savedLog, intermediate))
+            return new AotPublishResult(exe, await File.ReadAllTextAsync(savedLog).ConfigureAwait(false), null);
+
+        await File.WriteAllTextAsync(savedLog, text).ConfigureAwait(false);
         return new AotPublishResult(exe, text, null);
     }
+
+    private static bool IsCurrent(string savedLog, string intermediate) =>
+        File.Exists(savedLog)
+        && Directory.EnumerateFiles(intermediate, "*.obj", SearchOption.AllDirectories)
+            .All(native => File.GetLastWriteTimeUtc(native) <= File.GetLastWriteTimeUtc(savedLog));
 }
