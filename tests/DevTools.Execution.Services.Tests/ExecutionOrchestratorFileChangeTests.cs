@@ -63,7 +63,7 @@ public sealed class ExecutionOrchestratorFileChangeTests
         try
         {
             await orchestrator.LoadFromPathAsync(directory, TestContext.CancellationToken);
-            CollectionAssert.AreEqual(new[] { directory }, config.ScriptFolderPaths);
+            Assert.AreSequenceEqual(new[] { directory }, config.ScriptFolderPaths);
             fileWatcher.Raise(new FileChangedEventArgs
             {
                 Path = directory,
@@ -153,7 +153,7 @@ public sealed class ExecutionOrchestratorFileChangeTests
 
             await WaitForAsync(() => config.ScriptFolderPaths.Contains(newDirectory), TestContext.CancellationToken);
 
-            CollectionAssert.AreEqual(new[] { newDirectory }, config.ScriptFolderPaths);
+            Assert.AreSequenceEqual(new[] { newDirectory }, config.ScriptFolderPaths);
             var root = Assert.IsInstanceOfType<ExecutionNodeRoot>(orchestrator.TreeRoot.Single());
             Assert.AreEqual(newDirectory, root.RootPath);
         }

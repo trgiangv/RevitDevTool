@@ -7,9 +7,9 @@ public sealed class RevitStartupDialogSpecTests
     public void Catalog_is_unsigned_add_in_only_with_closed_blocked_pair()
     {
         var options = new RevitStartupDialogSpec().CreateOptions();
-        CollectionAssert.AreEqual(new[] { "unsigned add-in" }, options.DialogTitleKeywords.ToArray());
-        CollectionAssert.AreEqual(new[] { "always load" }, options.PreferredButtonKeywords.ToArray());
-        CollectionAssert.AreEqual(new[] { "do not load", "load once" }, options.BlockedButtonKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "unsigned add-in" }, options.DialogTitleKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "always load" }, options.PreferredButtonKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "do not load", "load once" }, options.BlockedButtonKeywords.ToArray());
         Assert.DoesNotContain("questionable add-in", options.DialogTitleKeywords, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("cancel", options.BlockedButtonKeywords, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("no", options.BlockedButtonKeywords, StringComparer.OrdinalIgnoreCase);

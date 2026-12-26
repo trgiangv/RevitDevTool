@@ -13,7 +13,7 @@ public sealed class AcadArgumentBuilderTests
             new HostLaunchRequest(HostApp.Civil3D, "2026", null, null),
             dir.ExePath);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[]
             {
                 "/ld", dir.DbxPath,
@@ -44,7 +44,7 @@ public sealed class AcadArgumentBuilderTests
             new HostLaunchRequest(HostApp.Plant3D, "2027", null, null),
             dir.ExePath);
 
-        CollectionAssert.AreEqual(new[] { "/product", "PLNT3D", "/language", "en-US" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/product", "PLNT3D", "/language", "en-US" }, args.ToArray());
         Assert.DoesNotContain("/ld", args, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("/p", args, StringComparer.Ordinal);
         Assert.DoesNotContain("/nologo", args, StringComparer.OrdinalIgnoreCase);
@@ -61,7 +61,7 @@ public sealed class AcadArgumentBuilderTests
     {
         using var dir = new TempInstallDir(withDbx: false);
         var args = _builder.Build(new HostLaunchRequest(host, "2026", null, null), dir.ExePath);
-        CollectionAssert.AreEqual(new[] { "/product", product, "/language", "en-US" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/product", product, "/language", "en-US" }, args.ToArray());
         Assert.DoesNotContain("/p", args, StringComparer.Ordinal);
         Assert.DoesNotContain("/ld", args, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("/nologo", args, StringComparer.OrdinalIgnoreCase);

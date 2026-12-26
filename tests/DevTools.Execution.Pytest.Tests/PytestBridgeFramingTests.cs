@@ -60,7 +60,7 @@ public class PytestBridgeFramingTests
         await duplex.Server.FlushAsync(TestContext.CancellationToken);
 
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-        CollectionAssert.AreEqual(new[] { "fault", "end" }, seen);
+        Assert.AreSequenceEqual(new[] { "fault", "end" }, seen);
     }
 
     [TestMethod]
@@ -86,7 +86,7 @@ public class PytestBridgeFramingTests
         await duplex.Server.FlushAsync(TestContext.CancellationToken);
 
         await done.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-        CollectionAssert.AreEqual(new[] { "fault", "end" }, seen);
+        Assert.AreSequenceEqual(new[] { "fault", "end" }, seen);
     }
 
     [TestMethod]

@@ -1,7 +1,7 @@
-using System.Collections;
-using System.Reflection;
 using AcadDevTool.Adapters;
 using Autodesk.AutoCAD.Runtime;
+using System.Collections;
+using System.Reflection;
 
 namespace AcadDevTool.Tests;
 
@@ -26,7 +26,7 @@ public sealed class AcadCommandDiscoveryTests
             return;
         }
 
-        CollectionAssert.AreEqual(new[] { "RDT_FLAGGED", "RDT_GROUPED", "RDT_LOCALIZED", "RDT_SIMPLE" }, names);
+        Assert.AreSequenceEqual(new[] { "RDT_FLAGGED", "RDT_GROUPED", "RDT_LOCALIZED", "RDT_SIMPLE" }, names);
     }
 
     private static IEnumerable<object> ParseCommands(string assemblyPath)

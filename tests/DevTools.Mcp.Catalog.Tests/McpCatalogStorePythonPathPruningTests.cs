@@ -27,8 +27,8 @@ public sealed class McpCatalogStorePythonPathPruningTests
 
             store.EnsureLoaded();
 
-            CollectionAssert.AreEqual(new[] { pythonPath }, config.PythonPaths);
-            CollectionAssert.AreEqual(new[] { missingDotnet }, config.DotnetPaths);
+            Assert.AreSequenceEqual(new[] { pythonPath }, config.PythonPaths);
+            Assert.AreSequenceEqual(new[] { missingDotnet }, config.DotnetPaths);
         }
         finally
         {

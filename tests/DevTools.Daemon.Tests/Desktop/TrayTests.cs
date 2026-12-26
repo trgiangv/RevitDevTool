@@ -34,7 +34,7 @@ public sealed class TrayTests
 
             var headers = tray.Menu.Items.OfType<Avalonia.Controls.NativeMenuItem>().Where(item => item is not Avalonia.Controls.NativeMenuItemSeparator).Select(item => item.Header).ToArray();
 
-            CollectionAssert.AreEqual(new[] { "Sign In", "Sign Out", "", "Check for updates", "Quit" }, headers);
+            Assert.AreSequenceEqual(new[] { "Sign In", "Sign Out", "", "Check for updates", "Quit" }, headers);
             Assert.IsFalse(tray.UpdateItem.IsVisible);
             Assert.IsTrue(tray.SignInCommand.CanExecute(null));
             Assert.IsFalse(tray.SignOutCommand.CanExecute(null));

@@ -54,8 +54,8 @@ public sealed class AddToolsToolTests
         Assert.AreEqual("Added", document.RootElement.GetProperty("status").GetString());
         var toolset = document.RootElement.GetProperty("toolset");
         Assert.AreEqual("dotnet", toolset.GetProperty("kind").GetString());
-        CollectionAssert.AreEqual(new[] { "tool_a", "tool_b" }, Names(toolset.GetProperty("tools")));
-        CollectionAssert.AreEqual(new[] { dll }, _config.DotnetPaths);
+        Assert.AreSequenceEqual(new[] { "tool_a", "tool_b" }, Names(toolset.GetProperty("tools")));
+        Assert.AreSequenceEqual(new[] { dll }, _config.DotnetPaths);
         _settings.Verify(s => s.SaveSettings(), Times.Once);
         Assert.AreEqual(1, _catalogChanges);
     }
@@ -87,8 +87,8 @@ public sealed class AddToolsToolTests
         using var document = JsonDocument.Parse(Text(result));
         var toolset = document.RootElement.GetProperty("toolset");
         Assert.AreEqual("python", toolset.GetProperty("kind").GetString());
-        CollectionAssert.AreEqual(new[] { "py_tool" }, Names(toolset.GetProperty("tools")));
-        CollectionAssert.AreEqual(new[] { folder }, _config.PythonPaths);
+        Assert.AreSequenceEqual(new[] { "py_tool" }, Names(toolset.GetProperty("tools")));
+        Assert.AreSequenceEqual(new[] { folder }, _config.PythonPaths);
     }
 
     [TestMethod]
@@ -147,7 +147,7 @@ public sealed class AddToolsToolTests
 
         using var document = JsonDocument.Parse(Text(result));
         Assert.AreEqual("Removed", document.RootElement.GetProperty("status").GetString());
-        CollectionAssert.AreEqual(new[] { "tool_a" }, Names(document.RootElement.GetProperty("toolset").GetProperty("tools")));
+        Assert.AreSequenceEqual(new[] { "tool_a" }, Names(document.RootElement.GetProperty("toolset").GetProperty("tools")));
         Assert.IsEmpty(_config.DotnetPaths);
         Assert.IsFalse(_store.RegisteredTools.Any(tool => tool.Descriptor.Name == "tool_a"));
         _settings.Verify(s => s.SaveSettings(), Times.Exactly(2));

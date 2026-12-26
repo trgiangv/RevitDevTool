@@ -19,7 +19,7 @@ public sealed class MetadataScanTests
             .Select(type => type.Name)
             .ToArray();
 
-        CollectionAssert.AreEqual(new[] { "WorkingCommand" }, disposable);
+        Assert.AreSequenceEqual(new[] { "WorkingCommand" }, disposable);
         Assert.AreEqual(1, scan.Skipped.Count);
         StringAssert.Contains(scan.Skipped[0], "BrokenCommand");
         StringAssert.Contains(scan.Skipped[0], "MissingReferenceDependency");

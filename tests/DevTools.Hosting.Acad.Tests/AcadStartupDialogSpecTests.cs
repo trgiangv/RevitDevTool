@@ -7,9 +7,9 @@ public sealed class AcadStartupDialogSpecTests
     public void Catalog_is_unsigned_executable_file_only_with_closed_blocked_pair()
     {
         var options = new AcadStartupDialogSpec().CreateOptions();
-        CollectionAssert.AreEqual(new[] { "unsigned executable file" }, options.DialogTitleKeywords.ToArray());
-        CollectionAssert.AreEqual(new[] { "always load" }, options.PreferredButtonKeywords.ToArray());
-        CollectionAssert.AreEqual(new[] { "do not load", "load once" }, options.BlockedButtonKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "unsigned executable file" }, options.DialogTitleKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "always load" }, options.PreferredButtonKeywords.ToArray());
+        Assert.AreSequenceEqual(new[] { "do not load", "load once" }, options.BlockedButtonKeywords.ToArray());
         Assert.DoesNotContain("unsigned add-in", options.DialogTitleKeywords, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("questionable add-in", options.DialogTitleKeywords, StringComparer.OrdinalIgnoreCase);
         Assert.AreEqual("#32770", options.WindowClassName);

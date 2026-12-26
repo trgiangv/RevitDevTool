@@ -14,7 +14,7 @@ public sealed class CodeModeBlockTests
         var result = await new ScriptHost().RunAsync("""return { type: "image", data: "AQID", mimeType: "image/png" };""");
 
         var image = Assert.IsInstanceOfType<ImageContentBlock>(result.Content.Single());
-        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, image.DecodedData.ToArray());
+        Assert.AreSequenceEqual(new byte[] { 1, 2, 3 }, image.DecodedData.ToArray());
     }
 
     [TestMethod]
@@ -34,7 +34,7 @@ public sealed class CodeModeBlockTests
         var result = await host.RunAsync("""return await invoke("view_screenshot", null, 7);""");
 
         var image = Assert.IsInstanceOfType<ImageContentBlock>(result.Content.Single());
-        CollectionAssert.AreEqual(new byte[] { 7, 8 }, image.DecodedData.ToArray());
+        Assert.AreSequenceEqual(new byte[] { 7, 8 }, image.DecodedData.ToArray());
     }
 
     [TestMethod]

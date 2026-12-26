@@ -60,7 +60,7 @@ public sealed class TunnelComponentTests
 
         await client.RunAsync(cts.Token);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { TunnelStatus.Connecting, TunnelStatus.Reconnecting, TunnelStatus.Disconnected },
             statuses);
         await client.DisposeAsync();

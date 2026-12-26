@@ -165,7 +165,7 @@ public sealed class RunCommandToolTests
         await InvokeToolAsync(new { path, entry = Entry });
 
         Assert.AreEqual(path, _orchestrator.FindRoot(path)?.RootPath);
-        CollectionAssert.AreEqual(new[] { path }, _config.DotnetAssemblyPaths);
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
         _discovery.Verify(d => d.ParseCommands(path), Times.Once);
     }
 
@@ -218,7 +218,7 @@ public sealed class RunCommandToolTests
         Assert.IsFalse(result.IsError ?? false, Text(result));
         Assert.AreEqual((mode, scriptPath, _directory), _scriptRuns.Single());
         _discovery.Verify(d => d.ParseCommands(It.IsAny<string>()), Times.Never);
-        CollectionAssert.AreEqual(new[] { _directory }, _config.ScriptFolderPaths);
+        Assert.AreSequenceEqual(new[] { _directory }, _config.ScriptFolderPaths);
     }
 
     [TestMethod]
@@ -338,7 +338,7 @@ public sealed class RunCommandToolTests
         Assert.AreEqual(Entry, root.GetProperty("entries")[0].GetString());
         using var secondDocument = JsonDocument.Parse(Text(second));
         Assert.AreEqual("AlreadyLoaded", secondDocument.RootElement.GetProperty("status").GetString());
-        CollectionAssert.AreEqual(new[] { path }, _config.DotnetAssemblyPaths);
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
         VerifyNothingRan();
     }
 

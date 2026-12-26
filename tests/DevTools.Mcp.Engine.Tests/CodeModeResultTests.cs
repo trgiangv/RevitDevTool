@@ -17,7 +17,7 @@ public sealed class CodeModeResultTests
         var result = CodeModeResult.ToCallToolResult(Json(source));
 
         var passed = Assert.IsInstanceOfType<ImageContentBlock>(result.Content.Single());
-        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, passed.DecodedData.ToArray());
+        Assert.AreSequenceEqual(new byte[] { 1, 2, 3 }, passed.DecodedData.ToArray());
     }
 
     [TestMethod]

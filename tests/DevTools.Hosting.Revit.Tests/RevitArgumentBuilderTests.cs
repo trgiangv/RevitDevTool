@@ -9,7 +9,7 @@ public sealed class RevitArgumentBuilderTests
     public void Default_culture_maps_to_ENU_and_omits_splash_flags()
     {
         var args = _builder.Build(new HostLaunchRequest(HostApp.Revit, "2025", null, null), @"C:\Revit.exe");
-        CollectionAssert.AreEqual(new[] { "/language", "ENU" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/language", "ENU" }, args.ToArray());
         Assert.DoesNotContain("/nosplash", args, StringComparer.OrdinalIgnoreCase);
         Assert.DoesNotContain("/nologo", args, StringComparer.OrdinalIgnoreCase);
     }
@@ -20,7 +20,7 @@ public sealed class RevitArgumentBuilderTests
         var args = _builder.Build(
             new HostLaunchRequest(HostApp.Revit, "2025", null, Language("en-US")),
             @"C:\Revit.exe");
-        CollectionAssert.AreEqual(new[] { "/language", "ENU" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/language", "ENU" }, args.ToArray());
     }
 
     [TestMethod]
@@ -39,7 +39,7 @@ public sealed class RevitArgumentBuilderTests
         var args = _builder.Build(
             new HostLaunchRequest(HostApp.Revit, "2025", @"C:\model.rvt", null),
             @"C:\Revit.exe");
-        CollectionAssert.AreEqual(new[] { "/language", "ENU", @"C:\model.rvt" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/language", "ENU", @"C:\model.rvt" }, args.ToArray());
     }
 
     private static IReadOnlyDictionary<string, string> Language(string culture) =>

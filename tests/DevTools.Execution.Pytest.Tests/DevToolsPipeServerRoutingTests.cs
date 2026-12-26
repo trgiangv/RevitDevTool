@@ -39,7 +39,7 @@ public sealed class DevToolsPipeServerRoutingTests
         var events = await client.RunAsync("1", TestContext.CancellationToken);
 
         Assert.AreEqual(500, events);
-        CollectionAssert.AreEqual(Enumerable.Range(0, 500).ToArray(), client.Order.ToArray());
+        Assert.AreSequenceEqual(Enumerable.Range(0, 500).ToArray(), client.Order.ToArray());
     }
 
     [TestMethod]
@@ -102,10 +102,10 @@ public sealed class DevToolsPipeServerRoutingTests
         await all.Task.WaitAsync(Limit, TestContext.CancellationToken);
         await last.WaitAsync(Limit, TestContext.CancellationToken);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             Enumerable.Range(0, sizes.Length + 1).ToArray(),
             received.Select(data => data.GetProperty("index").GetInt32()).ToArray());
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             sizes.Append(450).ToArray(),
             received.Select(data => data.GetProperty("padding").GetString()!.Length).ToArray());
     }

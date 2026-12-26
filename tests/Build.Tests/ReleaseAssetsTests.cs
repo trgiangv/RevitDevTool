@@ -18,10 +18,10 @@ public sealed class ReleaseAssetsTests
             "RevitDevTool-4.0.0-beta.8-prerelease-full.nupkg"
         ]);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { "RevitDevTool-4.0.0-beta.9-prerelease-delta.nupkg", "RevitDevTool-4.0.0-beta.9-prerelease-full.nupkg", "RevitDevTool-Setup.exe" },
             payloads.ToArray());
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { "assets.prerelease.json", "releases.prerelease.json", "releases.prerelease.json.sig" },
             feeds.ToArray());
     }
@@ -52,10 +52,10 @@ public sealed class ReleaseAssetsTests
             "AcadDevTool-4.0.0-2025.zip", "RevitDevTool-4.0.0-2026.zip", "RevitDevTool-3.9.0-2025.zip", "notes.md"
         ]);
 
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { "AcadDevTool-4.0.0-2025.zip", "AcadDevTool.bundle.zip", "RevitDevTool-4.0.0-2025.zip", "RevitDevTool-4.0.0-2026.zip", "RevitDevTool.bundle.zip" },
             payloads.ToArray());
-        CollectionAssert.AreEqual(new[] { "update-manifest.json", "update-manifest.json.sig" }, feeds.ToArray());
+        Assert.AreSequenceEqual(new[] { "update-manifest.json", "update-manifest.json.sig" }, feeds.ToArray());
     }
 
     [TestMethod]

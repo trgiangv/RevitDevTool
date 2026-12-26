@@ -27,7 +27,7 @@ public sealed class FSharpNugetManagerTests
         var second = await manager.ResolvePackageDllsAsync("Newtonsoft.Json", "13.0.3", TestContext.CancellationToken);
 
         Assert.IsNotEmpty(first);
-        CollectionAssert.AreEqual(first.ToList(), second.ToList());
+        Assert.AreSequenceEqual(first.ToList(), second.ToList());
     }
 
     [TestMethod]

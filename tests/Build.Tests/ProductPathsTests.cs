@@ -26,7 +26,7 @@ public sealed class ProductPathsTests
     [TestMethod]
     public void Closure_follows_project_references()
     {
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { "source/App/App.csproj", "source/Core/Core.csproj", "source/Lib/Lib.csproj" },
             ProjectGraph.Closure(_root, ["source/App/App.csproj"]).ToArray());
     }
@@ -34,7 +34,7 @@ public sealed class ProductPathsTests
     [TestMethod]
     public void Tests_follow_the_closure()
     {
-        CollectionAssert.AreEqual(
+        Assert.AreSequenceEqual(
             new[] { "tests/Core.Tests/Core.Tests.csproj", "tests/Lib.Tests/Lib.Tests.csproj", "tests/Mixed.Tests/Mixed.Tests.csproj" },
             ProjectGraph.TestProjects(_root, Fixture, [Fixture]).ToArray());
     }
@@ -44,8 +44,8 @@ public sealed class ProductPathsTests
     {
         Product[] products = [Fixture, ToolProduct];
 
-        CollectionAssert.AreEqual(new[] { "tests/Lib.Tests/Lib.Tests.csproj", "tests/Mixed.Tests/Mixed.Tests.csproj" }, ProjectGraph.TestProjects(_root, Fixture, products).ToArray());
-        CollectionAssert.AreEqual(new[] { "tests/Core.Tests/Core.Tests.csproj", "tests/Mixed.Tests/Mixed.Tests.csproj" }, ProjectGraph.TestProjects(_root, ToolProduct, products).ToArray());
+        Assert.AreSequenceEqual(new[] { "tests/Lib.Tests/Lib.Tests.csproj", "tests/Mixed.Tests/Mixed.Tests.csproj" }, ProjectGraph.TestProjects(_root, Fixture, products).ToArray());
+        Assert.AreSequenceEqual(new[] { "tests/Core.Tests/Core.Tests.csproj", "tests/Mixed.Tests/Mixed.Tests.csproj" }, ProjectGraph.TestProjects(_root, ToolProduct, products).ToArray());
     }
 
     [TestMethod]
@@ -77,7 +77,7 @@ public sealed class ProductPathsTests
             .Where(line => line.EndsWith(':'))
             .ToArray();
 
-        CollectionAssert.AreEqual(new[] { "daemon:", "addin:", "nettest:", "pytest:", "docs:", "workflows:" }, keys);
+        Assert.AreSequenceEqual(new[] { "daemon:", "addin:", "nettest:", "pytest:", "docs:", "workflows:" }, keys);
     }
 
     [TestMethod]

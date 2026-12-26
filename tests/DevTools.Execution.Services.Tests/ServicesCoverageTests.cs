@@ -204,7 +204,7 @@ public sealed class ServicesCoverageTests
         try
         {
             var bytes = await NetworkService.GetBytesAsync(url, TestContext.CancellationToken);
-            CollectionAssert.AreEqual(payload, bytes);
+            Assert.AreSequenceEqual(payload, bytes);
         }
         finally
         {

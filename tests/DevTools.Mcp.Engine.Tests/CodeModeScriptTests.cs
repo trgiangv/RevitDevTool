@@ -33,7 +33,7 @@ public sealed class CodeModeScriptTests
             return { tool: declaration.name, text: first.content[0].text, again: second.isError !== true };
             """);
 
-        CollectionAssert.AreEqual(new[] { "Mechanical Equipment", "Mechanical Equipment" }, calls);
+        Assert.AreSequenceEqual(new[] { "Mechanical Equipment", "Mechanical Equipment" }, calls);
         Assert.AreEqual("query_equipment", value.GetProperty("tool").GetString());
         Assert.AreEqual("host-payload", value.GetProperty("text").GetString());
         Assert.IsTrue(value.GetProperty("again").GetBoolean());

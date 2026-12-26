@@ -34,8 +34,8 @@ public sealed class UpdateEngineTests
         var result = await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
         Assert.AreEqual(UpdateCycleStatus.Updated, result.Status);
-        CollectionAssert.AreEqual(new[] { Revit("2024"), Acad("2024") }, result.Applied!.ToArray());
-        CollectionAssert.AreEqual(new[] { Revit("2025") }, result.Pending!.ToArray());
+        Assert.AreSequenceEqual(new[] { Revit("2024"), Acad("2024") }, result.Applied!.ToArray());
+        Assert.AreSequenceEqual(new[] { Revit("2025") }, result.Pending!.ToArray());
         Assert.AreEqual("2024-new", harness.Temp.Marker(Revit("2024")));
         Assert.AreEqual("acad-new", harness.Temp.Marker(Acad("2024")));
         Assert.AreEqual("2025-old", harness.Temp.Marker(Revit("2025")));
@@ -111,7 +111,7 @@ public sealed class UpdateEngineTests
 
         var result = await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { Acad("2025") }, result.Applied!.ToArray());
+        Assert.AreSequenceEqual(new[] { Acad("2025") }, result.Applied!.ToArray());
         Assert.AreEqual("acad-new", harness.Temp.Marker(Acad("2025")));
         Assert.AreEqual("revit-old", harness.Temp.Marker(Revit("2025")));
     }
@@ -183,8 +183,8 @@ public sealed class UpdateEngineTests
         Assert.AreEqual(2, harness.Channels.PayloadDownloads);
         Assert.IsFalse(Directory.Exists(harness.Temp.Revit.StagingPath("3.1.0")));
         Assert.IsFalse(Directory.Exists(harness.Temp.Acad.StagingPath("3.1.0")));
-        CollectionAssert.AreEqual(new[] { "./Contents/2024/RevitDevTool.addin" }, Modules(harness.Temp.Revit));
-        CollectionAssert.AreEqual(new[] { "./Contents/2026/AcadDevTool.dll" }, Modules(harness.Temp.Acad));
+        Assert.AreSequenceEqual(new[] { "./Contents/2024/RevitDevTool.addin" }, Modules(harness.Temp.Revit));
+        Assert.AreSequenceEqual(new[] { "./Contents/2026/AcadDevTool.dll" }, Modules(harness.Temp.Acad));
 
         var rows = await harness.Engine.GetTargetsAsync(CancellationToken.None);
         Assert.IsTrue(rows.All(row => row.Latest == "3.1.0"));
@@ -209,7 +209,7 @@ public sealed class UpdateEngineTests
 
         var civil = options.Single(option => option.Component.Target == Acad("2026"));
         Assert.IsTrue(civil.Selected);
-        CollectionAssert.AreEqual(new[] { HostApp.Civil3D }, civil.Hosts.ToArray());
+        Assert.AreSequenceEqual(new[] { HostApp.Civil3D }, civil.Hosts.ToArray());
         Assert.IsTrue(options.Single(option => option.Component.Target == Acad("2027")).OnComputer);
         Assert.IsFalse(options.Single(option => option.Component.Target == Revit("2026")).OnComputer);
     }
@@ -225,7 +225,7 @@ public sealed class UpdateEngineTests
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
         var notice = harness.Notifier.Notices.Single(item => item.Kind == UpdateNoticeKind.NewTarget);
-        CollectionAssert.AreEqual(new[] { Revit("2027") }, notice.Targets!.ToArray());
+        Assert.AreSequenceEqual(new[] { Revit("2027") }, notice.Targets!.ToArray());
         StringAssert.Contains(notice.Message, "Revit 2027");
     }
 
@@ -282,7 +282,7 @@ public sealed class UpdateEngineTests
 
         var selected = (await harness.Engine.GetTargetsAsync(CancellationToken.None)).Where(option => option.Selected).Select(option => option.Component.Target).ToArray();
 
-        CollectionAssert.AreEqual(new[] { Revit("2024") }, selected);
+        Assert.AreSequenceEqual(new[] { Revit("2024") }, selected);
     }
 
     [TestMethod]
@@ -318,7 +318,7 @@ public sealed class UpdateEngineTests
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
         await harness.Engine.CheckAsync(UpdateTrigger.Manual, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { false, true }, daemon!.Restarts);
+        Assert.AreSequenceEqual(new[] { false, true }, daemon!.Restarts);
     }
 
     [TestMethod]
@@ -345,7 +345,7 @@ public sealed class UpdateEngineTests
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
         Assert.AreEqual("2024-new", harness.Temp.Marker(Revit("2024")));
-        CollectionAssert.AreEqual(new[] { false }, daemon.Restarts);
+        Assert.AreSequenceEqual(new[] { false }, daemon.Restarts);
     }
 
     [TestMethod]
@@ -364,7 +364,7 @@ public sealed class UpdateEngineTests
 
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { false }, daemon!.Restarts);
+        Assert.AreSequenceEqual(new[] { false }, daemon!.Restarts);
     }
 
     [TestMethod]
@@ -384,7 +384,7 @@ public sealed class UpdateEngineTests
 
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { false }, daemon!.Restarts);
+        Assert.AreSequenceEqual(new[] { false }, daemon!.Restarts);
     }
 
     [TestMethod]
@@ -447,7 +447,7 @@ public sealed class UpdateEngineTests
 
         Assert.AreEqual("3.1.0", (await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None)).Version);
         Assert.AreEqual("stable", harness.Temp.Marker(Revit("2024")));
-        CollectionAssert.AreEqual(new[] { "3.1.0" }, daemon!.Prepared);
+        Assert.AreSequenceEqual(new[] { "3.1.0" }, daemon!.Prepared);
     }
 
     [TestMethod]
@@ -466,7 +466,7 @@ public sealed class UpdateEngineTests
 
         Assert.AreEqual(UpdateCycleStatus.Updated, (await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None)).Status);
         Assert.AreEqual(0, harness.Channels.PayloadDownloads);
-        CollectionAssert.AreEqual(new[] { "3.0.1" }, daemon!.Prepared);
+        Assert.AreSequenceEqual(new[] { "3.0.1" }, daemon!.Prepared);
     }
 
     [TestMethod]
@@ -505,7 +505,7 @@ public sealed class UpdateEngineTests
 
         await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { "3.1.0", "3.0.1" }, harness.Notifier.Notices.Select(notice => notice.Version).ToArray());
+        Assert.AreSequenceEqual(new[] { "3.1.0", "3.0.1" }, harness.Notifier.Notices.Select(notice => notice.Version).ToArray());
         Assert.IsTrue(harness.Notifier.Notices.All(notice => notice.Kind == UpdateNoticeKind.Available));
     }
 

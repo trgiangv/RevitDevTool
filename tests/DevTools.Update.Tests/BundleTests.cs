@@ -46,7 +46,7 @@ public sealed class BundleTests
             .Select(requirements => requirements.Attribute("SeriesMin")!.Value)
             .ToArray();
 
-        CollectionAssert.AreEqual(new[] { "R26.0" }, open);
+        Assert.AreSequenceEqual(new[] { "R26.0" }, open);
     }
 
     [TestMethod]
@@ -58,7 +58,7 @@ public sealed class BundleTests
 
         var written = PackageContents.Write(temp.Revit, [Revit("2024"), Revit("2025"), Revit("2026"), Acad("2024")], "3.1.0");
 
-        CollectionAssert.AreEqual(new[] { Revit("2024") }, written.ToArray());
+        Assert.AreSequenceEqual(new[] { Revit("2024") }, written.ToArray());
         var document = XDocument.Load(temp.Revit.PackageContentsPath);
         Assert.AreEqual("3.1.0", document.Root!.Attribute("AppVersion")!.Value);
         Assert.AreEqual("RevitDevTool", document.Root.Attribute("Name")!.Value);

@@ -62,6 +62,6 @@ public sealed class HostLaunchProcessTests
         Assert.AreEqual(0, child.ExitCode);
         Assert.AreEqual(Environment.ProcessId.ToString(), lines[0]);
         Assert.AreEqual(Path.GetDirectoryName(LaunchProbe.ExePath), lines[1], StringComparer.OrdinalIgnoreCase);
-        CollectionAssert.AreEqual(arguments, lines[2..]);
+        Assert.AreSequenceEqual(arguments, lines[2..]);
     }
 }

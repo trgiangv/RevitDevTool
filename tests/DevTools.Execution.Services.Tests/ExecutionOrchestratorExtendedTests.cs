@@ -189,7 +189,7 @@ public sealed class ExecutionOrchestratorExtendedTests
             await orchestrator.LoadSavedPathsAsync(TestContext.CancellationToken);
 
             provider.Verify(p => p.DiscoverAsync(directory, It.IsAny<CancellationToken>()), Times.Once);
-            CollectionAssert.AreEqual(new[] { directory }, config.ScriptFolderPaths);
+            Assert.AreSequenceEqual(new[] { directory }, config.ScriptFolderPaths);
         }
         finally
         {
@@ -210,7 +210,7 @@ public sealed class ExecutionOrchestratorExtendedTests
             await orchestrator.LoadFromPathAsync(directory, TestContext.CancellationToken);
             await orchestrator.LoadFromPathAsync(directory, TestContext.CancellationToken);
 
-            CollectionAssert.AreEqual(new[] { directory }, config.ScriptFolderPaths);
+            Assert.AreSequenceEqual(new[] { directory }, config.ScriptFolderPaths);
             provider.Verify(p => p.DiscoverAsync(directory, It.IsAny<CancellationToken>()), Times.Once);
         }
         finally

@@ -74,7 +74,7 @@ public sealed class InitSetterBindingTests
         var before = File.ReadAllBytes(Path.Combine(_folder, "App.dll"));
 
         Assert.IsEmpty(InitSetterFixer.Fix(_folder, []));
-        CollectionAssert.AreEqual(before, File.ReadAllBytes(Path.Combine(_folder, "App.dll")));
+        Assert.AreSequenceEqual(before, File.ReadAllBytes(Path.Combine(_folder, "App.dll")));
     }
 
     [TestMethod]

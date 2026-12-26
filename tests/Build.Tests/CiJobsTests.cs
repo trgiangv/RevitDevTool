@@ -12,7 +12,7 @@ public sealed class CiJobsTests
     {
         var jobs = CiJobs.For(Product.Addin, ["2025", "2026"]);
 
-        CollectionAssert.AreEqual(new[] { "addin tests", "Autodesk 2025", "Autodesk 2026" }, jobs.Select(job => job.Name).ToArray());
+        Assert.AreSequenceEqual(new[] { "addin tests", "Autodesk 2025", "Autodesk 2026" }, jobs.Select(job => job.Name).ToArray());
         Assert.AreEqual(new CiJob("Autodesk 2026", "compile addin --host-version 2026", "autodesk-2026", HostVersion: "2026"), jobs[2]);
         Assert.IsTrue(jobs.All(job => job.Pack is null));
     }

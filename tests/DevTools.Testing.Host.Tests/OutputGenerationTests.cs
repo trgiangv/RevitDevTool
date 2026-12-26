@@ -37,7 +37,7 @@ public sealed class OutputGenerationTests
             Assert.AreEqual(framework, plan.FrameworkId);
             Assert.AreEqual(runtime + ".dll", plan.RuntimeAssemblyRelativePath);
             Assert.IsTrue(plan.Files.Any(file => file.RelativePath == assembly + ".dll"));
-            CollectionAssert.AreEqual(
+            Assert.AreSequenceEqual(
                 new[] { output },
                 plan.Files.Select(file => Path.GetDirectoryName(file.SourcePath)).Distinct().ToList());
         }
