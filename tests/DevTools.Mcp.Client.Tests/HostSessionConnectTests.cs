@@ -11,7 +11,7 @@ public sealed class HostSessionConnectTests
     [TestMethod]
     public async Task ConnectAsync_DisposesPipe_WhenCreateAsyncFails()
     {
-        var pipeName = HostPipeName.FormatMcp("Revit", "2025", Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("Revit", "2025", Environment.ProcessId);
         await using var server = new NamedPipeServerStream(
             pipeName,
             PipeDirection.InOut,

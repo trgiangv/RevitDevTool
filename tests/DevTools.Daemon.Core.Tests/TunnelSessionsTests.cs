@@ -16,7 +16,7 @@ public sealed class TunnelSessionsTests
     [TestMethod]
     public async Task Sessions_follow_the_tunnel()
     {
-        var pipeName = HostPipeName.FormatMcp("Revit", Guid.NewGuid().ToString("N")[..8], 4242);
+        var pipeName = HostPipeName.FormatTest("Revit", Guid.NewGuid().ToString("N")[..8], 4242);
         await using var host = new PipeHost(pipeName);
         var status = TunnelStatus.Disconnected;
         var tunnel = ServiceDoubles.CreateTunnelStatus();

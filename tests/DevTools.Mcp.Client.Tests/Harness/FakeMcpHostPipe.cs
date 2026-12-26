@@ -9,7 +9,7 @@ using System.Security.Principal;
 
 namespace DevTools.Mcp.Client.Tests.Harness;
 
-/// <summary>In-process MCP host on a DevToolsMcp named pipe (live PID); serves many clients like the real host.</summary>
+/// <summary>In-process MCP host on a test-prefix named pipe, which a running DevTools.Mcp does not scan (live PID); serves many clients like the real host.</summary>
 internal sealed class FakeMcpHostPipe : IAsyncDisposable
 {
     private readonly CancellationTokenSource _cts = new();
@@ -41,7 +41,7 @@ internal sealed class FakeMcpHostPipe : IAsyncDisposable
         CancellationToken cancellationToken = default)
     {
         version ??= Guid.NewGuid().ToString("N")[..8];
-        var pipeName = HostPipeName.FormatMcp("Revit", version, Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("Revit", version, Environment.ProcessId);
 
         var toolCollection = new McpServerPrimitiveCollection<McpServerTool>();
         foreach (var tool in tools ?? DefaultTools())

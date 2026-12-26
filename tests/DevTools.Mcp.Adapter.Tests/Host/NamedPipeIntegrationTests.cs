@@ -25,7 +25,7 @@ public sealed class NamedPipeIntegrationTests
     [TestMethod]
     public async Task NamedPipe_McpClientTalksToHostHandler()
     {
-        var pipeName = HostPipeName.FormatMcp("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
 
@@ -67,7 +67,7 @@ public sealed class NamedPipeIntegrationTests
     [TestMethod]
     public async Task NamedPipe_ClientReceivesToolListChangedNotification()
     {
-        var pipeName = HostPipeName.FormatMcp("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
 
@@ -307,7 +307,7 @@ public sealed class NamedPipeIntegrationTests
     [TestMethod]
     public async Task PipeEndpoint_client_leaving_with_an_open_listen_logs_no_cancellation()
     {
-        var pipeName = HostPipeName.FormatMcp("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
 

@@ -16,7 +16,7 @@ public class NamedPipeSdkIntegrationTests
     [TestMethod]
     public async Task NamedPipe_ClientTalksToHostSdkServer()
     {
-        var pipeName = HostPipeName.FormatMcp("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
+        var pipeName = HostPipeName.FormatTest("TestHost", Guid.NewGuid().ToString("N")[..8], Environment.ProcessId);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(20));
 
