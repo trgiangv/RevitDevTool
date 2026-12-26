@@ -134,6 +134,27 @@ public sealed class BundleTests
     }
 
     [TestMethod]
+    public async Task Staging_retries_a_busy_file()
+    {
+        using var temp = new TempPlugins();
+        var releases = new FakeChannels();
+        var release = releases.PublishAddin("3.1.0", (Revit("2024"), "new"));
+        var reader = new ReleaseReader(new HttpClient(releases), new ReleaseSignature(null));
+        var installer = new PayloadInstaller(temp.Bundles, new FakeFolderLock(), reader) { ExtractRetryDelay = TimeSpan.FromMilliseconds(300) };
+        var manifest = await reader.ReadManifestAsync(release, CancellationToken.None);
+        var partial = installer.StagedPath("3.1.0", Revit("2024")) + ".partial";
+        Directory.CreateDirectory(partial);
+        var busy = File.Create(Path.Combine(partial, "marker.txt"));
+
+        var stage = installer.StageAsync(release, manifest.FindPayload(Revit("2024"))!, null, CancellationToken.None);
+        await Task.Delay(100);
+        Assert.IsFalse(stage.IsCompleted);
+        await busy.DisposeAsync();
+
+        Assert.AreEqual("new", await File.ReadAllTextAsync(Path.Combine(await stage, "marker.txt")));
+    }
+
+    [TestMethod]
     public void Offline_bundle_stages_one_payload_and_gives_the_release_version()
     {
         using var temp = new TempPlugins();

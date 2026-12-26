@@ -18,7 +18,8 @@ public sealed record UpdateNotice(
     string Message,
     string? Version = null,
     string? NotesUrl = null,
-    IReadOnlyList<AddinTarget>? Targets = null)
+    IReadOnlyList<AddinTarget>? Targets = null,
+    bool Quiet = false)
 {
     internal static UpdateNotice AddinAvailable(string version, string? notesUrl) =>
         new(UpdateNoticeKind.Available, "Update available", $"{version} is available.", version, notesUrl);

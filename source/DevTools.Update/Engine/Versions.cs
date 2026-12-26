@@ -9,5 +9,7 @@ internal static class Versions
 
     public static string? Max(IEnumerable<string?> versions) => versions.OfType<string>().MaxBy(SemanticVersion.Parse);
 
+    public static bool IsPatch(string version) => SemanticVersion.Parse(version) is { IsPrerelease: true } or { Patch: > 0 };
+
     public static int Major(string version) => SemanticVersion.Parse(version).Major;
 }

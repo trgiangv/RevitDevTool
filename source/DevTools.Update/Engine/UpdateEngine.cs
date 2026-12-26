@@ -24,7 +24,7 @@ public sealed class UpdateEngine(
     private readonly HostTargets _targets = new(bundles, reader, resolvers);
     private readonly SelectionInstaller _selection = new(reader, installer, new PayloadState(bundles, store, installer));
     private LockerWatcher? _lockers;
-    private string? _offered;
+    private readonly HashSet<string> _told = [];
     private UpdatePolicy? _chosenPolicy;
 
     public event Action<UpdateNotice>? NoticeRaised;
@@ -58,6 +58,7 @@ public sealed class UpdateEngine(
         IProgress<PayloadProgress>? progress, CancellationToken cancellationToken) =>
         OneAtATime(async () =>
         {
+            _told.Clear();
             var installation = store.Load() ?? new Installation { Policy = Policy };
             if (policy is not null) installation.Policy = policy;
             installation.Targets = selection.Distinct().ToList();
@@ -69,7 +70,7 @@ public sealed class UpdateEngine(
                 : _selection.FromBundles(installation, offlineBundles);
 
             _payloads.Commit(installation);
-            Report(batch, null);
+            Report(batch, null, UpdateTrigger.UserApproved);
             return new SelectionResult(batch.Version, batch.Applied, batch.PendingTargets, batch.Unavailable);
         }, cancellationToken);
 
@@ -109,25 +110,23 @@ public sealed class UpdateEngine(
         if (installation is null) return new UpdateCycleResult(UpdateCycleStatus.NotConfigured);
         if (installation.Policy.Mode == UpdateMode.Off && trigger == UpdateTrigger.Scheduled) return new UpdateCycleResult(UpdateCycleStatus.Disabled);
 
-        RetryPending(installation);
-        ReportNewTargets(installation);
+        StartCycle(installation, trigger);
 
         var (daemonRelease, addinRelease) = await PickAsync(installation.Policy.IsPrerelease, cancellationToken).ConfigureAwait(false);
         if (daemonRelease is null && addinRelease is null) return new UpdateCycleResult(UpdateCycleStatus.NoRelease);
 
         var manifest = addinRelease is null ? null : await reader.ReadManifestAsync(addinRelease, cancellationToken).ConfigureAwait(false);
-        var skipped = manifest is not null && manifest.Version == installation.Policy.SkippedVersion && trigger != UpdateTrigger.UserApproved;
-        var outdated = manifest is null || skipped ? [] : OutdatedPayloads(installation, manifest);
-        var newerDaemon = daemonRelease is not null && daemon.InstalledVersion is { } installed && Versions.IsNewer(daemonRelease.Version, installed) ? daemonRelease : null;
-        if (installation.Policy.Mode != UpdateMode.Auto && trigger != UpdateTrigger.UserApproved)
-            return Offer(manifest, outdated, newerDaemon, trigger);
+        var outdated = OutdatedPayloads(installation, manifest, trigger);
+        var newerDaemon = NewerDaemon(daemonRelease);
+        if (NeedsApproval(installation.Policy, trigger))
+            return Offer(manifest, outdated, newerDaemon);
 
-        var daemonTarget = newerDaemon is null ? null : await PrepareDaemonAsync(newerDaemon, cancellationToken).ConfigureAwait(false);
+        var daemonTarget = await PrepareDaemonAsync(newerDaemon, cancellationToken).ConfigureAwait(false);
         var batch = new PayloadBatch(manifest?.Version ?? "");
         if (manifest is not null && !daemon.RequiresNewer(manifest))
             await UpdatePayloadsAsync(installation, addinRelease!, outdated, batch, cancellationToken).ConfigureAwait(false);
 
-        Report(batch, manifest?.NotesUrl);
+        Report(batch, manifest?.NotesUrl, trigger);
         SwapUpdater(installation, daemonTarget, trigger);
 
         var status = batch.Changed || daemonTarget is not null ? UpdateCycleStatus.Updated : UpdateCycleStatus.UpToDate;
@@ -137,28 +136,44 @@ public sealed class UpdateEngine(
     private async Task<(Release? Daemon, Release? Addin)> PickAsync(bool prerelease, CancellationToken cancellationToken) =>
         (await channels.GetAsync(cancellationToken).ConfigureAwait(false)).Pick(prerelease);
 
-    private static ManifestPayload[] OutdatedPayloads(Installation installation, UpdateManifest manifest) => installation.Targets.Distinct()
-        .Select(manifest.FindPayload)
-        .OfType<ManifestPayload>()
-        .Where(payload => Versions.IsNewer(manifest.Version, installation.InstalledVersion(payload.Target)))
-        .ToArray();
+    private static bool NeedsApproval(UpdatePolicy policy, UpdateTrigger trigger) =>
+        policy.Mode != UpdateMode.Auto && trigger != UpdateTrigger.UserApproved;
 
-    private UpdateCycleResult Offer(UpdateManifest? manifest, ManifestPayload[] outdated, Release? newerDaemon, UpdateTrigger trigger)
+    private void StartCycle(Installation installation, UpdateTrigger trigger)
+    {
+        if (trigger != UpdateTrigger.Scheduled) _told.Clear();
+        RetryPending(installation, trigger);
+        ReportNewTargets(installation);
+    }
+
+    private Release? NewerDaemon(Release? release) =>
+        release is not null && daemon.InstalledVersion is { } installed && Versions.IsNewer(release.Version, installed) ? release : null;
+
+    private static ManifestPayload[] OutdatedPayloads(Installation installation, UpdateManifest? manifest, UpdateTrigger trigger)
+    {
+        if (manifest is null || manifest.Version == installation.Policy.SkippedVersion && trigger != UpdateTrigger.UserApproved) return [];
+
+        return installation.Targets.Distinct()
+            .Select(manifest.FindPayload)
+            .OfType<ManifestPayload>()
+            .Where(payload => Versions.IsNewer(manifest.Version, installation.InstalledVersion(payload.Target)))
+            .ToArray();
+    }
+
+    private UpdateCycleResult Offer(UpdateManifest? manifest, ManifestPayload[] outdated, Release? newerDaemon)
     {
         var addinVersion = outdated.Length > 0 ? manifest!.Version : null;
         if (addinVersion is null && newerDaemon is null) return new UpdateCycleResult(UpdateCycleStatus.UpToDate, manifest?.Version);
 
-        var offered = $"{addinVersion}|{newerDaemon?.Version}";
-        if (_offered == offered && trigger == UpdateTrigger.Scheduled) return new UpdateCycleResult(UpdateCycleStatus.Notified, manifest?.Version);
-
-        _offered = offered;
         if (addinVersion is not null) Raise(UpdateNotice.AddinAvailable(addinVersion, manifest!.NotesUrl));
         if (newerDaemon is not null) Raise(UpdateNotice.DaemonAvailable(newerDaemon.Version));
         return new UpdateCycleResult(UpdateCycleStatus.Notified, manifest?.Version);
     }
 
-    private async Task<string?> PrepareDaemonAsync(Release release, CancellationToken cancellationToken)
+    private async Task<string?> PrepareDaemonAsync(Release? release, CancellationToken cancellationToken)
     {
+        if (release is null) return null;
+
         try
         {
             return await daemon.PrepareAsync(release, cancellationToken).ConfigureAwait(false);
@@ -189,16 +204,16 @@ public sealed class UpdateEngine(
         else _payloads.CleanStaging(installation);
     }
 
-    private void RetryPending(Installation installation)
+    private void RetryPending(Installation installation, UpdateTrigger trigger)
     {
         foreach (var batch in _payloads.RetryPending(installation))
-            Report(batch, null);
+            Report(batch, null, trigger);
     }
 
     private Task RetryPendingAsync() =>
         OneAtATime(() =>
         {
-            if (store.Load() is { } installation) RetryPending(installation);
+            if (store.Load() is { } installation) RetryPending(installation, UpdateTrigger.Scheduled);
             return Task.FromResult(true);
         }, _lifetime.Token);
 
@@ -216,11 +231,12 @@ public sealed class UpdateEngine(
         ShutdownRequested?.Invoke();
     }
 
-    private void Report(PayloadBatch batch, string? notesUrl)
+    private void Report(PayloadBatch batch, string? notesUrl, UpdateTrigger trigger)
     {
         if (batch.Pending.Count > 0)
             (_lockers ??= new LockerWatcher(RetryPendingAsync, logger)).Watch(batch.Pending.SelectMany(item => item.Lockers), _lifetime.Token);
-        foreach (var notice in batch.Notices(notesUrl)) Raise(notice);
+        foreach (var notice in batch.Notices(notesUrl))
+            Raise(notice with { Quiet = trigger == UpdateTrigger.Scheduled && notice.Kind == UpdateNoticeKind.Applied && Versions.IsPatch(batch.Version) });
     }
 
     private void ReportNewTargets(Installation installation)
@@ -233,7 +249,10 @@ public sealed class UpdateEngine(
         Raise(UpdateNotice.NewTarget(PackageContents.TemplateComponents().Where(component => found.Contains(component.Target)).Select(component => component.Description), found));
     }
 
-    private void Raise(UpdateNotice notice) => NoticeRaised?.Invoke(notice);
+    private void Raise(UpdateNotice notice)
+    {
+        if (notice.Kind == UpdateNoticeKind.Applied || _told.Add(notice.Message)) NoticeRaised?.Invoke(notice);
+    }
 
     private async Task<Release> SetupReleaseAsync(Installation? installation, CancellationToken cancellationToken) =>
         await FindSetupReleaseAsync(installation, cancellationToken).ConfigureAwait(false)

@@ -10,6 +10,8 @@ public sealed class InstallationStore(string path)
 {
     private readonly Lock _gate = new();
 
+    public event Action? Changed;
+
     public string Path { get; } = path;
 
     public static string DefaultPath => System.IO.Path.Combine(
@@ -36,6 +38,8 @@ public sealed class InstallationStore(string path)
             File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(installation, UpdateJsonContext.Default.Installation));
             File.Move(temp, Path, overwrite: true);
         }
+
+        Changed?.Invoke();
     }
 
     public void Delete()
@@ -44,6 +48,8 @@ public sealed class InstallationStore(string path)
         {
             File.Delete(Path);
         }
+
+        Changed?.Invoke();
     }
 
     public void Update(Action<Installation> apply)

@@ -52,6 +52,50 @@ public sealed class UpdateEngineTests
     }
 
     [TestMethod]
+    public async Task Scheduled_checks_tell_pending_once()
+    {
+        using var harness = new Harness(null, reader => new UpdatableDaemon(reader));
+        harness.Channels.PublishDaemon("4.0.0");
+        harness.Channels.PublishAddin("4.0.0", (Revit("2025"), "new"));
+        harness.Temp.WritePayload(Revit("2025"), "old", "RevitDevTool.addin");
+        harness.FolderLock.Lock(harness.Temp.Bundles.PayloadPath(Revit("2025")));
+        harness.Store.Save(new Installation
+        {
+            Targets = [Revit("2025")],
+            Payloads = [Installed(Revit("2025"), "3.0.0")]
+        });
+
+        for (var check = 0; check < 3; check++)
+            await harness.Engine.CheckAsync(UpdateTrigger.Scheduled, CancellationToken.None);
+
+        Assert.AreSequenceEqual(new[] { UpdateNoticeKind.Pending, UpdateNoticeKind.DaemonPending }, harness.Notifier.Notices.Select(notice => notice.Kind).ToArray());
+
+        await harness.Engine.CheckAsync(UpdateTrigger.Manual, CancellationToken.None);
+
+        Assert.AreEqual(2, harness.Notifier.Notices.Count(notice => notice.Kind == UpdateNoticeKind.Pending));
+    }
+
+    [TestMethod]
+    [DataRow("3.1.0", UpdateTrigger.Scheduled, false)]
+    [DataRow("3.1.1", UpdateTrigger.Scheduled, true)]
+    [DataRow("3.1.1", UpdateTrigger.Manual, false)]
+    public async Task Scheduled_patch_installs_quietly(string version, UpdateTrigger trigger, bool quiet)
+    {
+        using var harness = new Harness(null);
+        harness.Channels.PublishAddin(version, (Revit("2025"), "new"));
+        harness.Temp.WritePayload(Revit("2025"), "old", "RevitDevTool.addin");
+        harness.Store.Save(new Installation
+        {
+            Targets = [Revit("2025")],
+            Payloads = [Installed(Revit("2025"), "3.0.0")]
+        });
+
+        await harness.Engine.CheckAsync(trigger, CancellationToken.None);
+
+        Assert.AreEqual(quiet, harness.Notifier.Notices.Single(notice => notice.Kind == UpdateNoticeKind.Applied).Quiet);
+    }
+
+    [TestMethod]
     public async Task Busy_Revit_does_not_hold_AutoCad()
     {
         using var harness = new Harness(null);

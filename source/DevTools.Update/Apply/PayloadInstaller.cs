@@ -35,6 +35,10 @@ public sealed record OfflineBundle(string Path, string Bundle, string Version)
 /// </summary>
 public sealed class PayloadInstaller(AutodeskBundles bundles, IFolderLock folderLock, ReleaseReader reader)
 {
+    private const int ExtractAttempts = 3;
+
+    internal TimeSpan ExtractRetryDelay { get; init; } = TimeSpan.FromSeconds(2);
+
     public string StagedPath(string version, AddinTarget target) => Path.Combine(bundles.For(target).StagingPath(version), target.HostVersion);
 
     public bool IsStaged(string version, AddinTarget target) => Directory.Exists(StagedPath(version, target));
@@ -54,13 +58,29 @@ public sealed class PayloadInstaller(AutodeskBundles bundles, IFolderLock folder
                 throw new UpdateIntegrityException($"{payload.Asset} does not match the update manifest.");
 
             progress?.Report(new PayloadProgress(payload.Target, PayloadStage.Installing, null));
-            await ZipFile.ExtractToDirectoryAsync(zipPath, target + ".partial", overwriteFiles: true, cancellationToken: cancellationToken);
-            Directory.Move(target + ".partial", target);
+            await ExtractAsync(zipPath, target, cancellationToken).ConfigureAwait(false);
             return target;
         }
         finally
         {
             File.Delete(zipPath);
+        }
+    }
+
+    private async Task ExtractAsync(string zipPath, string target, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await ZipFile.ExtractToDirectoryAsync(zipPath, target + ".partial", overwriteFiles: true, cancellationToken: cancellationToken).ConfigureAwait(false);
+                Directory.Move(target + ".partial", target);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < ExtractAttempts)
+            {
+                await Task.Delay(ExtractRetryDelay, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
