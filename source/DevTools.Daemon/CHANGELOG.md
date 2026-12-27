@@ -6,10 +6,28 @@
 
 - The MCP server publishes agent skills to clients that support them: `revit-automation`, `autocad-automation`, and
   `addin-development`.
+- The tray icon shows a red dot while an update waits or needs your action, and its tooltip says why, such as
+  `Waiting for Revit 2026`.
+
+### Changed
+
+- `launch_host` opens Revit and Plant 3D models after the host connects, and returns when the model is open. If the model
+  does not open, the call returns an error and the host keeps running.
+- `launch_host` also takes a Revit `cloud://` path (with `hostApp` and `versionNumber`) and a Plant 3D `Project.xml` (with
+  `hostApp`). Both need an add-in later than `4.0.0-beta.10`.
+- A background update check shows each notice only once, and a patch or pre-release that it installs shows no card.
+- The Updates tab says `Updating` during an install, and the progress bar has its own row.
 
 ### Removed
 
 - The prompts `revit_code` and `acad_code`. The skills replace them.
+
+### Fixed
+
+- A start at login no longer opens the window to choose hosts.
+- The notice card no longer shows while the main window is active, and it opens in its corner instead of moving there.
+- A selected row no longer covers the progress and status in the Updates and Connections tabs.
+- An update tries again when a file is in use for a moment, before it reports a failure.
 
 ## [4.0.0-beta.9]
 

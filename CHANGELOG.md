@@ -2,8 +2,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- `open_document` in Revit opens cloud models (`cloud://`) and Revit Server models (`RSN://`), and `worksets` opens only
+  the user worksets you name. Local changes that conflict with the cloud model are kept, and the reply says so.
+- `find_cloud_model` finds Revit cloud models in Autodesk Docs by project and model name, with the Autodesk account signed
+  in to Revit. Each match has the path for `open_document`, the release year, and the last change. With at most 5 matches,
+  it also lists the user worksets.
+- `open_document` in Plant 3D 2024 and later opens a project from its `Project.xml` and lists its drawings by project part.
+  Drawings of a cloud project open read-only, after their latest version is downloaded. A project made by an older
+  Plant 3D is refused until the user migrates it in Project Manager.
+- `open_document` in the AutoCAD family takes `readOnly`, and the reply names xrefs whose file is missing.
+- `open_document` in Civil 3D 2024 and later names the data shortcut project of the drawing, and the data references whose
+  source is missing or newer. It does not synchronize them.
+- An AutoCAD C# command can return its result: `execute_csharp_code` and `run_command` return the string that
+  `public string Execute()` returns.
+
 ### Changed
 
+- Each AutoCAD product keeps its own execution and MCP settings, so Civil 3D and Plant 3D no longer share the script
+  folders and toolsets of AutoCAD. A product starts from the shared settings the first time. Theme and log settings stay
+  shared.
+- `close_document` returns the path that opens the document again, and reports an error when the document is still open.
 - `revit://model/context` also shows the host version, build, and language, unsaved changes, links, and more categories,
   and names the display unit.
 
@@ -11,6 +31,22 @@
 
 - The resources `revit://csharp-cheatsheet`, `revit://python-cheatsheet`, `revit://version`, `acad://csharp-cheatsheet`,
   and `acad://python-cheatsheet`. The skills of the MCP server replace them.
+
+### Fixed
+
+- Revit dialogs with command links, such as unresolved references, file name in use, and close or sync prompts, no longer
+  block a tool call. The answer never saves, overwrites, or creates a central model, and the host log names each dialog.
+- `execute_csharp_code` and `run_command` in AutoCAD return the text that the command writes with `WriteMessage`. The
+  result was always empty. Very long output loses its first lines.
+- `close_document` in AutoCAD closes the drawing. It reported success while the drawing stayed open and its file locked.
+- `close_document` with `save` refuses an AutoCAD drawing that is read-only or has no file yet.
+- An AutoCAD command method that has an overload with the same name runs. It failed with `AmbiguousMatchException`.
+- Command discovery no longer logs a skipped member on every scan for a base type it cannot resolve, and AutoCAD lists
+  the commands of such a class.
+- A test client that stops reading its pipe no longer stalls the other clients of the host.
+- Trace that one test writes while the console of another is forwarded is no longer lost.
+- On Revit and AutoCAD 2022 to 2024, a later run no longer fails with `MissingMethodException` when an earlier run left one
+  of its dependencies loaded.
 
 ## [4.0.0-beta.10]
 

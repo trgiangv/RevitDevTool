@@ -5,13 +5,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- TUnit and MSTest test bodies, setup and cleanup methods, and test class constructors run on the host API thread. They ran on a thread-pool thread, where Autodesk API calls could fail or crash the host.
+- MSTest 5 works in net10.0 and .NET Framework test projects. It has no net8 build, so a net8.0 project that references it stops the build; use MSTest 4 there.
 
 ### Changed
 
 - The build stops on a framework older than the adapter was built against (`NUnit` 5.0.0, `TUnit` 1.95.10, `MSTest` 4.5.3) and names the version to update to. Such a version never ran: it failed with `Could not load file or assembly`, although the 0.4.0 notes said that any version runs. Any newer version is accepted.
+
+### Fixed
+
+- TUnit and MSTest test bodies, setup and cleanup methods, and test class constructors run on the host API thread. They ran on a thread-pool thread, where Autodesk API calls could fail or crash the host.
+- A cancelled run ends as aborted, not as an error, and a TUnit test that was still running is reported as cancelled.
+- A host that the test run started no longer keeps the caller's output open. `dotnet run | tee` and CI steps end with the test run, not when the host closes.
+- A net8 test project can use a package without a net8 build, such as Microsoft Testing Platform 3. The build repairs init setter calls in the test output that would throw `MissingMethodException`; `FixInitSetters=false` turns it off.
 
 ## [0.4.0]
 
@@ -37,7 +44,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A cancel sent before the test runner is ready is no longer lost: the adapter creates the cancel event before it starts the runner.
 - Mapping NUnit results onto discovered tests takes time linear in the test count.
 - A test that loads WPF content from the DevTools.UI theme no longer fails in the host with a `XamlParseException`. The host now binds DevTools.UI to its own loaded copy instead of a second copy from the test output.
-- A net8 test project can use a package without a net8 build, such as Microsoft Testing Platform 3. The build repairs init setter calls in the test output that would throw `MissingMethodException`; `FixInitSetters=false` turns it off.
 - An Inconclusive result is reported as skipped, and an Inconclusive `[Explicit]` NUnit test shows its own message.
 
 ## [0.3.0]
