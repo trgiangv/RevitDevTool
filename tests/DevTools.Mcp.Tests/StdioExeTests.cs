@@ -29,7 +29,7 @@ public sealed class StdioExeTests
     [TestMethod]
     public async Task Finds_host_pipe()
     {
-        await using var host = await FakeMcpHostPipe.StartAsync(cancellationToken: TestContext.CancellationToken);
+        await using var host = await FakeMcpHostPipe.StartAsync(discoverable: true, cancellationToken: TestContext.CancellationToken);
         await using var exe = await StartAsync();
 
         await HostCalls.WaitForHostAsync(exe.Client, TestContext.CancellationToken);
@@ -38,7 +38,7 @@ public sealed class StdioExeTests
     [TestMethod]
     public async Task Calls_host_tool()
     {
-        await using var host = await FakeMcpHostPipe.StartAsync(cancellationToken: TestContext.CancellationToken);
+        await using var host = await FakeMcpHostPipe.StartAsync(discoverable: true, cancellationToken: TestContext.CancellationToken);
         await using var exe = await StartAsync();
         await HostCalls.WaitForHostAsync(exe.Client, TestContext.CancellationToken);
 
