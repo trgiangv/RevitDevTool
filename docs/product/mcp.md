@@ -6,7 +6,7 @@ In-host MCP runtime is shared across registered hosts.
 ## Behavior
 
 - Daemon owns stdio MCP, gateway, auth, host discovery, and a **fixed** external
-  tool/prompt surface (`ListChanged = false`).
+  tool and skill surface (`ListChanged = false`).
 - The engine tools are `list_hosts`, `launch_host`, `read_file_info`, and
   `code_mode`. `list_machines` is answered by the gateway.
 - The Daemon holds host sessions only while the tunnel is online. Signed out or
@@ -93,8 +93,10 @@ In-host MCP runtime is shared across registered hosts.
   (manual path — no `OutputSchema` on `tools/list` until clients accept inferred schemas).
 - Agent-facing JSON from `code_mode` results, `read_file_info`, and tool errors
   uses compact SDK `McpJsonUtilities` (not indented pretty-print).
-- Fixed prompts (`revit_code`, `acad_code`) are daemon-owned via native
-  `prompts/list` / `prompts/get` and never contact a host.
+- The server publishes three agent skills through the MCP Skills extension: `revit-automation`,
+  `autocad-automation`, and `addin-development`. They are the same on every connection, match the
+  tools of that build, and never contact a host. A client without the extension still has complete tool
+  descriptions. There are no prompts.
 - Two named-pipe protocols stay separate:
   - Pytest/control: `DevTools_{Host}_{Version}_{PID}` (`BridgeMessage`
     length-prefixed frames)
@@ -128,4 +130,3 @@ In-host MCP runtime is shared across registered hosts.
 - Host pipe (partially superseded): [`docs/decisions/0012-host-mcp-spec-engine.md`](../decisions/0012-host-mcp-spec-engine.md)
 - Boundaries (host wire): [`docs/architecture/MCP/platform-boundaries.md`](../architecture/MCP/platform-boundaries.md)
 - Workflows: [`docs/architecture/MCP/workflows.md`](../architecture/MCP/workflows.md)
-- Agent digest: [`docs/agents/mcp-pytest-bridge.md`](../agents/mcp-pytest-bridge.md)

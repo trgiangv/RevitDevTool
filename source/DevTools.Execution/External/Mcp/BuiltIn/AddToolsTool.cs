@@ -29,7 +29,7 @@ public sealed class AddToolsTool : IBuiltInMcpTool
         Arguments:
         - path: the built .dll with [McpTool] methods, or a folder with *mcp.py files. Not needed for reload and list.
 
-        New or changed tools reach SearchAsync and InvokeAsync once the daemon re-lists this host; call them from the next code_mode program.
+        search and invoke find new or changed tools from the next code_mode program.
         """;
 
     private readonly IServiceProvider _services;

@@ -150,11 +150,8 @@ internal static class RevitServiceRegistration
             services.AddSingleton<IExecutionProvider, ScriptExecutionProvider>();
             services.AddKeyedSingleton<IExecutionProvider, ScriptExecutionProvider>(ContainerMode.Script);
 
-            services.AddSingleton<IBuiltInMcpResource, RevitCSharpCheatsheet>();
-            services.AddSingleton<IBuiltInMcpResource, RevitPythonCheatsheet>();
             services.AddSingleton<IBuiltInMcpResource, RevitModelContext>();
             services.AddSingleton<IBuiltInMcpResource, RevitModelWarnings>();
-            services.AddSingleton<IBuiltInMcpResource, RevitVersionInfo>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.NavigateHistoryTool>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.OpenDocumentTool>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.CloseDocumentTool>();

@@ -55,7 +55,7 @@ flowchart LR
   HostSrv --> Sources
 ```
 
-- **Engine:** fixed tools/prompts in `McpEngine`, `ListChanged = false`; host capabilities are not projected into `tools/list`.
+- **Engine:** fixed tools and skills in `McpEngine`, `ListChanged = false`; host capabilities are not projected into `tools/list`.
 - **Host MCP Server:** `McpPipeServer` accepts connections; each connection gets `McpServer.Create(StreamServerTransport, …)` with tools/resources from `McpServerCollections`.
 - **`invoke` / `read`:** JavaScript in `code_mode` runs on Jint and reaches `CodeModeGlobals`, which resolves a catalog item, then uses `HostSession` to call the host pipe. `search` reads the in-memory index and does not open a pipe.
 
@@ -70,7 +70,7 @@ Each process has one **app container** (Daemon `AppHostBuilder` or host `AddExec
 | `HostScanService` (stdio) / `TunnelSessions` (Daemon) | Hosted service | Runs `HostSessions.RunAsync`: 2s poll → connect/disconnect `HostSession`. The Daemon runs it only while the tunnel is online |
 | `IMcpPipeScanner` | Singleton | OS scan for `DevToolsMcp_*` (no connect) |
 | `IHostLaunchService` | Singleton | Start host OS process (not MCP session) |
-| `McpEngine` | Singleton | Daemon `ToolCollection` / `PromptCollection` |
+| `McpEngine` | Singleton | Daemon `ToolCollection` and skills |
 | `McpCatalogStore`, `IMcpSource` backends | Singleton | In-host catalog + invoke |
 | `McpPipeServer` | HostedService | Host MCP pipe accept loop |
 | `McpServer` (host) | Per pipe connection | `PipeEndpoint` — not in root DI |
@@ -131,10 +131,9 @@ Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JS
 - `tests/DevTools.Mcp.Adapter.Tests` — SDK host pipe integration (name retained).
 - `tests/DevTools.Mcp.Server.Tests` / `Client.Tests` / `Core.Tests` — engine tool list, host sessions, and catalog contracts.
 - `tests/DevTools.Execution.Mcp.Tests` — `McpConnectTracker`, `McpCallFilter`, connect metrics.
-- Live-host smoke: `.agents/skills/mcp-live-test/SKILL.md`.
+- Live-host smoke: `.agents/skills/live-host/SKILL.md`.
 
 ## Related
 
 - `docs/product/mcp.md`
-- `docs/agents/mcp-pytest-bridge.md`
 - `docs/architecture/Execution/README.md`

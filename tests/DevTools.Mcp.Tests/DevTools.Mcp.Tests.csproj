@@ -5,11 +5,12 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <IsPackable>false</IsPackable>
         <UseMicrosoftCodeCoverage>true</UseMicrosoftCodeCoverage>
-        <NoWarn>$(NoWarn);MCPEXP002</NoWarn>
+        <NoWarn>$(NoWarn);MCPEXP002;MCPEXP005</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Skills"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
         <PackageReference Include="Microsoft.Extensions.Hosting"/>
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>

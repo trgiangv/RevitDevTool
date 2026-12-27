@@ -8,8 +8,6 @@ source/DevTools.Mcp.Engine/Contracts/ToolResults.cs | comment | 1 | existing cod
 source/DevTools.Mcp.Engine/Hosting/McpLogFilters.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
 source/DevTools.Mcp.Engine/Hosting/McpLogPayload.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
 source/DevTools.Mcp.Engine/Hosting/McpTaskLogFilter.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
-source/DevTools.Mcp.Engine/Prompts/AcadCodePrompt.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
-source/DevTools.Mcp.Engine/Prompts/RevitCodePrompt.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
 source/DevTools.Mcp.Engine/Search/SchemaIndexer.cs | comment | 1 | existing code, removed by the Daemon rewrite | ADR 0083
 source/DevTools.Mcp.Engine/Search/Scoring.cs | comment | 5 | existing code, removed by the Daemon rewrite | ADR 0083
 source/DevTools.Mcp.Engine/Search/SearchIndex.cs | comment | 3 | existing code, removed by the Daemon rewrite | ADR 0083

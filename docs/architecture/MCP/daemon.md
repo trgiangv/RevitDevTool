@@ -45,7 +45,7 @@ update separately ([0059](../../decisions/0059-independent-product-releases-and-
 | WebSocket tunnel | `source/DevTools.Daemon.Core/Tunnel/` |
 | Update engine, Velopack apply, and the MCP stop | `source/DevTools.Update/` |
 | Stdio MCP exe (Native AOT) | `source/DevTools.Mcp/` |
-| MCP engine: hosting, process discovery, tools, prompts, search, `code_mode` | `source/DevTools.Mcp.Engine/` |
+| MCP engine: hosting, process discovery, tools, skills, search, `code_mode` | `source/DevTools.Mcp.Engine/` |
 Duende `OidcClient` owns PKCE, ID-token validation, and refresh. Local code is DPAPI `TokenStore`, `AuthBrowser`, and token revoke (`LogoutAsync` is a browser end-session, not revoke).
 
 ## Configuration
@@ -99,7 +99,7 @@ AutomationIds (`AutomationProperties.AutomationId`) on the interactive controls 
 
 The AOT proof for Core is `tests/DevTools.Daemon.Core.AotProbe`, a tiny exe that composes the Core host headless, runs the control pipe, token store, settings, stop sequence, and startup commands, and prints the results. `CoreAotTests.Publish_warns_only_known` publishes it and fails on any warning outside `tests/DevTools.Mcp.Tests/aot.known.txt`; `CoreAotTests.Core_runs_like_jit` compares its output with the same code run on the JIT.
 
-`DevTools.Mcp.Engine` (net10.0-windows, trim and AOT analyzers on) holds MCP server building, host discovery, sessions, catalogs, search, tools, prompts, and `code_mode`. `code_mode` runs JavaScript on Jint (`ScriptRunner`, `CodeModeGlobals`, limits in `CodeModeLimits`); Roslyn is not in the engine. It has no tray, tunnel, auth, control pipe, update, or settings UI code, so `DevTools.Mcp` and `DevTools.Daemon.Core` reuse it unchanged ([0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md)). Engine tests live in `tests/DevTools.Mcp.Engine.Tests`, Core tests in `tests/DevTools.Daemon.Core.Tests`.
+`DevTools.Mcp.Engine` (net10.0-windows, trim and AOT analyzers on) holds MCP server building, host discovery, sessions, catalogs, search, tools, skills, and `code_mode`. `code_mode` runs JavaScript on Jint (`ScriptRunner`, `CodeModeGlobals`, limits in `CodeModeLimits`); Roslyn is not in the engine. It has no tray, tunnel, auth, control pipe, update, or settings UI code, so `DevTools.Mcp` and `DevTools.Daemon.Core` reuse it unchanged ([0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md)). Engine tests live in `tests/DevTools.Mcp.Engine.Tests`, Core tests in `tests/DevTools.Daemon.Core.Tests`.
 
 ## Update stop
 
@@ -113,7 +113,7 @@ Before a Velopack apply, `DaemonUpdater` (`DevTools.Update`) runs `McpShutdown` 
 The scheduled path (`ApplyOnExit`) and the user path (`ApplyNow`) both run the stop. There is no wait for MCP clients and no "restart your MCP clients" notice.
 ## Built-in Tools
 
-See [tools.md](tools.md) for the complete tool, resource, and prompt catalog.
+See [tools.md](tools.md) for the complete tool, resource, and skill catalog.
 
 ## Usage
 

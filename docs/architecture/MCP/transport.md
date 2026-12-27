@@ -54,7 +54,7 @@ Key properties:
 - The process exits when the client closes stdin, and with exit code 0 when the named event `DevToolsMcp_Shutdown` (`IpcConstants.McpShutdownEvent`) is set. It first waits up to 3 s for tool calls in flight. The Daemon sets the event before a Velopack apply (Phase 5); clients reconnect.
 - Logs go to the shared `%APPDATA%/RevitDevTool/logs/` folder, never stdout (the protocol). A fatal error is written to stderr and the exit code is 1.
 - `code_mode` runs JavaScript on Jint; `read_file_info` reads DWG and Revit files, not DXF.
-- External tool/prompt surface is fixed (`ListChanged = false`).
+- External tool and skill surface is fixed (`ListChanged = false`).
 - Environment variable `REVITDEVTOOL_MCP_SHUTDOWN_EVENT` replaces the event name (tests use it so they never stop a real session).
 
 Third-party warnings of the AOT publish (Jint, ACadSharp) are listed in `tests/DevTools.Mcp.Tests/aot.known.txt`; each line names a test that runs the AOT exe against JIT ([code-rules.md](../../agents/code-rules.md#native-aot)).
@@ -74,7 +74,7 @@ Outbound WebSocket connection to the McpGateway (Cloudflare Workers + Durable Ob
 
 One user can have Daemons on multiple machines connected to the same Gateway. The Gateway's Durable Object maintains a `Map<machine_id, WebSocket>`:
 
-- **Register** → Daemon sends `machine_id` and `host_apps`. Every machine publishes the same tools, prompts, and resources
+- **Register** → Daemon sends `machine_id` and `host_apps`. Every machine publishes the same tools, skills, and resources
 - **Connection requests** (`initialize`, notifications, `tools/list`) → any live machine. The gateway adds `list_machines` and a `machineId` argument to the `tools/list` result. Daemon tool methods do not take `machineId`
 - **`list_machines`** → answered by the gateway from its live tunnels
 - **`tools/call`** → gateway reads `arguments.machineId`, then removes it and forwards the call. One live machine needs no id. A missing or unknown id returns a tool result with `isError: true` and the live machines

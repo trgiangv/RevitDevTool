@@ -17,7 +17,10 @@ public sealed class RevitModelContext : IBuiltInMcpResource
         ("Walls", BuiltInCategory.OST_Walls),
         ("Floors", BuiltInCategory.OST_Floors),
         ("Roofs", BuiltInCategory.OST_Roofs),
-        ("Columns", BuiltInCategory.OST_Columns),
+        ("Ceilings", BuiltInCategory.OST_Ceilings),
+        ("Architectural Columns", BuiltInCategory.OST_Columns),
+        ("Structural Columns", BuiltInCategory.OST_StructuralColumns),
+        ("Structural Foundations", BuiltInCategory.OST_StructuralFoundation),
         ("Structural Framing", BuiltInCategory.OST_StructuralFraming),
         ("Doors", BuiltInCategory.OST_Doors),
         ("Windows", BuiltInCategory.OST_Windows),
@@ -34,7 +37,7 @@ public sealed class RevitModelContext : IBuiltInMcpResource
     {
         Uri = McpSpecKeys.Resource.RevitModelContext,
         Name = "Revit Model Context",
-        Description = "Live model snapshot: levels, categories with element counts, units, phases, active view. Read before writing code to avoid guessing.",
+        Description = "Live model snapshot: host version and language, path, unsaved changes, units, levels, phases, active view, links, element counts. Read before writing code to avoid guessing.",
         MimeType = "text/markdown"
     };
 
@@ -49,12 +52,15 @@ public sealed class RevitModelContext : IBuiltInMcpResource
         var sb = new StringBuilder();
         sb.AppendLine($"# Model: {doc.Title}");
         sb.AppendLine($"- Path: {doc.PathName}");
+        sb.AppendLine($"- Unsaved changes: {(doc.IsModified ? "yes" : "no")}");
+        sb.AppendLine($"- Host: {doc.Application.VersionName}, build {doc.Application.VersionBuild}, {doc.Application.Language}");
         sb.AppendLine();
 
         AppendUnits(sb, doc);
         AppendLevels(sb, doc);
         AppendPhases(sb, doc);
         AppendActiveView(sb);
+        AppendLinks(sb, doc);
         AppendCategorySummary(sb, doc);
 
         return TextResult(uri, sb.ToString());
@@ -68,7 +74,7 @@ public sealed class RevitModelContext : IBuiltInMcpResource
         {
             var formatOptions = doc.GetUnits().GetFormatOptions(SpecTypeId.Length);
             var unitTypeId = formatOptions.GetUnitTypeId();
-            sb.AppendLine($"- Display: {unitTypeId}");
+            sb.AppendLine($"- Display: {LabelUtils.GetLabelForUnit(unitTypeId)}");
         }
         catch
         {
@@ -119,6 +125,20 @@ public sealed class RevitModelContext : IBuiltInMcpResource
             sb.AppendLine($"- Id: {view.Id}");
             sb.AppendLine();
         }
+    }
+
+    private static void AppendLinks(StringBuilder sb, Document doc)
+    {
+        var links = new FilteredElementCollector(doc)
+            .OfClass(typeof(RevitLinkInstance))
+            .Cast<RevitLinkInstance>()
+            .ToList();
+
+        if (links.Count == 0) return;
+        sb.AppendLine($"## Links ({links.Count})");
+        foreach (var link in links)
+            sb.AppendLine($"- {link.GetLinkDocument()?.Title ?? link.Name + " (not loaded)"} (Id: {link.Id})");
+        sb.AppendLine();
     }
 
     private static void AppendCategorySummary(StringBuilder sb, Document doc)

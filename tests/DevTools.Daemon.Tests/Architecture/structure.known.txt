@@ -7,8 +7,6 @@ static: source/DevTools.Mcp.Engine/Contracts/ToolResults.cs::ToolResults | exist
 static: source/DevTools.Mcp.Engine/Hosting/McpLogFilters.cs::McpLogFilters | existing code, removed by the Daemon rewrite | ADR 0083
 static: source/DevTools.Mcp.Engine/Hosting/McpLogPayload.cs::McpLogPayload | existing code, removed by the Daemon rewrite | ADR 0083
 static: source/DevTools.Mcp.Engine/McpServicesExtensions.cs::McpServicesExtensions | existing code, removed by the Daemon rewrite | ADR 0083
-static: source/DevTools.Mcp.Engine/Prompts/AcadCodePrompt.cs::AcadCodePrompt | existing code, removed by the Daemon rewrite | ADR 0083
-static: source/DevTools.Mcp.Engine/Prompts/RevitCodePrompt.cs::RevitCodePrompt | existing code, removed by the Daemon rewrite | ADR 0083
 static: source/DevTools.Mcp.Engine/Search/SchemaIndexer.cs::SchemaIndexer | existing code, removed by the Daemon rewrite | ADR 0083
 static: source/DevTools.Mcp.Engine/Search/Scoring.cs::Scoring | existing code, removed by the Daemon rewrite | ADR 0083
 static: source/DevTools.Mcp.Engine/Search/SearchPolicy.cs::SearchPolicy | existing code, removed by the Daemon rewrite | ADR 0083

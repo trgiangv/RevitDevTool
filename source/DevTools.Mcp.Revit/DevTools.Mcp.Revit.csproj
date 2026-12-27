@@ -9,9 +9,6 @@
         <ProjectReference Include="..\RevitDevTool.Tools\RevitDevTool.Tools.csproj"/>
     </ItemGroup>
 
-    <ItemGroup>
-        <EmbeddedResource Include="Content\**\*" />
-    </ItemGroup>
 
     <ItemGroup>
         <Reference Include="System.Net.Http" Condition="$(TargetFramework.StartsWith('net4'))"/>

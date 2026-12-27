@@ -22,7 +22,6 @@ public sealed class CompositionTests
 
         Assert.IsNotNull(host.Services.GetRequiredService<McpEngine>());
         Assert.AreSequenceEqual(["code_mode", "launch_host", "list_hosts", "read_file_info"], host.Services.GetServices<McpServerTool>().Select(tool => tool.ProtocolTool.Name).Order().ToArray());
-        Assert.HasCount(2, host.Services.GetServices<McpServerPrompt>());
     }
 
     [TestMethod]

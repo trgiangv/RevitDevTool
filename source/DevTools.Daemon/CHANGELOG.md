@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- The MCP server publishes agent skills to clients that support them: `revit-automation`, `autocad-automation`, and
+  `addin-development`.
+
+### Removed
+
+- The prompts `revit_code` and `acad_code`. The skills replace them.
+
 ## [4.0.0-beta.9]
 
 ### Added

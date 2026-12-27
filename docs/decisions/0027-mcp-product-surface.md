@@ -2,7 +2,8 @@
 
 Date: 2026-08-31
 Amended: 2026-09-04; **2026-10-03** (host pipe — see below); **2026-10-07**
-([0040](0040-bm25f-search-and-hit-annotations.md): host capabilities go through `code_mode`)
+([0040](0040-bm25f-search-and-hit-annotations.md): host capabilities go through `code_mode`); **2026-12-27**
+([0085](0085-mcp-server-ships-agent-skills.md): skills in, prompts out)
 
 ## Status
 

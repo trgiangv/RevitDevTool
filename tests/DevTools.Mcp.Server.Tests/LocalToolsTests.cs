@@ -1,6 +1,5 @@
 using DevTools.FileMetadata.Core;
 using DevTools.Hosting;
-using DevTools.Mcp.Engine.Prompts;
 using DevTools.Mcp.Engine.Tools;
 using DevTools.Mcp.Server.Tests.Harness;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,7 +14,7 @@ using System.Text.Json;
 namespace DevTools.Mcp.Server.Tests;
 
 [TestClass]
-public sealed class LocalToolsAndPromptsTests
+public sealed class LocalToolsTests
 {
     public TestContext TestContext { get; set; } = null!;
 
@@ -208,114 +207,6 @@ public sealed class LocalToolsAndPromptsTests
 
         await Assert.ThrowsExactlyAsync<OperationCanceledException>(async () =>
             await tool.InvokeAsync(McpServerConfigurationTests.CreateToolRequest(tool), cts.Token));
-    }
-
-    [TestMethod]
-    public async Task RevitCodePrompt_EmitsManualAndReadonlyTemplates()
-    {
-        await using var harness = await PromptHarness.StartAsync(RevitCodePrompt.Create());
-        var manual = await harness.Client.GetPromptAsync(
-            "revit_code",
-            new Dictionary<string, object?> { ["task"] = "list walls" },
-            cancellationToken: TestContext.CancellationToken);
-        var manualText = Assert.IsInstanceOfType<TextContentBlock>(manual.Messages[0].Content).Text;
-        Assert.Contains("TransactionMode.Manual", manualText, StringComparison.Ordinal);
-        Assert.Contains("list walls", manualText, StringComparison.Ordinal);
-
-        var readOnly = await harness.Client.GetPromptAsync(
-            "revit_code",
-            new Dictionary<string, object?> { ["task"] = "count doors", ["mode"] = "readonly" },
-            cancellationToken: TestContext.CancellationToken);
-        var readOnlyText = Assert.IsInstanceOfType<TextContentBlock>(readOnly.Messages[0].Content).Text;
-        Assert.Contains("TransactionMode.Manual", readOnlyText, StringComparison.Ordinal);
-        Assert.DoesNotContain("TransactionMode.ReadOnly", readOnlyText, StringComparison.Ordinal);
-        Assert.Contains("Do NOT create a Transaction", readOnlyText, StringComparison.Ordinal);
-    }
-
-    [TestMethod]
-    public async Task AcadCodePrompt_EmitsModifyAndReadonlyTemplates()
-    {
-        await using var harness = await PromptHarness.StartAsync(AcadCodePrompt.Create());
-        var modify = await harness.Client.GetPromptAsync(
-            "acad_code",
-            new Dictionary<string, object?> { ["task"] = "draw line" },
-            cancellationToken: TestContext.CancellationToken);
-        var modifyText = Assert.IsInstanceOfType<TextContentBlock>(modify.Messages[0].Content).Text;
-        Assert.Contains("tr.Commit()", modifyText, StringComparison.Ordinal);
-
-        var readOnly = await harness.Client.GetPromptAsync(
-            "acad_code",
-            new Dictionary<string, object?> { ["task"] = "list layers", ["mode"] = "readonly" },
-            cancellationToken: TestContext.CancellationToken);
-        var readOnlyText = Assert.IsInstanceOfType<TextContentBlock>(readOnly.Messages[0].Content).Text;
-        Assert.Contains("OpenMode.ForRead", readOnlyText, StringComparison.Ordinal);
-        Assert.Contains("Do NOT call tr.Commit()", readOnlyText, StringComparison.Ordinal);
-    }
-
-    private sealed class PromptHarness : IAsyncDisposable
-    {
-        private readonly Pipe _clientToServer;
-        private readonly Pipe _serverToClient;
-        private readonly CancellationTokenSource _cts;
-        private readonly Task _serverTask;
-        private readonly McpServer _server;
-
-        private PromptHarness(McpClient client, McpServer server, Task serverTask, Pipe clientToServer, Pipe serverToClient, CancellationTokenSource cts)
-        {
-            Client = client;
-            _server = server;
-            _serverTask = serverTask;
-            _clientToServer = clientToServer;
-            _serverToClient = serverToClient;
-            _cts = cts;
-        }
-
-        public McpClient Client { get; }
-
-        public static async Task<PromptHarness> StartAsync(McpServerPrompt prompt)
-        {
-            var clientToServer = new Pipe();
-            var serverToClient = new Pipe();
-            var cts = new CancellationTokenSource();
-            var prompts = new McpServerPrimitiveCollection<McpServerPrompt>();
-            prompts.TryAdd(prompt);
-
-            var options = new McpServerOptions
-            {
-                ServerInfo = new Implementation { Name = "prompt-host", Version = "1.0.0" },
-                PromptCollection = prompts,
-                Capabilities = new ServerCapabilities { Prompts = new PromptsCapability() },
-            };
-
-            var transport = new StreamServerTransport(
-                clientToServer.Reader.AsStream(),
-                serverToClient.Writer.AsStream(),
-                "prompt-server",
-                NullLoggerFactory.Instance);
-            var server = McpServer.Create(transport, options, NullLoggerFactory.Instance, TestMcpAppServices.Create());
-            var serverTask = server.RunAsync(cts.Token);
-
-            var client = await McpClient.CreateAsync(
-                new StreamClientTransport(
-                    clientToServer.Writer.AsStream(),
-                    serverToClient.Reader.AsStream(),
-                    NullLoggerFactory.Instance),
-                loggerFactory: NullLoggerFactory.Instance,
-                cancellationToken: CancellationToken.None);
-
-            return new PromptHarness(client, server, serverTask, clientToServer, serverToClient, cts);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await Client.DisposeAsync();
-            await _cts.CancelAsync();
-            _clientToServer.Writer.Complete();
-            _serverToClient.Writer.Complete();
-            try { await _serverTask; } catch { /* ignored */ }
-            await _server.DisposeAsync();
-            _cts.Dispose();
-        }
     }
 
     private sealed class TestFileInfoResult : FileInfoResult;

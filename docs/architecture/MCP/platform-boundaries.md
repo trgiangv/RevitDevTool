@@ -33,7 +33,7 @@ code_mode program: invoke(name, args, processId)
 
 | Layer | Owns | Does not own |
 |-------|------|--------------|
-| `DevTools.Mcp.Engine` | The four engine tools, prompts, `HostSessions`, `Catalogs` and its search, `code_mode` | Transport, auth, host tool execution |
+| `DevTools.Mcp.Engine` | The four engine tools, skills, `HostSessions`, `Catalogs` and its search, `code_mode` | Transport, auth, host tool execution |
 | `DevTools.Mcp`, `DevTools.Daemon` | Stdio; gateway tunnel, auth, and tray | Tool behavior |
 | `DevTools.Mcp.Catalog` | Host pipe server, `McpCatalogStore`, discovery, toolset load contexts, `McpSpecKeys`, host `McpLogFilters` | Auth, gateway, `code_mode` |
 | `DevTools.Execution` (`External/Mcp/`) | `IMcpSource` backends, built-in execute tools, `McpConnectTracker`, `McpCallFilter` | Catalog search |
@@ -137,5 +137,5 @@ dotnet run --project tests/DevTools.Execution.Mcp.Tests/DevTools.Execution.Mcp.T
 dotnet run --project tests/DevTools.Mcp.Client.Tests/DevTools.Mcp.Client.Tests.csproj -- --filter HostSessionIntegrationTests
 ```
 
-Live checks: `.agents/skills/mcp-live-test/SKILL.md`. SDK feature coverage:
+Live checks: `.agents/skills/live-host/SKILL.md`. SDK feature coverage:
 [sdk-gap-matrix.md](sdk-gap-matrix.md).

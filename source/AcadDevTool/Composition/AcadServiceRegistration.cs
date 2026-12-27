@@ -13,7 +13,6 @@ using DevTools.Execution.Interfaces;
 using DevTools.Hosting;
 using DevTools.Logging;
 using DevTools.Logging.Abstractions;
-using DevTools.Mcp.Acad.Resources;
 using DevTools.Mcp.Acad.Tools;
 using DevTools.Mcp.Hosting;
 using DevTools.Mcp.Providers;
@@ -101,8 +100,6 @@ internal static class AcadServiceRegistration
             services.AddMcpAdapter();
             services.AddTestingHostServices();
 
-            services.AddSingleton<IBuiltInMcpResource, AcadCSharpCheatsheet>();
-            services.AddSingleton<IBuiltInMcpResource, AcadPythonCheatsheet>();
             services.AddSingleton<AcadHistoryNavigator>();
             services.AddSingleton<IBuiltInMcpTool, NavigateHistoryTool>();
             services.AddSingleton<IBuiltInMcpTool, OpenDocumentTool>();

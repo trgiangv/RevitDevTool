@@ -26,8 +26,8 @@ For the protocol itself, see the [official MCP specification](https://modelconte
 | Client | The AI application, such as Cursor, Claude, GitHub Copilot or Codex |
 | Server | The local RevitDevTool MCP service that connects the client to hosts |
 | Tool | An operation the client can call, such as querying a model or opening a document |
-| Resource | Readable context identified by a URI, such as model state or an API cheatsheet |
-| Prompt | A reusable instruction template exposed to the client |
+| Resource | Readable context identified by a URI, such as model state |
+| Skill | Instructions that the client loads when a task needs them |
 
 The normal user-facing flow is: connect the client, list running hosts, then write one `code_mode` program that searches the host's capabilities, calls the best match, and returns only the result you need.
 
@@ -70,7 +70,7 @@ The MCP service exposes a small, fixed tool list:
 | `list_hosts` | Show running Revit and AutoCAD-family hosts and whether each is connected |
 | `launch_host` | Start a supported host instance |
 | `read_file_info` | Read metadata and a safe summary for a local file |
-| `code_mode` | Run a short C# program that searches, describes, invokes, and reads host capabilities |
+| `code_mode` | Run a short JavaScript program that searches, describes, invokes, and reads host capabilities |
 
 The list does not change when you register toolsets. Host and toolset capabilities are reached from inside `code_mode`, not added to the client's tool list.
 
@@ -92,26 +92,26 @@ Specialized capabilities and registered toolsets are preferred over the code-exe
 
 ## Default resources
 
-RevitDevTool provides host reference and context resources. The available set depends on the connected host:
+RevitDevTool provides context resources for the connected host:
 
 | Host | Resource URI | Purpose |
 | --- | --- | --- |
-| Revit | `revit://python-cheatsheet` | Revit Python usage guidance |
-| Revit | `revit://csharp-cheatsheet` | Revit C# usage guidance |
-| Revit | `revit://model/context` | Current model context and summary |
+| Revit | `revit://model/context` | Host version, units, levels, phases, active view, links, and element counts of the current model |
 | Revit | `revit://model/warnings` | Current model warnings |
-| Revit | `revit://version` | Host and API version information |
-| AutoCAD-family | `acad://python-cheatsheet` | AutoCAD Python usage guidance |
-| AutoCAD-family | `acad://csharp-cheatsheet` | AutoCAD C# usage guidance |
 
 These resources are read-only context. Registered .NET or Python toolsets may add additional tools and resources for their own domain.
 
-## Default prompts
+## Skills
 
-The local service exposes:
+The server ships agent skills. A client that supports the MCP Skills extension lists them and loads one when the task needs it:
 
-- `revit_code` for Revit code-generation guidance;
-- `acad_code` for AutoCAD-family code-generation guidance.
+| Skill | Use |
+| --- | --- |
+| `revit-automation` | Query, change, check, and undo work in a live Revit model |
+| `autocad-automation` | The same for AutoCAD, Civil 3D, and Plant 3D |
+| `addin-development` | Run, test, and debug your own add-ins, scripts, and toolsets, and read logs after a crash |
+
+There is nothing to install, and the skills update with the server. Clients without skill support still get full tool descriptions.
 
 ## .NET and Python toolsets
 

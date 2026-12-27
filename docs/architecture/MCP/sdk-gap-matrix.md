@@ -19,7 +19,9 @@ engine tools, and the host pipe runs an SDK `McpServer` per connection
 | `tools/list` + `listChanged` | ✅ | Host only; the engine list is fixed (`ListChanged = false`) |
 | `resources/list` + templates | ✅ | Host catalog, reached with `search` and `read` in `code_mode` |
 | `resources/subscribe` | ⏸ | Too noisy on a live model |
-| `prompts/list`, `prompts/get` | ✅ | Engine only; host prompts are not registered |
+| `prompts/list`, `prompts/get` | ❌ | Removed: no client used them, and skills hold the workflow ([0085](../../decisions/0085-mcp-server-ships-agent-skills.md)) |
+| Skills extension | ✅ | Engine only, three embedded skills (0085) |
+| Apps extension (`ui`) | ⏸ | A UI binds to a tool in `tools/list`, where host tools are not (0085) |
 | `completions` | ⏸ | Low value when calls go through `code_mode` |
 | Progress notifications | ⏸ | Not forwarded from hosts (0027 non-goal) |
 | MCP Tasks extension | ✅ | `launch_host` and `code_mode` are Optional, everything else Synchronous |
@@ -39,7 +41,7 @@ engine tools, and the host pipe runs an SDK `McpServer` per connection
 
 | Feature | Status | Notes |
 |---------|--------|-------|
-| Fixed URIs | ✅ | Cheatsheets, model context, warnings, version |
+| Fixed URIs | ✅ | Model context, warnings |
 | Templates | ✅ | `revit://element/{elementId}`, `revit://schedule/{scheduleId}/preview` in the sample toolset |
 | `listChanged` | ✅ | `HostSessions` re-lists that process |
 

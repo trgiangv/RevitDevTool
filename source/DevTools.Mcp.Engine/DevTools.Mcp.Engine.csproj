@@ -4,14 +4,20 @@
         <TargetFramework>net10.0-windows</TargetFramework>
         <RootNamespace>DevTools.Mcp.Engine</RootNamespace>
         <AssemblyName>DevTools.Mcp.Engine</AssemblyName>
+        <NoWarn>$(NoWarn);MCPEXP005</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
         <PackageReference Include="ModelContextProtocol"/>
+        <PackageReference Include="ModelContextProtocol.Extensions.Skills"/>
         <PackageReference Include="ModelContextProtocol.Extensions.Tasks"/>
         <PackageReference Include="Microsoft.Extensions.Hosting"/>
         <PackageReference Include="Jint"/>
         <PackageReference Include="ZLogger"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Skills\**\*.md" LogicalName="skills/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/'))%(Filename)%(Extension)"/>
     </ItemGroup>
 
     <ItemGroup>

@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- `revit://model/context` also shows the host version, build, and language, unsaved changes, links, and more categories,
+  and names the display unit.
+
+### Removed
+
+- The resources `revit://csharp-cheatsheet`, `revit://python-cheatsheet`, `revit://version`, `acad://csharp-cheatsheet`,
+  and `acad://python-cheatsheet`. The skills of the MCP server replace them.
+
 ## [4.0.0-beta.10]
 
 ### Breaking

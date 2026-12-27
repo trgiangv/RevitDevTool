@@ -30,6 +30,7 @@
         <PackageVersion Include="IronPython.StdLib" Version="3.4.2" />
         <!--MCP-->
         <PackageVersion Include="ModelContextProtocol" Version="$(McpVersion)" />
+        <PackageVersion Include="ModelContextProtocol.Extensions.Skills" Version="$(McpVersion)" />
         <PackageVersion Include="ModelContextProtocol.Extensions.Tasks" Version="$(McpVersion)" />
         <!--FSharp-->
         <PackageVersion Include="FSharp.Core" Version="11.0.102" />

@@ -1,6 +1,7 @@
 using DevTools.Mcp.Client.Tests.Harness;
 using DevTools.Mcp.Tests.Support;
 using DevTools.Tests.Aot;
+using ModelContextProtocol.Extensions.Skills;
 
 namespace DevTools.Mcp.Tests;
 
@@ -15,15 +16,15 @@ public sealed class StdioExeTests
     public static async Task Publish(TestContext context) => _publish = await McpPublish.GetAsync();
 
     [TestMethod]
-    public async Task Lists_tools_and_prompts()
+    public async Task Lists_tools_and_skills()
     {
         await using var exe = await StartAsync();
 
         var tools = await exe.Client.ListToolsAsync(cancellationToken: TestContext.CancellationToken);
-        var prompts = await exe.Client.ListPromptsAsync(cancellationToken: TestContext.CancellationToken);
+        var skills = await exe.Client.ListSkillsAsync(cancellationToken: TestContext.CancellationToken);
 
         Assert.AreSequenceEqual(["code_mode", "launch_host", "list_hosts", "read_file_info"], tools.Select(tool => tool.Name).Order().ToArray());
-        Assert.AreSequenceEqual(["acad_code", "revit_code"], prompts.Select(prompt => prompt.Name).Order().ToArray());
+        Assert.AreSequenceEqual(["addin-development", "autocad-automation", "revit-automation"], skills.Select(skill => skill.Name).Order().ToArray());
     }
 
     [TestMethod]

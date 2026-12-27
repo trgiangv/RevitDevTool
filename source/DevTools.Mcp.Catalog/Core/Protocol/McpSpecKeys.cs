@@ -180,13 +180,8 @@ public static class McpSpecKeys
     /// <summary>Wire resource URIs.</summary>
     public static class Resource
     {
-        public const string RevitCSharpCheatsheet = "revit://csharp-cheatsheet";
-        public const string RevitPythonCheatsheet = "revit://python-cheatsheet";
         public const string RevitModelContext = "revit://model/context";
         public const string RevitModelWarnings = "revit://model/warnings";
-        public const string RevitVersion = "revit://version";
-        public const string AcadCSharpCheatsheet = "acad://csharp-cheatsheet";
-        public const string AcadPythonCheatsheet = "acad://python-cheatsheet";
     }
 
     /// <summary>Code-tool error prefixes.</summary>

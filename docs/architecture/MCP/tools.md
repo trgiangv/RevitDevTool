@@ -1,10 +1,10 @@
-# MCP Tools, Resources, and Prompts
+# MCP Tools, Resources, and Skills
 
 ## Daemon External Surface (Fixed)
 
 Registered in `source/DevTools.Mcp.Engine/Hosting/McpEngine.cs`. The daemon does **not**
 project host tools/resources into `tools/list` / `resources/list`.
-`ListChanged` is advertised as `false` for tools, prompts, and resources.
+`ListChanged` is advertised as `false` for tools and resources.
 
 ### Infrastructure Tools
 
@@ -20,7 +20,7 @@ project host tools/resources into `tools/list` / `resources/list`.
 |------|----------|---------------|---------|
 | `code_mode` | `DevTools.Mcp.Engine` | in-memory catalog, then the host pipe | JavaScript async function body on Jint. `search` ranks the catalog. `invoke` and `read` call the host. The model receives only the return value. Limits live in `CodeModeLimits`. |
 
-`AddMcp` registers the infrastructure tools, `code_mode`, and the prompts as DI singletons. `McpEngine.ServeAsync` builds one `McpServerOptions` from them for stdio and the tunnel.
+`AddMcp` registers the infrastructure tools and `code_mode` as DI singletons, and the skills through `WithSkillPackages`. `McpEngine.ServeAsync` builds one `McpServerOptions` from them for stdio and the tunnel.
 
 `invoke` returns the host result as JSON text. `code_mode` parses it once when the script returns, so a host image crosses the Daemon without a `CallToolResult` copy. The result byte cap counts base64 text as sent.
 
@@ -33,14 +33,17 @@ project host tools/resources into `tools/list` / `resources/list`.
 | `code_mode` | `readOnly` | `false` | When true, `invoke` throws unless `ReadOnlyHint` is true |
 | `read_file_info` | `detail` | `summary` | `summary` = version/title/link names; `full` = complete on-disk metadata |
 
-### Fixed Prompts (daemon-owned)
+### Skills (engine-owned)
 
-| Name | Arguments | Description |
-|------|-----------|-------------|
-| `revit_code` | `task`, optional `mode` | Generate `IExternalCommand` C# for Revit |
-| `acad_code` | `task`, optional `mode` | Generate AutoCAD .NET command C# |
+| Name | Use |
+|------|-----|
+| `revit-automation` | Query, change, check, and undo in a live Revit model; documents, cloud models, code rules |
+| `autocad-automation` | The same for AutoCAD, Civil 3D, and Plant 3D |
+| `addin-development` | The user's own add-ins, scripts, toolsets, and tests in a live host; logs, hangs, crashes |
 
-These are registered via SDK `PromptCollection` and answered entirely in-process.
+The files are in `source/DevTools.Mcp.Engine/Skills/<name>/`, embedded in the assembly, and served through the MCP
+Skills extension as `skill://<name>/<path>` ([0085](../../decisions/0085-mcp-server-ships-agent-skills.md)). They also
+appear in `resources/list`. The engine has no prompts.
 
 ---
 
@@ -107,13 +110,8 @@ Registered via DI in host projects and exposed on the host SDK server
 
 | URI | Host | Description |
 |-----|------|-------------|
-| `revit://csharp-cheatsheet` | Revit | C# API patterns |
-| `revit://python-cheatsheet` | Revit | Python API patterns |
-| `revit://model/context` | Revit | Live model state |
+| `revit://model/context` | Revit | Host version, model path, units, levels, phases, active view, links, element counts |
 | `revit://model/warnings` | Revit | Active warnings |
-| `revit://version` | Revit | Host/runtime version |
-| `acad://csharp-cheatsheet` | AutoCAD | C# API patterns |
-| `acad://python-cheatsheet` | AutoCAD | Python API patterns |
 
 ### Dynamic Tools (User-Registered)
 
@@ -221,7 +219,7 @@ count-only queries that do not hydrate elements. `ElementMulticategoryFilter` + 
 is reserved for cases that need element data, not count-only snapshots.
 
 There is **no TTL cache** on this resource: counts must reflect live document state after
-mutations. Latency targets are validated via `.agents/skills/mcp-live-test/SKILL.md`
+mutations. Latency targets are validated via `.agents/skills/live-host/SKILL.md`
 (3× sequential read on Snowdon Towers; warm `durationMs` &lt; 500).
 
 Implementation: `source/DevTools.Mcp.Revit/Resources/RevitModelContext.cs`.
@@ -236,7 +234,7 @@ See [daemon.md](daemon.md) (`Logging:File` → `%APPDATA%/RevitDevTool/logs/`).
 
 | Area | Path |
 |------|------|
-| Engine tools + prompts | `source/DevTools.Mcp.Engine/` |
+| Engine tools + skills | `source/DevTools.Mcp.Engine/` |
 | Daemon file logging | `source/DevTools.Daemon.Core/Logging/FileLogging.cs` |
 | Call-log payload helpers | `source/DevTools.Mcp.Catalog/Hosting/McpLogPayload.cs` |
 | Shared MCP hosting (Tasks, filters, idle GC) | `source/DevTools.Mcp.Engine/Hosting/McpEngine.cs`, `InFlightCalls.cs`, `DevTools.Mcp.Catalog/Hosting/McpLogFilters.cs` |

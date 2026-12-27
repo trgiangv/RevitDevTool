@@ -71,7 +71,7 @@ Each connected pipe gets `McpServer.Create` with tools/resources from
 `McpCallFilter` maps `InputRequiredException` to wire `input_required`.
 Cancellation is the request token; tool-internal timeouts stay on the tool.
 
-Host prompts are not registered; guidance lives in daemon fixed prompts.
+Host prompts are not registered; guidance lives in the engine skills.
 
 | Primitive | .NET path | Python path |
 |-----------|-----------|-------------|

@@ -39,14 +39,13 @@ public sealed class McpServerConfigurationTests
     }
 
     [TestMethod]
-    public void Options_hold_the_engine_tools_and_prompts()
+    public void Options_hold_the_engine_tools()
     {
         var options = CreateOptions();
 
         CollectionAssert.AreEquivalent(
             new[] { "code_mode", "launch_host", "list_hosts", "read_file_info" },
             options.ToolCollection!.Select(tool => tool.ProtocolTool.Name).ToArray());
-        Assert.AreEqual(2, options.PromptCollection!.Count);
     }
 
     [TestMethod]
@@ -55,10 +54,8 @@ public sealed class McpServerConfigurationTests
         var options = CreateOptions();
 
         Assert.IsFalse(options.Capabilities?.Tools?.ListChanged);
-        Assert.IsFalse(options.Capabilities?.Prompts?.ListChanged);
         Assert.IsFalse(options.Capabilities?.Resources?.ListChanged);
-        Assert.IsNotNull(options.ResourceCollection);
-        Assert.IsEmpty(options.ResourceCollection);
+        Assert.IsTrue(options.ResourceCollection!.All(resource => resource.ProtocolResource!.Uri.StartsWith("skill://", StringComparison.Ordinal)));
         Assert.IsNotEmpty(options.Filters.Request.CallToolFilters);
     }
 

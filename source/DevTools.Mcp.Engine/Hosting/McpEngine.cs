@@ -25,12 +25,10 @@ public sealed class McpEngine(
         var options = new McpServerOptions
         {
             ToolCollection = [],
-            PromptCollection = [],
             ResourceCollection = [],
             Capabilities = new ServerCapabilities
             {
                 Tools = new ToolsCapability { ListChanged = false },
-                Prompts = new PromptsCapability { ListChanged = false },
                 Resources = new ResourcesCapability { ListChanged = false }
             }
         };

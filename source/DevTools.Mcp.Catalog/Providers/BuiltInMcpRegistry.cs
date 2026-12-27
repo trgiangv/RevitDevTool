@@ -4,7 +4,7 @@ using DevTools.Mcp.Core.Models;
 
 namespace DevTools.Mcp.Providers;
 
-/// <summary>Registers built-in MCP tools and resources into the host catalog. Prompts are daemon-owned.</summary>
+/// <summary>Registers built-in MCP tools and resources into the host catalog.</summary>
 public sealed class BuiltInMcpRegistry(
     IEnumerable<IBuiltInMcpTool> builtInTools,
     IEnumerable<IBuiltInMcpResource> builtInResources) : IRegistryProvider
