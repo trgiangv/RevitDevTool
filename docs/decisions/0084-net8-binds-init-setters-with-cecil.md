@@ -81,6 +81,10 @@ Positive:
   if it still has a netstandard2.0 build. `MSTest.TestAdapter` 5 has none, so MSTest 5
   cannot run on net8; the adapter package stops that build with one sentence.
 
+- A user's net8 MCP toolset on SDK 2.5 needs no repair. The host builds the tools with its own repaired SDK, and the
+  toolset only gives attributes and methods. Checked on 2026-12-27 with an unrepaired toolset in Revit 2026. Only
+  toolset code that calls `McpServerTool.Create` or `AIFunctionFactory.Create` itself fails.
+
 Tradeoffs:
 
 - Microsoft does not support or test version 11 on net8. `SuppressTfmSupportBuildWarnings`

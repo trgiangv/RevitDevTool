@@ -16,7 +16,7 @@ Create a normal **Class Library** project, as you would for a Revit or AutoCAD a
 
 ```xml title="McpToolsetDemo.csproj"
 <ItemGroup>
-  <PackageReference Include="ModelContextProtocol" Version="2.3.1" />
+  <PackageReference Include="ModelContextProtocol" Version="2.5.0" />
 </ItemGroup>
 ```
 
@@ -76,6 +76,8 @@ For complete samples see [`McpToolsetDemo`](https://github.com/trgiangv/RevitDev
 
 - Load the compiled assembly, not a source file.
 - Ship the MCP SDK with the toolset: keep it copy-local (or ILRepack it into the toolset DLL). Do not set `ExcludeAssets="runtime"`; the host does not lend its own copy.
+- For 2025 and 2026 (`net8.0-windows`), the SDK brings packages that warn they do not support net8. The toolset still loads and runs. Set `<SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>` to hide the warnings.
+- Declare tools with attributes, as above. On net8, code that calls `McpServerTool.Create` or `AIFunctionFactory.Create` itself fails with `MissingMethodException`; the host does that step for you.
 - Keep tool inputs small and return structured results where practical.
 - Use host transactions and document rules for operations that modify a model.
 

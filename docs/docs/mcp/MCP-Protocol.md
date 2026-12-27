@@ -14,8 +14,8 @@ RevitDevTool pins the SDK versions used by its two toolset entry points:
 
 | SDK | Pinned version | Official documentation |
 | --- | --- | --- |
-| .NET SDK | `2.3.0` | [C# SDK Getting Started](https://github.com/modelcontextprotocol/csharp-sdk/blob/main/docs/concepts/getting-started.md) · [C# SDK repository](https://github.com/modelcontextprotocol/csharp-sdk) |
-| Python SDK | `2.3.0` | [Python SDK documentation](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/index.md) · [Python SDK repository](https://github.com/modelcontextprotocol/python-sdk) |
+| .NET SDK | `2.5.0` | [C# SDK Getting Started](https://github.com/modelcontextprotocol/csharp-sdk/blob/main/docs/concepts/getting-started.md) · [C# SDK repository](https://github.com/modelcontextprotocol/csharp-sdk) |
+| Python SDK | `2.4.0` | [Python SDK documentation](https://github.com/modelcontextprotocol/python-sdk/blob/main/docs/index.md) · [Python SDK repository](https://github.com/modelcontextprotocol/python-sdk) |
 
 For the protocol itself, see the [official MCP specification](https://modelcontextprotocol.io/specification/2026-07-28).
 

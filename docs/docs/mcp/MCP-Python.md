@@ -2,7 +2,7 @@
 
 Use the Python MCP SDK to create a toolset for Revit or an AutoCAD-family host. RevitDevTool discovers a Python toolset from a folder containing an entry file that matches `*mcp.py`. The entry file owns the toolset's package dependencies through PEP 723 metadata. Load the folder from the **MCP** toggle in the panel.
 
-RevitDevTool pins the Python SDK to **`2.3.0`**.
+RevitDevTool pins the Python SDK to **`2.4.0`**.
 
 ```powershell
 uv add "mcp==2.4.0"
