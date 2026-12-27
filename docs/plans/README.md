@@ -35,7 +35,6 @@ Rename an active plan when its ADR number or workstream id changed.
 |------|----------|
 | [2026-12-26-mcp-skills.md](active/2026-12-26-mcp-skills.md) | [0085](../decisions/0085-mcp-server-ships-agent-skills.md) the MCP server ships agent skills |
 | [2026-12-20-daemon-native-aot.md](active/2026-12-20-daemon-native-aot.md) | [0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md) Daemon and MCP stdio as Native AOT; the live checklist is open |
-| [2026-12-19-test-engine-finish-0082.md](active/2026-12-19-test-engine-finish-0082.md) | [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md) test engine finish |
 | [2026-11-06-product-releases-0059.md](active/2026-11-06-product-releases-0059.md) | [0059](../decisions/0059-independent-product-releases-and-one-gate-ci.md) four products, `channels.json`, one-gate CI, PyTest in this repo |
 | [2026-10-25-auto-update.md](active/2026-10-25-auto-update.md) | [0046](../decisions/0046-per-year-release-payloads-and-update-manifest.md)–[0053](../decisions/0053-velopack-for-daemon-distribution.md) engine features left in Phase 2 (release work moved to 0059) |
 
@@ -43,6 +42,7 @@ Rename an active plan when its ADR number or workstream id changed.
 
 | Plan | Completed |
 |------|-----------|
+| [2026-12-19-test-engine-finish-0082.md](completed/2026-12-19-test-engine-finish-0082.md) | 2026-12-20 (core framework contract, one-pass generations, one cancel path; in `nettest` 0.4.0 and `addin` 4.0.0-beta.10; no record of the P8 live run; [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md)) |
 | [2026-11-06-framework-shims-nettest-0060.md](completed/2026-11-06-framework-shims-nettest-0060.md) | 2026-11-07 (framework runtimes run from the user's output, floor and major check; live on Revit 2024, 2025, 2027 and Civil 3D 2026; [0060](../decisions/0060-framework-runtime-shims-ship-with-nettest.md)) |
 | [2026-09-28-mstest-host-provider.md](completed/2026-09-28-mstest-host-provider.md) | 2026-10-20 (provider in tree; live Revit two-generation check closed without a host log; [0038](../decisions/0038-mstest-host-provider.md)) |
 | [2026-09-04-mcp-test-project-split.md](completed/2026-09-04-mcp-test-project-split.md) | 2026-10-20 (god project gone; module-scoped MCP tests) |

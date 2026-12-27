@@ -33,11 +33,11 @@ Phase 2 remain; release and discovery moved to the 0059 plan.
 ([0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md), supersedes 0032):
 [2026-12-20-daemon-native-aot](2026-12-20-daemon-native-aot.md). The live checklist is open.
 
-## Test engine finish (active)
+## Test engine finish (closed)
 
 Framework contract, one-pass generations, cancel and session fixes
 ([0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md)):
-[2026-12-19-test-engine-finish-0082](2026-12-19-test-engine-finish-0082.md).
+[completed](../completed/2026-12-19-test-engine-finish-0082.md).
 
 ## Test flow cleanup (closed)
 

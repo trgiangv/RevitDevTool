@@ -9,7 +9,7 @@ removes the framework version rule (§2 second row, the floor in §3, §4 steps 
 and 4, §7, the floor in §9 and §10). Everything else in 0060 stays, including the
 `testing.runtime` range, the bind failure sentence (§4 step 6), one NUnit copy per
 host process (§5), and add-only `Testing.Abstractions` (§8).
-[Plan](../plans/active/2026-12-19-test-engine-finish-0082.md).
+[Plan](../plans/completed/2026-12-19-test-engine-finish-0082.md).
 
 > Amended 2026-12-26: the build stops on a framework older than the manifest
 > `version` (`CheckFrameworkPackage`). Any newer version, another major included, is

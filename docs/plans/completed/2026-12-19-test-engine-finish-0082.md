@@ -3,6 +3,11 @@
 Branch `update/test-engine`. Decision: [0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md).
 Goal: finish the test engine and merge to `develop`.
 
+## Status
+
+Completed. Merged to `develop` on 2026-12-20 (pull request 13) and shipped the same day in `nettest` 0.4.0 and
+`addin` 4.0.0-beta.10. No record of the P8 live run (repeated runs and cancel on one Revit process) was found.
+
 ## Baseline
 
 - Package bumps: Microsoft.* 10.0.16 (11.x has no net8 asset for System.Text.Json), MTP 2.5.3,
