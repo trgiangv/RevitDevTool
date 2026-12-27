@@ -9,6 +9,9 @@ using RevitDevTool.Core;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json.Serialization;
+#if NETFRAMEWORK
+using System.Net.Http;
+#endif
 
 namespace DevTools.Mcp.Revit.Tools;
 

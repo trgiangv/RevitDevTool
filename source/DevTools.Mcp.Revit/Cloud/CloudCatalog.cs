@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+#if NETFRAMEWORK
+using System.Net.Http;
+#endif
 
 namespace DevTools.Mcp.Revit.Cloud;
 
@@ -90,9 +93,9 @@ internal sealed class CloudCatalog(HttpClient http, string token)
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
             return null;
-        
-        return !response.IsSuccessStatusCode 
-            ? throw new HttpRequestException($"Autodesk Docs answered {(int)response.StatusCode} {response.ReasonPhrase}.") 
+
+        return !response.IsSuccessStatusCode
+            ? throw new HttpRequestException($"Autodesk Docs answered {(int)response.StatusCode} {response.ReasonPhrase}.")
             : JsonSerializer.Deserialize<Page>(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false), Json);
     }
 
