@@ -10,7 +10,9 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\source\AcadDevTool\ACadDevTool.csproj" />
+        <ProjectReference Include="..\..\source\AcadDevTool\ACadDevTool.csproj">
+            <AdditionalProperties>ILRepackable=false</AdditionalProperties>
+        </ProjectReference>
         <ProjectReference Include="..\..\source\DevTools.Hosting\DevTools.Hosting.csproj" />
     </ItemGroup>
 
