@@ -16,7 +16,7 @@ flowchart LR
     Host --> Report[Local report]
 ```
 
-In this repo the package lives in `source/RevitDevTool.PyTest`; run its live suite with `pixi run live` from that folder (settings in `tests/live.ini`). In a consumer project, `uv run pytest`. Pipe is `DevTools_{Host}_{Version}_{PID}`, not `DevToolsMcp_*`.
+In this repo the package lives in `source/RevitDevTool.PyTest`; run its live suite with `pixi run live` from that folder (settings in `source/RevitDevTool.PyTest/tests/live.ini`). In a consumer project, `uv run pytest`. Pipe is `DevTools_{Host}_{Version}_{PID}`, not `DevToolsMcp_*`.
 
 ```powershell
 cd source/RevitDevTool.PyTest
@@ -29,7 +29,7 @@ pixi run live tests/Revit_Ipy -v --host-version=2025
 
 ## Config
 
-Consumer `pyproject.toml` (this repo's live suite uses the same keys in `tests/live.ini`):
+Consumer `pyproject.toml` (this repo's live suite uses the same keys in `source/RevitDevTool.PyTest/tests/live.ini`):
 
 ```toml
 [tool.pytest.ini_options]

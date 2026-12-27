@@ -84,6 +84,15 @@ Native dialog and process-start P/Invoke for launch stays inside `DevTools.Hosti
 - Startup dialog catalogs are per host spec (`RevitStartupDialogSpec` / `AcadStartupDialogSpec`), not a merged Autodesk bag. Generic Hosting polls EnumWindows + BM_CLICK with no product keywords and no self-timeout. MCP and NUnit share `HostLaunchWaiter.UntilAsync` (one wait loop, caller ready-probe). Timeout is the safety valve (`launch_host` 2 min, adapter `LaunchTimeout`). See [0018](../decisions/0018-host-identity-and-out-of-process-infrastructure.md).
 - Remaining gaps for AutoCAD: no shipped MCP toolset.
 
+## Rules for platform edits
+
+- Wire contracts: change both sides in one change (`BridgeMessage`, `PytestContracts` with `models.py`, MCP pipe names).
+- pytest bridge: discover and run are separate flows. Fix each in its own path.
+- Packaging: decide which product ships the code (`daemon`, `addin`, `nettest`, `pytest`) before you move it. Each
+  product declares its roots, version file, and tag in `build/Products/Product.cs` ([0059](../decisions/0059-independent-product-releases-and-one-gate-ci.md)).
+- `DevTools.TestAdapter` has no `ProjectReference` to an MTP project ([Testing](../architecture/Testing/README.md)).
+- net48: use `ArgumentNullException.ThrowIfNull` and other new BCL calls; Polyfill supplies them. Add a polyfill only when a compile fails.
+
 ## Boundary Checklist
 
 - Default: new features go into shared `DevTools.*` libraries unless they require host-specific APIs.

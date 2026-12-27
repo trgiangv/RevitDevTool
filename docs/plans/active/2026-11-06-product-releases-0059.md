@@ -51,7 +51,7 @@ https://claude.ai/artifact/UQFpzx18qhrfoaqWMdfnvJ
   - Commits are Conventional Commits and mostly direct pushes; `.github/release.yml`
     label notes see almost nothing; `Changelog.md` stops at `3.0.0`.
 - Proof commands: `.agents/skills/build/SKILL.md`, `docs/agents/test-matrix.md`,
-  `docs/agents/mcp-integration-test.md`.
+  `.agents/skills/mcp-live-test/SKILL.md`.
 
 ## Locked decisions (do not re-open without the owner)
 
@@ -718,7 +718,7 @@ outside `docs/decisions/` and `docs/plans/completed/`: no hit.
   `docs/agents/verification.md`, and the product/architecture pages that describe
   update discovery (0048 text) — one layer each, per `AGENTS.md`.
 - Pages and comments that name the old workflows or GitVersion (each phase may already
-  fix the ones it touches): `docs/agents/build-matrix.md`, `.agents/skills/platform-change/SKILL.md`,
+  fix the ones it touches): `docs/agents/build-matrix.md`, `docs/agents/host-boundaries.md`,
   `docs/architecture/Testing/README.md` (packaging table and bump line),
   `docs/product/host-testing.md` (packaging list), the comments in
   `DevTools.TestAdapter.csproj`, `PackTestAdapterModule.cs`, `UpdateOptions.cs`.
@@ -729,7 +729,7 @@ outside `docs/decisions/` and `docs/plans/completed/`: no hit.
   marked by hand or automatic (draft with `build -- changelog`, bump PR, `result`, Run
   workflow with the product, environment approval, then publish, `channels`, and
   `verify-install`), plus hotfix from `release/<product>/X.Y`, rerun after a failure, and
-  the cross-product order. Linked from `docs/agents/index.md` and `AGENTS.md`. Write it
+  the cross-product order. Linked from `AGENTS.md`. Write it
   early (with P3b) and correct it after each first release.
 - Owner: tag rulesets (`daemon/*`, `addin/*`, `nettest/*`, `pytest/*`), protection
   of `develop` with `ci / result`, retire `main`.

@@ -95,5 +95,5 @@ Only unresolvable failure rollbacks are surfaced to AI callers via `ExecutionGua
 - If changing CPython init, host attach, or providers: update `docs/architecture/Execution/python-runtime.md`, not long source comments.
 - Keep host-thread rules in host adapters.
 - If changing execution guard: verify both `Suppress` and `Passthrough` paths work; test reference counting with nested calls.
-- Run the narrowest host build and related unit tests from `verification.md`.
+- Run the narrowest host build and related unit tests (`build` skill).
 - Add focused tests for shared pure logic when behavior changes.

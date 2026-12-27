@@ -120,7 +120,7 @@ Two Python MCP samples share the same layout (`tools/` → `services/` → `dto/
 | `mcp_toolset/` | Revit | `revitdevtool_mcp.py` |
 | `mcp_acad_toolset/` | AutoCAD family | `acaddevtool_mcp.py` |
 
-`mcp_toolset/` is the larger Revit-oriented catalog (query/CRUD/MEP/docs/export) plus parser samples (`tests/parser_annotation_sample.py`, `tests/parser_lowlevel_sample.py`).
+`mcp_toolset/` is the larger Revit-oriented catalog (query/CRUD/MEP/docs/export) plus parser samples (`samples/PythonDemo/mcp_toolset/tests/parser_annotation_sample.py`, `samples/PythonDemo/mcp_toolset/tests/parser_lowlevel_sample.py`).
 
 `mcp_acad_toolset/` is a small AutoCAD catalog: status, layers, find/selection, draw line/circle, highlight, erase. Resources use `acad://…` URIs. Register it in AutoCAD's `AcadMcpRegistryConfig.json` (`pythonToolsetPaths`), not Revit's `McpRegistryConfig.json` — AutoCAD API imports fail in Revit.
 

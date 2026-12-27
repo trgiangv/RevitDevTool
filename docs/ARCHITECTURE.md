@@ -1,7 +1,7 @@
 # Architecture
 
 Thin index of structural truth. Module detail lives under `docs/architecture/`.
-Agent operating digests live under `docs/agents/`. Product behavior contracts live
+Agent reference pages live under `docs/agents/`. Product behavior contracts live
 under `docs/product/`.
 
 ## Dependency Direction
@@ -21,7 +21,7 @@ stays `FileMetadata.*`; add-in DI lives in `RevitDevTool/Composition` /
 
 ## Module Map
 
-| Module | Architecture | Product contract | Agent digest |
+| Module | Architecture | Product contract | Agent reference |
 |--------|--------------|------------------|--------------|
 | Execution | [architecture/Execution](architecture/Execution/README.md) | [product/execution.md](product/execution.md) | [agents/execution-system.md](agents/execution-system.md) |
 | MCP | [architecture/MCP](architecture/MCP/README.md) | [product/mcp.md](product/mcp.md) | [agents/mcp-pytest-bridge.md](agents/mcp-pytest-bridge.md) |
@@ -38,13 +38,13 @@ stays `FileMetadata.*`; add-in DI lives in `RevitDevTool/Composition` /
 |-------|------|
 | Host boundaries | [agents/host-boundaries.md](agents/host-boundaries.md) |
 | Build / TFM matrix | [agents/build-matrix.md](agents/build-matrix.md) |
-| Verification | [agents/verification.md](agents/verification.md) |
+| Logs | [agents/verification.md](agents/verification.md) |
 | Test matrix | [agents/test-matrix.md](agents/test-matrix.md) |
 | Lasting decisions | [decisions/](decisions/README.md) |
 
 ## Source Layout
 
-- Shared: `source/DevTools.*` (Hosting, Hosting.Revit, Hosting.Acad, Execution, Execution.Abstractions, Ipc, Mcp.Catalog + Mcp.Revit/Acad, FileMetadata.Core/Revit/Acad, Logging, Presentation, Settings, Telemetry, UI, Utilities, Daemon, Testing.Abstractions/Transport/Host, NUnit.MTP/Runtime, TUnit.MTP/Runtime, TestAdapter, TestRunner)
+- Shared: `source/DevTools.*` (Hosting, Hosting.Revit, Hosting.Acad, Execution, Execution.Abstractions, Ipc, Mcp, Mcp.Engine, Mcp.Catalog + Mcp.Revit/Acad, FileMetadata.Core/Revit/Acad, Logging, Presentation, Settings, Telemetry, UI, Utilities, Update, Daemon, Daemon.Core, Testing.Abstractions/Transport/Host, NUnit.MTP/Runtime, TUnit.MTP/Runtime, MSTest.MTP/Runtime, TestAdapter, TestRunner)
 - Revit host: `source/RevitDevTool/`; Revit-only helpers: `source/RevitDevTool.Core/`; in-host MCP tools: `source/DevTools.Mcp.Revit/`
 - AutoCAD host: `source/AcadDevTool/`; in-host MCP tools: `source/DevTools.Mcp.Acad/`
 - Samples: `samples/`; build: `build/`; scripts: `scripts/`

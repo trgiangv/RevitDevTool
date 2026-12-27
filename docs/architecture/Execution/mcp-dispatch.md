@@ -15,11 +15,11 @@ backends on the host thread.
 |------|------|
 | `source/DevTools.Mcp.Catalog/Transport/McpPipeServer.cs` | Accept loop; per-connection `PipeEndpoint` + SDK server |
 | `source/DevTools.Mcp.Catalog/Hosting/McpServerCollections.cs` | Fill SDK tool/resource collections from catalog |
-| `source/DevTools.Mcp.Catalog/Core/Protocol/McpSpecKeys.cs` | Wire names (`Tool.Invoke` = `invoke_dynamic`, etc.) |
+| `source/DevTools.Mcp.Catalog/Core/Protocol/McpSpecKeys.cs` | Wire field names and built-in tool names |
 | `source/DevTools.Mcp.Catalog/McpCatalogStore.cs` | `RegisteredTool` / `RegisteredResource` / `RegistryCatalog` |
 | `source/DevTools.Mcp.Catalog/Discovery/ResultBridge.cs` | toolset object → host `CallToolResult` |
 | `source/DevTools.Execution/External/Mcp/Backends/*.cs` | `BuiltInSource`, `DotnetSource`, `PythonSource` |
-| `source/DevTools.Execution/External/Mcp/Hosting/McpCallFilter.cs` | Host `InputRequiredException` → wire shape |
+| `source/DevTools.Execution/External/Mcp/Hosting/McpCallFilter.cs` | Guard mode, execution tracking, exception → error result |
 | `source/DevTools.Execution/External/DevToolsPipeServer.cs` | Pytest/control pipe only |
 
 ---
@@ -54,4 +54,4 @@ Routing uses `RegisteredTool.Binding` (`PrimitiveBinding`) and `SourceKind`:
 | .NET toolset (ALC) | `DotnetSource` + `ResultBridge.ToHostCallToolResult` |
 | Python toolset | `PythonSource` + `ToolInvoke.py` (SDK in-process client) |
 
-See [Platform boundaries](../MCP/platform-boundaries.md) for MRTR and ALC detail.
+See [Platform boundaries](../MCP/platform-boundaries.md) for toolset loading and input requests.

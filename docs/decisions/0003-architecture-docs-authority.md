@@ -15,10 +15,9 @@ detail in `AGENTS.md`.
 
 - `docs/product/` holds current behavior contracts.
 - `docs/architecture/<Module>/` holds durable module design.
-- `docs/agents/` holds agent workflow, traps, and verification digests.
+- `docs/agents/` holds facts agents look up; procedures are skills (0011, amended 2026-12-26).
 - `docs/decisions/` holds lasting choices independent of a plan.
-- Skills hold domain workflows under `.agents/skills/`; compile verify is
-  hook-driven.
+- Skills hold procedures under `.agents/skills/`; the `build` skill owns compile and test proof.
 - Update only the matching layer when truth changes; link instead of copying.
 
 ## Consequences

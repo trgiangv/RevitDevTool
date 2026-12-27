@@ -81,11 +81,9 @@ In-host MCP runtime is shared across registered hosts.
   The working loop is one `code_mode` program: search, call, and return a projection.
   Execute error tags (`[COMPILATION ERROR]`, `[RUNTIME ERROR]`, `[ROLLBACK]`) are retried inside that program. Destructive
   tools use structured **warning** + `dryRun` (e.g. `revit_delete_elements`), not
-  elicitation. The host hop may still serialize `InputRequiredResult` if a tool
-  throws `InputRequiredException` (plumbing); do not build agent features on
-  Gateway/Cursor elicitation, `ElicitAsync`, or Python `Resolve(Elicit)`.
-  Isolated .NET toolsets: low-level throw/retry only; high-level `MrtrContext`
-  suspend is unsupported on the sync ALC invoker.
+  elicitation. A host tool that throws `InputRequiredException` or returns
+  `input_required` ends as an error result; do not build agent features on
+  elicitation, `ElicitAsync`, or Python `Resolve(Elicit)`.
 - `read_file_info` defaults to `detail=summary` for on-disk file peek; pass
   `detail=full` for complete transmission/link metadata. Success responses include
   SDK `StructuredContent` plus compact JSON in `Content` (prefer `StructuredContent`

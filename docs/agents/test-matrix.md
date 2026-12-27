@@ -38,7 +38,7 @@ these Skips with a reason (`Assert.Inconclusive`); it does not fail.
 | `HostUiHelper.HostDispatcher` is process-static | `HostUiHelperTests` and `ExecutionOrchestratorFileChangeTests` Skip if a dispatcher is already set. Inline dispatch when it is null is the headless path; this is not a need for Revit.exe. | Leave the static alone in tests; clearing or replacing it breaks other tests in the process. |
 | Two testhosts on the same `bin/` | A second `dotnet run` on a project whose testhost is running fails within seconds with `MSB3027`. It is not a hung test. | Run one testhost per project. Never spawn a second run on a live `tests/*/bin`; wait for the owner or leave that project out. |
 | Daemon desktop is Avalonia | One `Avalonia.Headless` session per test assembly (`HeadlessUi`) runs the real `App` with the HandyControl Avalonia theme on Skia; tests open windows with no screen and drive controls through automation peers ([0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md)). The tray icon itself is not shown (headless has no tray); its `NativeMenu` is tested. | Test it headless. Never take the real mouse or keyboard. |
-| In-host and packaging | Live `execute_*` on a Revit or AutoCAD thread, in-host `PytestRunner.py`, ILRepack year matrix, Daemon hot-reload. | Out of headless CI. Use [mcp-integration-test.md](mcp-integration-test.md) or host pytest. |
+| In-host and packaging | Live `execute_*` on a Revit or AutoCAD thread, in-host `PytestRunner.py`, ILRepack year matrix, Daemon hot-reload. | Out of headless CI. Use the `mcp-live-test` skill or host pytest. |
 | HandyControl UI tests | ColorPicker tests find parts by AutomationId and act through FlaUI UIA3 patterns (Toggle, SelectionItem, RangeValue, Invoke) on a real window and popup HWND. The eye dropper test checks that the popup stays open and nothing throws; the sampled color depends on the screen and is not asserted. They need a desktop session; not yet seen on a GitHub runner. | Drive UI through AutomationIds and patterns, not coordinate clicks, hit tests, or raised mouse events; that input depends on the desktop and was what failed. If the first CI run fails them, decide with the owner. |
 | Test data folder | `tests/TestDataDirectory.cs` (compiled into every `*.Tests` project) sets `REVITDEVTOOL_DATA_DIR` to `%TEMP%\RevitDevTool-TestData`, so `AppUtils.GetApplicationDataPath()` points there instead of `%AppData%\RevitDevTool`. Tests install, update, and remove packages in its pixi-env, uv-env, NuGet cache, and pydevd; the folder persists, so only the first run downloads. | Never point tests at the real `%AppData%\RevitDevTool`; they remove packages. Delete the folder to start clean. |
 | MCP client dispose on net48 | A pending named-pipe read ignores cancellation on .NET Framework, so `McpClient.DisposeAsync` waits about 5 s for its read loop. | In net48 tests, dispose the client pipe before the client (`NamedPipeIntegrationTests`). |
@@ -130,8 +130,8 @@ Partial:
 
 Not in headless CI:
 
-- `execute_*` success on a real Revit or AutoCAD thread ([mcp-integration-test.md](mcp-integration-test.md)).
-- `run_command` loading a built DLL and running its command (mcp-integration-test.md Scenario 12).
+- `execute_*` success on a real Revit or AutoCAD thread (`mcp-live-test` skill).
+- `run_command` loading a built DLL and running its command (`mcp-live-test` scenario 11).
 - ILRepack year matrix, Daemon hot-reload, shared-runtime layout (some packaging asserts only).
 - Catalog discovery to host dispatch to Revit API in one test.
 
@@ -207,7 +207,7 @@ Not in headless CI:
 | MCP tests | `dotnet run --project tests/DevTools.Mcp.Catalog.Tests/DevTools.Mcp.Catalog.Tests.csproj` (also Core, Server, Client, Adapter, `DevTools.Execution.Mcp.Tests`) |
 | .NET tests | `dotnet run --project tests/<project>/<project>.csproj` |
 | Python parser | `scripts/test-pyserver.ps1` |
-| Live MCP | [mcp-integration-test.md](mcp-integration-test.md) |
+| Live MCP | `mcp-live-test` skill |
 
 ## Reporting
 

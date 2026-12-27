@@ -45,35 +45,20 @@ through *Y*. Override `RevitVersionMinimal` / `AutoCadVersionMinimal`, or set
 - `CompileBaseModule` builds the first release configuration. `CompileExpandModule` builds the later years, still one at a time. Bundle creation waits for every year.
 - The add-in compile of `build/` sets `DeployAddin=false` and `PublishAddin=true`. `Revit.targets` and `AutoCad.targets` both read those two properties; each project imports only one of those files. The bundle zips are packed from `output/hosts`, so `build/` does not copy into `%AppData%\Autodesk\ApplicationPlugins`. A local deploy puts Revit into `RevitDevTool.bundle` and AutoCAD into `AcadDevTool.bundle`, each with its template from `props/<bundle>/PackageContents.xml`. Local host deploy stays `scripts/build-host.ps1`.
 
-## DevTools.Daemon
+## DevTools.Daemon and DevTools.Mcp
 
-`DevTools.Daemon` is a standalone HandyControl WPF tray application (`DevTools.Daemon.exe`) that runs outside host processes. It bridges AI clients (Claude Desktop, Cursor) with host applications via named pipes, handles authentication, and manages multi-machine gateway connectivity.
+`DevTools.Daemon` is the tray application (Avalonia with the HandyControl Avalonia fork) that runs
+outside the hosts and connects them to the gateway. `DevTools.Mcp` is the stdio MCP server. Both
+publish as Native AOT for `net10.0-windows` / `win-x64`
+([0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md)); the publish needs the Visual Studio C++ tools.
 
-### Publish & Deploy
-
-The csproj has a `DeployDevToolsDaemon` MSBuild target (`AfterTargets="Publish"`) that:
-1. Kills any running `DevTools.Daemon.exe` process (file lock prevention)
-2. Copies the published single-file executable to `%AppData%\Autodesk\ApplicationPlugins\RevitDevTool.bundle\Contents\`
-
-```bash
-# Publish the Daemon as Native AOT and deploy it to the bundle
-dotnet publish source/DevTools.Daemon -c Release -p:DeployDaemon=true
-```
-
-### Build Characteristics
-
-- Target: `net10.0-windows` / `win-x64`
-- Framework-dependent single-file (requires .NET 10 runtime)
-- HandyControl WPF tray app with embedded `appsettings.json`
-- Properties: `PublishSingleFile=true`, `SelfContained=false`
-
-### Pipeline Integration
-
-| Command | Daemon behavior |
-|---------|-----------------|
-| `dotnet run --project build -- ci daemon` | `CompileProductModule` builds the Daemon, then its tests run |
-| `dotnet run --project build -- pack daemon` | `PackDaemonModule` publishes the Daemon as Native AOT and packs it with Velopack into `output/daemon` |
-| `dotnet publish source/DevTools.Daemon -c Release` | Native AOT Daemon publish to `bin/Release/net10.0-windows/win-x64/publish`; add `-p:DeployDaemon=true` to deploy (csproj target) |
+| Command | Result |
+|---------|--------|
+| `dotnet publish source/DevTools.Daemon -c Release` | Publishes to `bin/Release/net10.0-windows/win-x64/publish` |
+| `dotnet publish source/DevTools.Daemon -c Release -p:DeployDaemon=true` | Also stops the running Daemon and copies the exe and its native libraries to `%AppData%\Autodesk\ApplicationPlugins\RevitDevTool.bundle\Contents\` |
+| `dotnet publish source/DevTools.Mcp -c Release -r win-x64 -p:DeployMcp=true` | The same for `DevTools.Mcp.exe` |
+| `dotnet run --project build -- ci daemon` | Builds the product, then runs its tests |
+| `dotnet run --project build -- pack daemon` | Packs it with Velopack into `output/daemon` |
 
 ## DevTools.TestRunner
 

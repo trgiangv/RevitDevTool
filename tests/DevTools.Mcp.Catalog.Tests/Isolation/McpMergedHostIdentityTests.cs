@@ -57,7 +57,7 @@ public sealed class McpMergedHostIdentityTests
             Assert.Inconclusive(
                 $"{Adr0019Gap} This xunit process loads CallToolResult from ModelContextProtocol.Core.dll; "
                 + "toolset ALC Pin would share test-host MCP, not a repacked host. "
-                + "Use live host checklist: docs/agents/mcp-integration-test.md (repacked-host toolset invoke).");
+                + "Use .agents/skills/mcp-live-test (repacked-host toolset identity).");
         }
 
         var pairs = DiscoverHostOutputDirs()
@@ -124,7 +124,7 @@ public sealed class McpMergedHostIdentityTests
         {
             Assert.Inconclusive(
                 $"{Adr0019Gap} xunit false-green: ModelContextProtocol.Core is a separate assembly in this process. "
-                + "Repacked host layout verified; live invoke belongs in docs/agents/mcp-integration-test.md.");
+                + "Repacked host layout verified; live invoke belongs in .agents/skills/mcp-live-test.");
         }
 
         using var context = new McpAssemblyContext(toolsetDll);

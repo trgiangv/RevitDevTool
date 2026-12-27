@@ -21,14 +21,17 @@ Velopack Daemon package plus custom per-year folders
 [2026-10-25-auto-update](2026-10-25-auto-update.md). Only the engine features left in
 Phase 2 remain; release and discovery moved to the 0059 plan.
 
-## Daemon
+## Daemon and MCP stdio as Native AOT (active)
 
-Production publish is framework-dependent single-file. Native AOT is dropped
-([0032](../../decisions/0032-daemon-mewui-and-aot.md)); the spike stays
-[completed](../completed/2026-09-03-daemon-aot-spike.md) as history. JSON
-facades: [0031](../../decisions/0031-daemon-json-source-gen.md) —
-[plan completed](../completed/2026-09-03-stj-facade-0028.md). Remaining
-`object?` on invoke/batch DTOs is 0031 follow-up, not an active plan.
+`DevTools.Daemon` (Avalonia) and `DevTools.Mcp` publish as Native AOT on one engine
+([0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md), supersedes 0032):
+[2026-12-20-daemon-native-aot](2026-12-20-daemon-native-aot.md). The live checklist is open.
+
+## Test engine finish (active)
+
+Framework contract, one-pass generations, cancel and session fixes
+([0082](../../decisions/0082-test-engine-core-contract-and-dotnet-run.md)):
+[2026-12-19-test-engine-finish-0082](2026-12-19-test-engine-finish-0082.md).
 
 ## Test flow cleanup (closed)
 

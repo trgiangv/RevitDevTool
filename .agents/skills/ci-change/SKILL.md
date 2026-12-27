@@ -48,6 +48,8 @@ the working rules, and each one comes from a CI run that went wrong.
 
 ## Before pushing
 
+Push only when the user asked for it.
+
 1. `dotnet run --project build -- paths` if any input of the generated files changed.
 2. `dotnet run --project tests/Build.Tests/Build.Tests.csproj` after a `build/` change.
 3. `docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:1.7.12 -color` after a

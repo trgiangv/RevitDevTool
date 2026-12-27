@@ -76,7 +76,7 @@ Each process has one **app container** (Daemon `AppHostBuilder` or host `AddExec
 | `McpServer` (host) | Per pipe connection | `PipeEndpoint` — not in root DI |
 | `StdioService` / `TunnelHostedService` | HostedService | `DevTools.Mcp` / Daemon transport sessions |
 
-**Session lifecycle:** `HostScanService` (stdio) or `TunnelSessions` (Daemon, only while the tunnel is `Connected`) drives `HostSessions.RunAsync` (2s). When the loop stops, every session closes. New pipe → `HostSession.ConnectAsync` → catalog list into `Catalogs`. Pipe gone or client completion → remove session and catalog slice; a pipe that is still discovered is connected again on the next poll. `launch_host` only starts the OS process; discovery opens the MCP session when the host pipe appears, and `HostSessions.Changed` wakes `launch_host` at once instead of on its next 500 ms poll.
+**Session lifecycle:** `HostScanService` (stdio) or `TunnelSessions` (Daemon, only while the tunnel is `Connected`) drives `HostSessions.RunAsync` (2s). When the loop stops, every session closes. New pipe → `HostSession.ConnectAsync` → catalog list into `Catalogs`. Pipe gone or client completion → remove session and catalog slice; a pipe that is still discovered is connected again on the next poll. `launch_host` starts the OS process; discovery opens the MCP session when the host pipe appears, and `HostSessions.Changed` wakes `launch_host` at once instead of on its next 500 ms poll.
 
 **Host pipe:** `McpPipeServer` uses SDK `StreamServerTransport` over the named pipe (newline-delimited JSON-RPC, full MCP session including `initialize`). The pipe allows `NamedPipeServerStream.MaxAllowedServerInstances`, so every open `DevTools.Mcp` process, the Daemon, and pytest can hold a session at once.
 
@@ -84,7 +84,7 @@ Composition: **`DevTools.Daemon`** (external surface, process discovery, auth, U
 
 ## JSON serialization
 
-Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JSON on Daemon wires. UI: [0032](../../decisions/0032-daemon-mewui-and-aot.md).
+Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JSON on Daemon wires. UI and Native AOT: [0083](../../decisions/0083-daemon-and-mcp-stdio-native-aot.md).
 
 | Layer | Serializer |
 |-------|------------|
@@ -96,9 +96,9 @@ Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JS
 
 | Document | Contents |
 |----------|----------|
-| [SDK gap matrix](sdk-gap-matrix.md) | Living map vs `ModelContextProtocol` 2.2.0 |
+| [SDK gap matrix](sdk-gap-matrix.md) | Living map vs the pinned `ModelContextProtocol` SDK |
 | [JSON (0031)](../../decisions/0031-daemon-json-source-gen.md) | Source-gen JSON on Daemon wires |
-| [Platform boundaries](platform-boundaries.md) | Host wire, ALC, error hop; MRTR is plumbing ([0027](../../decisions/0027-mcp-product-surface.md)) |
+| [Platform boundaries](platform-boundaries.md) | Layer ownership, toolset loading, error hop; no MRTR ([0027](../../decisions/0027-mcp-product-surface.md)) |
 | [Daemon](daemon.md) | Architecture, lifecycle, auth, control pipe API |
 | [Transport](transport.md) | Stdio mode, Gateway WebSocket, dual pipe protocols |
 | [Tools](tools.md) | Fixed daemon surface, Catalogs, in-host primitives |
@@ -129,9 +129,9 @@ Policy: [0031](../../decisions/0031-daemon-json-source-gen.md) — source-gen JS
 - `tests/DevTools.Mcp.Engine.Tests` — `code_mode`, task selection, task log filter, catalog id/resolver.
 - `tests/DevTools.Mcp.Catalog.Tests` — store, parsers, toolset isolation, host pipe harness.
 - `tests/DevTools.Mcp.Adapter.Tests` — SDK host pipe integration (name retained).
-- `tests/DevTools.Mcp.Server.Tests` / `Client.Tests` / `Core.Tests` — daemon dynamic tools and contracts (reference `DevTools.Daemon` + Catalog).
+- `tests/DevTools.Mcp.Server.Tests` / `Client.Tests` / `Core.Tests` — engine tool list, host sessions, and catalog contracts.
 - `tests/DevTools.Execution.Mcp.Tests` — `McpConnectTracker`, `McpCallFilter`, connect metrics.
-- Live-host smoke: `docs/agents/mcp-integration-test.md`.
+- Live-host smoke: `.agents/skills/mcp-live-test/SKILL.md`.
 
 ## Related
 

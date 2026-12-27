@@ -18,7 +18,7 @@ project host tools/resources into `tools/list` / `resources/list`.
 
 | Tool | Assembly | Backing store | Purpose |
 |------|----------|---------------|---------|
-| `code_mode` | `DevTools.Daemon` | in-memory catalog, then the host pipe | JavaScript async function body on Jint. `search` ranks the catalog. `invoke` and `read` call the host. The model receives only the return value. Limits live in `CodeModeLimits`. |
+| `code_mode` | `DevTools.Mcp.Engine` | in-memory catalog, then the host pipe | JavaScript async function body on Jint. `search` ranks the catalog. `invoke` and `read` call the host. The model receives only the return value. Limits live in `CodeModeLimits`. |
 
 `AddMcp` registers the infrastructure tools, `code_mode`, and the prompts as DI singletons. `McpEngine.ServeAsync` builds one `McpServerOptions` from them for stdio and the tunnel.
 
@@ -220,7 +220,7 @@ count-only queries that do not hydrate elements. `ElementMulticategoryFilter` + 
 is reserved for cases that need element data, not count-only snapshots.
 
 There is **no TTL cache** on this resource: counts must reflect live document state after
-mutations. Latency targets are validated via `docs/agents/mcp-integration-test.md`
+mutations. Latency targets are validated via `.agents/skills/mcp-live-test/SKILL.md`
 (3× sequential read on Snowdon Towers; warm `durationMs` &lt; 500).
 
 Implementation: `source/DevTools.Mcp.Revit/Resources/RevitModelContext.cs`.
@@ -235,7 +235,7 @@ See [daemon.md](daemon.md) (`Logging:File` → `%APPDATA%/RevitDevTool/logs/`).
 
 | Area | Path |
 |------|------|
-| Daemon infra + dynamic tools + prompts | `source/DevTools.Mcp.Engine/` |
+| Engine tools + prompts | `source/DevTools.Mcp.Engine/` |
 | Daemon file logging | `source/DevTools.Daemon.Core/Logging/FileLogging.cs` |
 | Call-log payload helpers | `source/DevTools.Mcp.Catalog/Hosting/McpLogPayload.cs` |
 | Shared MCP hosting (Tasks, filters, idle GC) | `source/DevTools.Mcp.Engine/Hosting/McpEngine.cs`, `InFlightCalls.cs`, `DevTools.Mcp.Catalog/Hosting/McpLogFilters.cs` |

@@ -1,60 +1,75 @@
-# Agent Instructions
+# RevitDevTool
 
-Entry point for agents working in this repo. Behavior lives in code and
-`docs/product/`, structure in `docs/architecture/`, and proof in the build skill
-and `docs/agents/`. Read only the layer the task needs.
+A .NET dev-tool platform for CAD/BIM applications. Add-ins inside Revit 2022–2027 and
+the AutoCAD family run C#, F#, and Python, stream logs, and host tests. Outside the
+host, `DevTools.Mcp` (stdio) and `DevTools.Daemon` (tray and gateway) let AI clients
+call a live host, and NuGet and pytest packages run test suites inside it.
 
-## Start here
+- Shared platform: `source/DevTools.*`. Hosts: `source/RevitDevTool/`, `source/AcadDevTool/`.
+- pytest client: `source/RevitDevTool.PyTest/`, its own pixi workspace.
+- Solution: `RevitDevTool.slnx`. Packaging and CI logic: `build/` (C#).
 
-| Intent | Go to |
-|--------|-------|
-| What should the product do? | `docs/product/<domain>.md` |
-| How is it wired? | `docs/ARCHITECTURE.md`, then `docs/architecture/<Module>/` |
-| Which digest or skill fits this task? | `docs/agents/index.md` |
-| How to prove work | `.agents/skills/build/SKILL.md` |
-| Known test gaps and expected Skips | `docs/agents/test-matrix.md` (Current gaps) |
-| Multi-session or risky work | `docs/WORKFLOW.md`, then `docs/plans/active/` |
-| Lasting policy | `docs/decisions/` |
+## Traps
 
-## Common problems
+- Building a host project deploys it to `%AppData%` and fails while that host year runs.
+  To compile only, pass `-p:DeployAddin=false -p:ILRepackable=false`.
+- `scripts/build-host.ps1 -Year <year>` closes every running host of that year before it deploys.
+- Start hosts with the MCP tool `launch_host`; it answers the add-in security dialog. A host
+  started directly waits on that dialog.
+- Shared code compiles for net48, net8, and net10, and uses no Revit or AutoCAD API types.
+- A wire contract (`BridgeMessage`, pytest, test pipe, MCP pipe names) has two sides. Change both together.
+- Tests run on Microsoft Testing Platform: `dotnet run --project tests/<proj>/<proj>.csproj -- --filter ClassName`.
+  VSTest filter expressions match nothing. Run one testhost per project at a time.
+- Many Skips and low coverage numbers are expected. Read the Current gaps section of
+  `docs/agents/test-matrix.md` before chasing one.
+- A second checkout inside the repo folder breaks `build/`. Keep worktrees outside it.
+- `docs/docs/` is the public website. The rest of `docs/` is engineering documentation.
 
-| Problem | Go to |
-|---------|-------|
-| Unsure where code belongs (shared `DevTools.*` or a host project) | `docs/agents/host-boundaries.md` |
-| Build fails, or unsure what to run | `.agents/skills/build/SKILL.md` |
-| A test Skips, or coverage looks low | `docs/agents/test-matrix.md`, before adding tests |
-| Live MCP behavior | `docs/agents/mcp-integration-test.md` |
-| Host or Daemon logs (`crash_*` when the add-in failed to load) | `docs/agents/verification.md#diagnostic-logs` |
-| Host pytest and control pipe | `docs/agents/mcp-pytest-bridge.md` |
-| Revit API and execute in a live host | `.agents/skills/revit-developer/SKILL.md` |
-| MTP host tests | `.agents/skills/revit-test/SKILL.md`, `docs/agents/host-testing.md` |
-| pytest host tests | `.agents/skills/revit-pytest/SKILL.md` |
-| Platform, IPC, or packaging edit | `.agents/skills/platform-change/SKILL.md` |
-| Code shape limits, a known-list line, or the AOT gate | `docs/agents/code-rules.md` |
-| Formatting and lint | `docs/agents/formatting-linting.md` |
-| CI workflow edit or a failed CI run | `.agents/skills/ci-change/SKILL.md`, `docs/agents/ci.md` |
+## Authority
+
+Do these without asking:
+
+- Edit code, build, test, and deploy.
+- Open, close, and restart the host of the year you are working on.
+- Edit sample models, then roll the edits back.
+- Decide the easy calls. Say in the report what you chose.
+
+Ask first:
+
+- Commit, push, merge, or release.
+- Add a line to a known list (`*.known.txt`).
+- Close a host of another year. It may hold someone's unsaved work.
+- Change product behavior that no document or request decides.
+
+A question, review, or diagnosis gets an answer. It does not authorize a fix.
+
+## When a task is done
+
+- The requested outcome exists, and a command that exercises it has passed. The `build`
+  skill says which proof fits which change. A diff alone is not proof.
+- `pwsh -File scripts/format-lint.ps1` ran once after the last `.cs` or `.xaml` edit.
+- The one documentation layer that owns a changed fact is updated. Other layers link to it.
+- The report separates what was verified from what was not run, and names each blocker.
+
+Work that spans sessions, or that nobody could resume safely from the diff, gets one plan in
+`docs/plans/active/` from `docs/templates/exec-plan.md`. Keep its progress current.
+
+## Where to look
+
+Skills in `.agents/skills/<name>/SKILL.md` hold procedures. Documents hold facts.
+
+| Need | Go to |
+|------|-------|
+| Compile, test, deploy, pack | `build` skill |
+| Check MCP against a live host | `mcp-live-test` skill |
+| Write or run Revit API code | `revit-developer` skill |
+| Host tests in NUnit, TUnit, MSTest / in pytest | `revit-test` / `revit-pytest` skill |
+| Change CI, or debug a red run | `ci-change` skill |
+| What the product does | `docs/product/` |
+| How a module is wired | `docs/ARCHITECTURE.md` |
+| A lasting choice and its reason | `docs/decisions/` |
+| Shared or host project; rules for platform edits | `docs/agents/host-boundaries.md` |
+| Test coverage and known gaps | `docs/agents/test-matrix.md` |
+| Code limits and known lists | `docs/agents/code-rules.md` |
+| Host and Daemon logs, startup crashes | `docs/agents/verification.md` |
 | Release a product | `docs/agents/release.md` |
-
-## Verify before done
-
-1. After `.cs`, `.csproj`, or `.xaml` edits, compile the touched projects with the build skill.
-2. After a contract or dispatch change, add or run a focused test
-   (`dotnet run --project tests/<proj>/<proj>.csproj`).
-3. After a Daemon or host MCP change, also run the `mcp-integration-test.md` checklist when a host is available.
-4. Once the task's edits are finished, run `pwsh -File scripts/format-lint.ps1` one time. It formats the changed `.cs` and `.xaml` files and lists what it cannot fix.
-5. Report the command and its pass or fail. If blocked, name what is missing (host PID, pixi, file lock).
-
-A diff alone is not proof.
-
-## Repo anchors
-
-- Solution: `RevitDevTool.slnx` (no root `.sln`).
-- Shared platform: `source/DevTools.*`. Revit host: `source/RevitDevTool/`. AutoCAD host: `source/AcadDevTool/`.
-- Scripts: `scripts/`. Samples: `samples/`.
-- pytest client: `source/RevitDevTool.PyTest/`, its own pixi workspace (`pixi run lint`, `test`, `build`, `live`).
-
-## Doc update rule
-
-When observable behavior or boundaries change, update the one matching layer
-(`docs/product/`, `docs/architecture/<Module>/`, `docs/agents/`, or
-`docs/decisions/`) and link from the others.

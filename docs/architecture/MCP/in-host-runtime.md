@@ -79,7 +79,7 @@ Host prompts are not registered; guidance lives in daemon fixed prompts.
 | Tool call (.NET toolset, ALC) | `DotnetSource` + `ResultBridge.ToHostCallToolResult` | — |
 | Resource read | SDK resource handlers on collections | Python resource binding |
 
-See [Platform boundaries](platform-boundaries.md) for ALC and MRTR detail.
+See [Platform boundaries](platform-boundaries.md) for toolset loading and input requests.
 
 ## Parser Library
 

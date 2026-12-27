@@ -26,7 +26,7 @@ changed `.cs` and `.xaml` files ([formatting-linting.md](../../../docs/agents/fo
 |------------|---------------|
 | Shared `DevTools.*` or tests (multi-TFM) | `dotnet build <csproj> -c Debug` |
 | `RevitDevTool` / `DevTools.Mcp.Revit` | `dotnet build source/RevitDevTool/RevitDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
-| `AcadDevTool` / `DevTools.Mcp.Acad` | `dotnet build source/AcadDevTool/AcadDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
+| `AcadDevTool` / `DevTools.Mcp.Acad` | `dotnet build source/AcadDevTool/ACadDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
 | `build/` packaging | `-c Release` on the affected project |
 | Code sensitive to the host year | Repeat with `-c Debug.Autodesk.2022` (net48) and `.2027` (net10) |
 
@@ -65,6 +65,11 @@ such as `FullyQualifiedName~` match nothing.
 |---------|---------|
 | In-repo `tests/*.Tests.csproj` | `dotnet run --project tests/<proj>/<proj>.csproj`, optionally `-- --filter ClassName`. Coverage: [test-matrix.md](../../../docs/agents/test-matrix.md#line-coverage) |
 | Product samples (`samples/DevTools.*.SampleTests`) | `dotnet run --project samples/…/<proj>.csproj [-c <Config>] [-- --filter MethodName]`. Host test projects run one after another |
+| Execution tests | `tests/DevTools.Execution.<Scope>.Tests` with scope CSharp, FSharp, Python, IronPython, Pytest, Mcp, or Services |
+| MCP tests | `tests/DevTools.Mcp.<Module>.Tests` with module Core, Catalog, Adapter (host pipe), Client (host sessions), Server, or Engine. Build the sample toolsets first, or parser tests Skip |
+| Python parser (this repo) | `scripts/test-pyserver.ps1` |
+| TestAdapter consumer surface (net48, net8, net10) | `scripts/test-adapter-matrix.ps1` after `pack nettest` |
+| Frontend sample `samples/PythonDemo/revit_dashboard_ui/` | `pnpm check` |
 | `samples/ricaun.NUnit.SampleTests` | Third-party VSTest comparison, not a verify path |
 
 ```powershell
@@ -96,6 +101,7 @@ stop every Revit process: other running versions may hold someone's work.
 | Velopack `RevitDevTool-Setup.exe`, nupkg, `releases.*.json` in `output/daemon` | `dotnet run --project build -- pack daemon` |
 | TestAdapter NuGet in `output/nettest` | `dotnet run --project build -- pack nettest` |
 | Compile and host-free tests of one product, as CI runs them | `dotnet run --project build -- ci <daemon\|addin\|nettest\|pytest>` |
+| A release, without publishing | `dotnet run --project build -- release <product> --dry-run` ([release.md](../../../docs/agents/release.md)) |
 | One add-in host version, or only the add-in tests, as one CI job runs them | `dotnet run --project build -- compile addin --host-version 2026` / `test addin` |
 
 `dotnet run --project build` with no target prints the targets and products (ADR 0059 §10).
@@ -109,7 +115,7 @@ restores the newest pack. Consumer-side proof (restore from that nupkg and
 
 - Compile green on touched projects: enough for shared and platform refactors.
 - Add a focused test when contracts, dispatch, parsers, or the MSBuild surface changed.
-- Add the live checklist in `docs/agents/mcp-integration-test.md` when the Daemon or host wire or tool surface changed.
+- Add the `mcp-live-test` skill when the Daemon or host wire or tool surface changed.
 
 A headless Skip listed in `docs/agents/test-matrix.md` is not a regression. When
 a live host is unavailable, name the step you skipped.
@@ -123,10 +129,10 @@ a live host is unavailable, name the step you skipped.
 | MSB3027, file locked | The target host year is running, or a second testhost holds `tests/*/bin` | Host: `scripts/build-host.ps1 -HostApp Revit -Year 2025`. Testhost: wait for the running one |
 | `build/` fails with `'Solutions' does not contain a definition for 'RevitDevTool'` | A second checkout nested under the repo root (a git worktree or a copied repo) gives Sourcy two of every solution and project | Keep worktrees outside the repo folder; `git worktree list`, then `git worktree remove` the nested one |
 | Deploy did not update the DLL | Built with the compile-only props | `scripts/build-host.ps1 -HostApp Revit -Year 2025` |
-| MCP client lists 0 tools | Bad Daemon `outputSchema` or stale bundle | Republish the Daemon and reload MCP (`mcp-integration-test.md`) |
+| MCP client lists 0 tools | Bad Daemon `outputSchema` or stale bundle | Republish the Daemon and reload MCP (`mcp-live-test` skill) |
 | Host starts but add-in missing, no pipe | Startup threw before FileLogProcessor | `%APPDATA%\RevitDevTool\{Year}\Logs\crash_*`, then `docs/agents/verification.md` |
 | Parser or MCP test fails on a missing DLL | Sample toolset not built | `dotnet build samples/McpToolsetDemo -c Debug.Autodesk.2025` |
 | Parser test cannot find the pixi env | `%APPDATA%\RevitDevTool\pixi-env` absent | `scripts/test-pyserver.ps1` or `pixi install` at repo root |
 | Unit test fails with a UI or thread hint | Host code assumed a dispatcher | The headless path runs inline (`HostUiHelper.RunOnMainThread`); see `test-matrix.md` |
 
-All host years and TFMs: `docs/agents/build-matrix.md`. More commands: `docs/agents/verification.md`.
+All host years and TFMs: `docs/agents/build-matrix.md`.

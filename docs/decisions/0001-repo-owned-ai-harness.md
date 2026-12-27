@@ -14,7 +14,7 @@ tool-specific rule adapters that drift apart.
 ## Decision
 
 - `AGENTS.md` is the entry contract and router.
-- `docs/agents/` contains deterministic agent digests.
+- `docs/agents/` contains reference pages for agents.
 - `.agents/skills/` holds domain workflows; compile/deploy proof via `build` skill.
 - Tool-specific files should be thin adapters that point back to the repo-owned
   harness.

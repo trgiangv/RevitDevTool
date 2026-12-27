@@ -25,5 +25,5 @@ may include Tekla, Bentley, or other .NET-capable platforms.
 ## Related
 
 - Architecture index: [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md)
-- Agent verify commands: [`docs/agents/verification.md`](../agents/verification.md)
+- Build and test commands: the `build` skill in `.agents/skills/build/SKILL.md`
 - Build matrix: [`docs/agents/build-matrix.md`](../agents/build-matrix.md)

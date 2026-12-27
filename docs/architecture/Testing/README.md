@@ -24,8 +24,7 @@ Last updated: 2026-10-01
 | In-host `testing/*` handler + generation store + first-party NUnit/TUnit/MSTest providers | `source/DevTools.Testing.Host/` (`MarshaledTestRequestHandler` → `TestingRequestHandler`) |
 | Runtime folder resolve + generation file classify | `source/DevTools.Testing.Host/Loading/` |
 | NUnit closure / filter / generation policy | `source/DevTools.Testing.Host/NUnit/` |
-| TUnit generation / ALC provider | `source/DevTools.Testing.Host/TUnit/` |
-| MSTest generation / ALC provider (4.5.3 + MTP 2.5.3) | `source/DevTools.Testing.Host/MSTest/` |
+| Provider registration for the three engines, TUnit and MSTest included | `source/DevTools.Testing.Host/TestingHostingExtensions.cs`, `FrameworkProvider.cs` |
 | Published MTP adapter, sibling builder hooks | `source/DevTools.TestAdapter/` |
 | Local NUnit `ExploreTests` + `NUnitTestRunMapper` | `source/DevTools.NUnit.MTP/` |
 | In-host NUnit engine | `source/DevTools.NUnit.Runtime/` |

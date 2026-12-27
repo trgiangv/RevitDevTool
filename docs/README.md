@@ -26,7 +26,7 @@ vp run start
 vp run build
 ```
 
-`vp run build` writes the generated site to `docs/build/`. Do not edit that
+`vp run build` writes the generated site to `build/` in this folder. Do not edit that
 generated directory. The public Markdown is intentionally separate from the
 engineering source-of-truth below; link to product and architecture documents
 when deeper detail is needed.
@@ -41,11 +41,10 @@ Site URL: https://trgiangv.github.io/RevitDevTool/
 
 Start here when locating repository truth. Retrieve only what the task needs.
 
-## Harness Core
+## Engineering documentation
 
 | Path | Role |
 |------|------|
-| [WORKFLOW.md](WORKFLOW.md) | Request shape, judgment, validation, completion |
 | [product/](product/README.md) | Current product behavior contracts |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Structural index → `architecture/` |
 | [plans/](plans/README.md) | Durable multi-session working memory |
@@ -57,16 +56,15 @@ Start here when locating repository truth. Retrieve only what the task needs.
 | Path | Role |
 |------|------|
 | [architecture/](ARCHITECTURE.md) | Deep module design (Execution, MCP, PyTest, Testing, Logging, Visualization, …) |
-| [agents/](agents/index.md) | Agent task router and operational digests |
+| [agents/](agents/) | Reference pages for agents: build matrix, test gaps, host boundaries, code rules |
 | [static/](static/) | Icon and installer assets (not behavioral truth) |
 
 ## Quick Links
 
 | I want to… | Read |
 |------------|------|
-| Choose how to work on a request | [WORKFLOW.md](WORKFLOW.md) |
 | Know current platform behavior | [product/overview.md](product/overview.md) |
-| Route an agent task | [agents/index.md](agents/index.md) |
+| Route an agent task | [AGENTS.md](../AGENTS.md) |
 | Understand a module deeply | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Resume complex work | [plans/active/](plans/active/) |
 | Inherit a lasting choice | [decisions/](decisions/README.md) |
@@ -76,7 +74,7 @@ Start here when locating repository truth. Retrieve only what the task needs.
 
 - Behavior change → `product/<domain>.md`
 - Module structure / design change → `architecture/<Module>/`
-- Agent workflow / verify traps → `agents/`
+- Fact an agent looks up → `agents/`; procedure → a skill in `.agents/skills/`
 - Lasting policy → `decisions/`
 - Multi-session work → `plans/active/`
 - Bounded fix with no contract change → code + proof only
