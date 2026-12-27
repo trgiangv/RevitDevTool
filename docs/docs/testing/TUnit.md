@@ -2,8 +2,8 @@
 
 Run TUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** TUnit. Use `1.95.7` or later; an older version does not load
-- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0`
+- **Framework:** TUnit. Use `1.95.10` or later; an older version stops the build
+- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) `0.5.0`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); only the framework and attributes differ
 
 :::info Prerequisites
@@ -23,8 +23,8 @@ Set `TestingFramework` to `tunit` and reference the adapter and TUnit:
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
-  <PackageReference Include="TUnit" Version="1.95.7" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
+  <PackageReference Include="TUnit" Version="1.95.10" />
   <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
 </ItemGroup>
 ```

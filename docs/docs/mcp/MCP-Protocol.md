@@ -34,7 +34,7 @@ The normal user-facing flow is: connect the client, list running hosts, then wri
 <SequenceFlow
   participants={[
     { id: 'client', title: 'AI client', subtitle: 'Cursor, Claude, Copilot, Codex' },
-    { id: 'server', title: 'MCP server', subtitle: 'DevTools.Daemon' },
+    { id: 'server', title: 'MCP server', subtitle: 'DevTools.Mcp' },
     { id: 'host', title: 'Revit / AutoCAD', subtitle: 'RevitDevTool' },
   ]}
   steps={[
@@ -68,7 +68,7 @@ The MCP service exposes a small, fixed tool list:
 | Tool | Purpose |
 | --- | --- |
 | `list_hosts` | Show running Revit and AutoCAD-family hosts and whether each is connected |
-| `launch_host` | Start a supported host instance |
+| `launch_host` | Start a supported host, and open a model in it when you give `filePath`. It returns when the model is open |
 | `read_file_info` | Read metadata and a safe summary for a local file |
 | `code_mode` | Run a short JavaScript program that searches, describes, invokes, and reads host capabilities |
 
@@ -82,13 +82,32 @@ The list does not change when you register toolsets. Host and toolset capabiliti
 | --- | --- |
 | `execute_csharp_code` | Run C# code in the host context |
 | `execute_python_code` | Run Python code in the host context |
-| `open_document` | Open a document in the host: a file, in Plant 3D also the `Project.xml` of a project, or in Revit also `RSN://server/model.rvt` or `cloud://{region}/{projectGuid}/{modelGuid}` for Autodesk Docs; in Revit, `worksets` limits which user worksets open |
+| `run_command` | Run a command of your compiled `.dll` or a script of your folder, and add it to the Command Execution tree of the panel. `add` on a path that is already there reads it again |
+| `add_tools` | Add, reload, remove, or list your own MCP toolsets |
+| `open_document` | Open a model or drawing in the host; see [Open models and drawings](#open-models-and-drawings) |
 | `find_cloud_model` | Revit: find Autodesk Docs cloud models by project and model name, with the account signed in to Revit, and get the path and worksets for `open_document` |
-| `close_document` | Close the active document in the host; `save` defaults to false |
+| `close_document` | Close the active document in the host and return the path that opens it again. Unsaved changes are discarded unless `save` is true |
 | `navigate_history` | Move backward or forward through supported model changes |
 | `view_screenshot` | Capture the current host view for visual inspection |
 
 Specialized capabilities and registered toolsets are preferred over the code-execution fallbacks. Pass `readOnly: true` to `code_mode` to block any capability that is not marked read-only. The exact entries depend on which host is running and which toolsets are registered.
+
+## Open models and drawings
+
+`open_document`, and `launch_host` with `filePath`, take these paths:
+
+| Host | Path | Good to know |
+| --- | --- | --- |
+| Revit | A local or network file | |
+| Revit | `RSN://server/model.rvt` | A Revit Server model |
+| Revit | `cloud://{region}/{projectGuid}/{modelGuid}` | A cloud model in Autodesk Docs. `find_cloud_model` returns this path; sign in to Revit first. For `launch_host`, also give `hostApp` and `versionNumber` |
+| AutoCAD family | A `.dwg`, `.dxf`, or `.dwt` file | `readOnly` opens it read-only. The reply names xrefs whose file is missing |
+| Civil 3D 2024 and later | A drawing | The reply also names the data shortcut project, and data references whose source is missing or newer |
+| Plant 3D 2024 and later | The `Project.xml` of a project | Makes the project current and lists its drawings. Drawings of a cloud project open read-only. For `launch_host`, also give `hostApp` |
+
+In Revit, `worksets` opens only the user worksets that you name. Revit dialogs that would block the call, such as unresolved references, are answered without saving or overwriting, and the host log names each one.
+
+Cloud models, Revit Server models, and Plant 3D projects need the add-in `4.0.0-beta.11` or later. To open them with `launch_host`, you also need the Daemon `4.0.0-beta.10` or later.
 
 ## Default resources
 
@@ -111,7 +130,7 @@ The server ships agent skills. A client that supports the MCP Skills extension l
 | `autocad-automation` | The same for AutoCAD, Civil 3D, and Plant 3D |
 | `addin-development` | Run, test, and debug your own add-ins, scripts, and toolsets, and read logs after a crash |
 
-There is nothing to install, and the skills update with the server. Clients without skill support still get full tool descriptions.
+The skills need the Daemon `4.0.0-beta.10` or later. There is nothing else to install, and they update with the server. Clients without skill support still get full tool descriptions.
 
 ## .NET and Python toolsets
 

@@ -69,6 +69,16 @@ Check:
 
 **MCP client config** should follow the installation instructions for your client and point to the RevitDevTool MCP server.
 
+## A Command Does Not Show in the Tree
+
+Check:
+
+- The search box of the panel is empty
+- After a build that adds a command, right-click the DLL, choose **Remove Selected**, and load it again
+- The DLL is built for this host and year, and the host log has no `No commands found in assembly` line for it
+- The script is not in a skipped folder, such as `build`, `bin`, `dist`, or `docs`
+- With several hosts open, you look at the one that the AI client used; `list_hosts` shows the process ids
+
 ## MCP Server Logs
 
 The stdio MCP server writes to:

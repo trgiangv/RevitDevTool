@@ -38,7 +38,7 @@ The 4 installer does not remove a 3.x install. Do it first, so the old Daemon an
 2. Open the Daemon window and go to the **Updates** tab.
 3. Check **Include pre-releases** while 4 is in beta.
 4. Check each host and version you use, then choose **Update**. Each row installs the add-in for that host and version.
-5. Start the host. The panel title shows the installed version, for example `DevTools 4.0.0-beta.10`.
+5. Start the host. The panel title shows the installed version, for example `DevTools 4.0.0-beta.11`.
 
 See [Installation](/docs/getting-started/installation) for the ribbon buttons and a first script.
 
@@ -103,10 +103,10 @@ The full list is in [MCP Protocol](/docs/mcp/MCP-Protocol).
 
 ### .NET tests (new)
 
-- Add the `RevitDevTool.TestAdapter` package, `0.4.0` or later, and pin NUnit, TUnit, or MSTest yourself. The add-in
+- Add the `RevitDevTool.TestAdapter` package, `0.5.0` or later, and pin NUnit, TUnit, or MSTest yourself. The add-in
   ships no test framework.
 - The adapter needs the add-in `4.0.0-beta.10` or later and the .NET 10 runtime on the machine that runs the tests. Run them with `dotnet run --project <proj>`.
-- If a project already uses an adapter from `0.0.1` to `0.3.0` with a 4 beta, move it to `0.4.0` and add the
+- If a project already uses an adapter from `0.0.1` to `0.3.0` with a 4 beta, move it to `0.5.0` and add the
   framework package it runs.
 - Start with [Testing Overview](/docs/testing/Testing-Overview).
 

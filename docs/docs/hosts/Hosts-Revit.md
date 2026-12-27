@@ -19,6 +19,7 @@ Revit is the primary RevitDevTool host and supports every capability, including 
   - [pytest](/docs/testing/pytest) checks that need Revit context
 - **Connect AI clients**
   - Expose tools through [MCP .NET](/docs/mcp/MCP-CSharp) or [MCP Python](/docs/mcp/MCP-Python); clients reach them through the `code_mode` tool
+  - [Open local, Revit Server, and cloud models](/docs/mcp/MCP-Protocol#open-models-and-drawings)
 - **Work faster in Revit**
   - Search and run ribbon commands
   - Find elements by ID

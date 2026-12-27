@@ -15,7 +15,7 @@ that framework.
   <HostVersion>2026</HostVersion>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
   <PackageReference Include="NUnit" Version="5.0.0" />
 </ItemGroup>
 ```

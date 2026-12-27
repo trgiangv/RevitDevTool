@@ -33,3 +33,6 @@ Things RevitDevTool does not do, or does only under certain conditions, and what
 | Limitation | What to do |
 | --- | --- |
 | The server finds only hosts that have loaded RevitDevTool. If the add-in crashes at startup, no MCP pipe exists | Check the `crash_*` logs in [Troubleshooting](/docs/getting-started/Troubleshooting) |
+| Cloud models open only with the Autodesk account that is signed in to Revit | Sign in to Revit first |
+| Drawings of a Plant 3D cloud project open read-only, and Plant 3D projects need 2024 or later | To edit such a drawing, open it in Project Manager |
+| Civil 3D data references are reported, not synchronized | Synchronize them in Toolspace |

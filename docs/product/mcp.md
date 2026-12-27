@@ -46,6 +46,13 @@ In-host MCP runtime is shared across registered hosts.
   required entry pattern. From `code_mode`, source is passed as one JavaScript string. Search and invocation locators
   remain inside the Daemon; neither `search_dynamic` nor `invoke_dynamic` is
   an external MCP tool.
+- `open_document` opens a model and makes it active. Revit takes a file, `RSN://`, or `cloud://`, and `worksets` limits
+  the user worksets that open; `find_cloud_model` finds the `cloud://` path with the account signed in to Revit. AutoCAD
+  takes a drawing and `readOnly`. Plant 3D 2024 and later also takes a `Project.xml`. `close_document` discards changes
+  unless `save` is true. Both return the path that opens the document again. Details per host:
+  [tools](../architecture/MCP/tools.md#built-in-tools-ibuiltinmcptool).
+- A Revit dialog that opens during a tool call is answered so that nothing is saved, overwritten, or created as a
+  central model, and the host log names it ([execution guard](../architecture/Execution/execution-guard.md)).
 - `run_command(action?, path?, entry?)` drives the Command Execution tree, the
   same tree and saved paths as the panel ([0056](../decisions/0056-mcp-run-command.md),
   [0057](../decisions/0057-command-execution-shared-by-panel-and-mcp.md)).

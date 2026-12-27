@@ -3,7 +3,7 @@
 All notable changes to `RevitDevTool.TestAdapter` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.5.0]
 
 ### Added
 
@@ -19,6 +19,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A cancelled run ends as aborted, not as an error, and a TUnit test that was still running is reported as cancelled.
 - A host that the test run started no longer keeps the caller's output open. `dotnet run | tee` and CI steps end with the test run, not when the host closes.
 - A net8 test project can use a package without a net8 build, such as Microsoft Testing Platform 3. The build repairs init setter calls in the test output that would throw `MissingMethodException`; `FixInitSetters=false` turns it off.
+
+### Upgrade
+
+- Raise `TUnit` to 1.95.10 or later. Version 0.4.0 of the adapter was built against 1.95.7.
 
 ## [0.4.0]
 

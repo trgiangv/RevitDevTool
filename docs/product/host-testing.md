@@ -74,6 +74,11 @@ the lowest one that loads.
   enough.
 - NUnit is one copy per host process. To run another NUnit version, restart the
   host.
+- MSTest 5 works in net10 and .NET Framework test projects. It has no net8 build,
+  so a net8 project that references it stops the build.
+- In a net8 test project the build repairs init setter calls in the test output that
+  would throw `MissingMethodException` ([architecture](../architecture/Testing/README.md)).
+  `FixInitSetters=false` turns it off.
 
 Each mismatch ends in one sentence, before tests run or as soon as a bind fails.
 The stop does not affect later runs in the same host. `<Host>` is the product
@@ -158,6 +163,8 @@ amended by [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md)
 
 ## Run
 
+- Test bodies, setup and cleanup methods, and test class constructors run on the host
+  API thread, in NUnit, TUnit, and MSTest.
 - Host launch/reuse only after execution request (`testing/hello`, `testing/run`).
   Cancel closes the runner's pipe, which stops the run in the host. Cancel or launch timeout kills only a host this run spawned
   (not a reused instance). Visual Studio Stop Debugging during that wait cancels

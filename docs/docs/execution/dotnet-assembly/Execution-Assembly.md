@@ -13,17 +13,23 @@ In Revit, assembly execution is centered around Revit command contracts such as 
 Typical workflow:
 
 1. Build a command assembly.
-2. Add its folder to RevitDevTool settings.
-3. Let the command tree discover the assembly.
-4. Run the command from the panel or command browser.
+2. Choose **Load .NET Assembly** in the panel and select the `.dll`.
+3. Pick the command in the tree and run it.
+4. Build again and run: each run loads the newest build of the DLL.
 
 ```mermaid
 flowchart LR
     Edit[Edit code] --> Build[Build assembly]
-    Build --> Watch[RevitDevTool detects the change]:::accent
-    Watch --> Run[Run the command in the host]:::ok
+    Build --> Load[RevitDevTool loads the new build]:::accent
+    Load --> Run[Run the command in the host]:::ok
     Run --> Edit
 ```
+
+:::tip A new command does not show in the tree
+After a build that adds a command, right-click the DLL, choose **Remove Selected**, and load it again. The tree keeps the DLL while a build replaces it. If the file is gone for more than 10 seconds, the DLL leaves the tree and you load it again.
+:::
+
+An AI client runs the same commands with [`run_command`](/docs/mcp/MCP-Protocol#host-capabilities), and the DLL shows in your tree.
 
 ## Debugging
 
@@ -46,7 +52,7 @@ For shared attach guidance (including C# and F# scripts), see [Attach Debugger](
 
 ## Example
 
-Build the command as a class library for your Autodesk year, then add the output folder in RevitDevTool settings.
+Build the command as a class library for your Autodesk year, then load the `.dll` in the panel.
 
 ### Revit
 

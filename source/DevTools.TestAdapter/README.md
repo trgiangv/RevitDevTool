@@ -18,6 +18,13 @@ run stops with one sentence that names the version found and the version below.
 | `TUnit` | 1.95.10 |
 | `MSTest` (`MSTest.Sdk` / `MSTest.TestFramework`) | 4.5.3 |
 
+MSTest 5 has no net8 build: use it in net10 and .NET Framework projects, and
+MSTest 4 in net8 projects.
+
+Test bodies, setup, and cleanup run on the host API thread. In a net8 project, the
+build repairs init setter calls in the test output that would throw
+`MissingMethodException`; `<FixInitSetters>false</FixInitSetters>` turns it off.
+
 All three work with every host below. Set `HostName` and `HostVersion` to
 the version you run. Include a compile-only host API package (discovery
 needs it). Do not copy host API DLLs next to the test output.
@@ -46,7 +53,7 @@ NUnit is one copy per host process. To run another NUnit version, restart the ho
   <LaunchTimeout>180</LaunchTimeout>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
   <PackageReference Include="NUnit" Version="5.0.0" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
@@ -67,7 +74,7 @@ Reference the `TUnit` package, not only `TUnit.Core`.
   <TestingFramework>tunit</TestingFramework>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
   <PackageReference Include="TUnit" Version="1.95.10" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
@@ -95,7 +102,7 @@ Set the SDK version either on the `Sdk` attribute or in `global.json`
     <TestingFramework>mstest</TestingFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
+    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
     <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
       IncludeAssets="build; compile" PrivateAssets="All" />
   </ItemGroup>

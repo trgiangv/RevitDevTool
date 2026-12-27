@@ -2,8 +2,8 @@
 
 Run MSTest tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** MSTest (`MSTest.Sdk`). Use `4.5.3` or later; an older version does not load
-- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0`
+- **Framework:** MSTest (`MSTest.Sdk`). Use `4.5.3` or later; an older version stops the build
+- **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) `0.5.0`
 - **Microsoft.Testing.Platform:** `2.5.3`
 - **Lifecycle:** the same as [NUnit](/docs/testing/NUnit); the project SDK and attributes differ
 
@@ -20,7 +20,7 @@ Use `Sdk="MSTest.Sdk"` so the MSTest runner is on:
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.4.0" />
+    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
     <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
   </ItemGroup>
 </Project>
@@ -43,6 +43,7 @@ Pin `MSTest.Sdk` on the `Sdk` attribute, or in `global.json`:
 
 :::warning Keep the packages exact
 - Use MSTest `4.5.3` or later. If a newer version changed a member the runtime uses, the run stops with one sentence that names the version found.
+- MSTest 5 works on net10 and net48. It has no net8 build, so use MSTest 4 for Revit and AutoCAD 2025–2026.
 - Do not add `NUnit3TestAdapter`, `Microsoft.Testing.Extensions.VSTestBridge` or a `.runsettings` file.
 - Do not set `<RuntimeIdentifier>` on net8 or net10.
 - On net48, set `win-x64` only when the SDK needs it for an x64 executable.

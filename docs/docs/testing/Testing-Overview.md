@@ -18,7 +18,7 @@ The package versions on these pages are the ones that work with the latest Revit
 
 | Stack | Framework | Package | Entry doc |
 | --- | --- | --- | --- |
-| **.NET** | NUnit `5.0.0` (default), TUnit `1.95.7`, or MSTest `4.5.3` | NuGet: [RevitDevTool.TestAdapter](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) `0.4.0` | [NUnit](/docs/testing/NUnit) · [TUnit](/docs/testing/TUnit) · [MSTest](/docs/testing/MSTest) |
+| **.NET** | NUnit `5.0.0` (default), TUnit `1.95.10`, or MSTest `4.5.3` | NuGet: [RevitDevTool.TestAdapter](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) `0.5.0` | [NUnit](/docs/testing/NUnit) · [TUnit](/docs/testing/TUnit) · [MSTest](/docs/testing/MSTest) |
 | **CPython** | pytest | PyPI: [revitdevtool_pytest 0.6.2](https://pypi.org/project/revitdevtool-pytest/0.6.2/) | [pytest](/docs/testing/pytest) |
 | **IronPython** | unittest (`TestCase`) | Name files `test_*_ipy.py`; pytest discovers them as IronPython tests | [unittest](/docs/testing/unittest) |
 
@@ -52,10 +52,11 @@ The package versions on these pages are the ones that work with the latest Revit
 
 **For .NET tests**
 
-- Add the [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.4.0) package. It runs NUnit, TUnit and MSTest inside the host through Microsoft Testing Platform `2.5.3`.
+- Add the [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) package. It runs NUnit, TUnit and MSTest inside the host through Microsoft Testing Platform `2.5.3`.
 - It needs the RevitDevTool add-in `4.0.0-beta.10` or later and the .NET 10 runtime on the machine that runs the tests. The add-in ships no test framework.
 - NUnit is the default. Set `TestingFramework` to `tunit` or `mstest` to opt in.
-- Pin the framework package yourself; the adapter does not pull it. Use the version in the table above or later; an older one fails with `Could not load file or assembly`. If a newer release changes an API the adapter uses, the run stops with one sentence that names the version found.
+- Test bodies, setup, and cleanup run on the host API thread, so they can call the Revit or AutoCAD API directly.
+- Pin the framework package yourself; the adapter does not pull it. Use the version in the table above or later; an older one stops the build and names the version to update to. If a newer release changes an API the adapter uses, the run stops with one sentence that names the version found.
 
 ---
 
@@ -70,7 +71,7 @@ Every test run needs to know which host to use. The settings are the same for .N
 | Fresh host | `ForceLaunch` | `--force-launch` / `force_launch` | Start a new host instead of reusing a running one | `false` |
 | Launch timeout | `LaunchTimeout` | `--launch-timeout` / `launch_timeout` | Seconds to wait for the host to start | `180` for .NET, `120` for pytest |
 | Test timeout | `PerTestTimeout` | `--per-test-timeout` / `per_test_timeout` | .NET: seconds for the host to start the run, then the longest wait between two test events. pytest: seconds allowed per test | `60` |
-| Known host | not available | `--host-pipe` / `host_pipe` | Connect to a specific running host by pipe name | none |
+| Known host | `HostPid`, or `--pid` on the command line | `--host-pipe` / `host_pipe` | Run in one running host: .NET takes its process id, pytest its pipe name. A .NET run with a process id never launches a host | none |
 
 Use these values to pick the product:
 

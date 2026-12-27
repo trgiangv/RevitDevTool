@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [4.0.0-beta.10]
 
 ### Added
 
@@ -14,7 +14,7 @@
 - `launch_host` opens Revit and Plant 3D models after the host connects, and returns when the model is open. If the model
   does not open, the call returns an error and the host keeps running.
 - `launch_host` also takes a Revit `cloud://` path (with `hostApp` and `versionNumber`) and a Plant 3D `Project.xml` (with
-  `hostApp`). Both need an add-in later than `4.0.0-beta.10`.
+  `hostApp`). Both need the add-in `4.0.0-beta.11` or later.
 - A background update check shows each notice only once, and a patch or pre-release that it installs shows no card.
 - The Updates tab says `Updating` during an install, and the progress bar has its own row.
 

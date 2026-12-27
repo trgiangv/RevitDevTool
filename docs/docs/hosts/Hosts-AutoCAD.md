@@ -20,6 +20,11 @@ To test against a specific AutoCAD-based product, set the host name from the tab
   - [pytest](/docs/testing/pytest) checks that need AutoCAD context
 - **Connect AI clients**
   - Expose tools through [MCP .NET](/docs/mcp/MCP-CSharp) or [MCP Python](/docs/mcp/MCP-Python)
+  - [Open drawings](/docs/mcp/MCP-Protocol#open-models-and-drawings), and Plant 3D projects in 2024 and later
+
+:::info Each product keeps its own list
+AutoCAD, Civil 3D, Plant 3D, and the other products each keep their own script folders, assemblies, and toolsets. Theme and log settings are shared.
+:::
 
 :::info No geometry visualization
 [Geometry Visualization](/docs/logging/Visualization-Overview) works on Revit only.
@@ -43,6 +48,8 @@ db = doc.Database
 editor = doc.Editor
 editor.WriteMessage("RevitDevTool is connected to AutoCAD")
 ```
+
+When an AI client runs a command, it also gets the text that the command writes with `WriteMessage`.
 
 For database changes, use the normal AutoCAD transaction pattern. Scripts, MCP code and tests already run in the active drawing's command context, so the current drawing does not need `LockDocument()`. Use `LockDocument()` when changing a different drawing that is already open. Assigning the active document takes effect after the script returns.
 
@@ -72,6 +79,7 @@ host_version = "2026"
 ```
 
 Run the test suite with `uv run pytest -v`. .NET tests run under Microsoft Testing Platform; see the test framework pages above.
+
 ## Related
 
 - [Execution Overview](/docs/execution/Execution-Overview)
