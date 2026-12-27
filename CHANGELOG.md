@@ -43,6 +43,10 @@
 - An AutoCAD command method that has an overload with the same name runs. It failed with `AmbiguousMatchException`.
 - Command discovery no longer logs a skipped member on every scan for a base type it cannot resolve, and AutoCAD lists
   the commands of such a class.
+- `run_command` `add` reads a rebuilt DLL again, so its new commands show in the Command Execution tree.
+- The Command Execution tree keeps a DLL that cannot be read for a moment, such as during a build. It was removed, with its
+  saved path. A DLL added while the tree reloads also stays, and `C:/` and `C:\` paths no longer give two roots.
+- `run_command` says when a script is in a folder that is skipped, such as `build` or `docs`.
 - A test client that stops reading its pipe no longer stalls the other clients of the host.
 - Trace that one test writes while the console of another is forwarded is no longer lost.
 - On Revit and AutoCAD 2022 to 2024, a later run no longer fails with `MissingMethodException` when an earlier run left one

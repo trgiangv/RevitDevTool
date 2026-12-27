@@ -26,7 +26,7 @@ public sealed class RunCommandTool : IBuiltInMcpTool
 
         Actions:
         - run (default): adds path if needed, finds entry, and runs it like a panel click (fresh DLL load). If entry is missing it reloads path once, then fails without suggestions.
-        - add: load path into the tree.
+        - add: load path into the tree; a path that is already there is read again.
         - remove: drop the root at exactly path.
         - list: roots with their entries in the form run accepts; all roots, or the one holding path.
 
@@ -40,6 +40,7 @@ public sealed class RunCommandTool : IBuiltInMcpTool
         """;
 
     private const string EntryScriptPatterns = "*script.py, *_ipy_script.py, *script.fsx, *script.csx";
+    private const string SkippedFolders = "Folders such as build, bin, dist, and docs are skipped.";
 
     private readonly IExecutionOrchestrator _orchestrator;
 
@@ -98,14 +99,17 @@ public sealed class RunCommandTool : IBuiltInMcpTool
         var node = FindEntry(root, target);
         if (node is null)
         {
-            root = await _orchestrator.ReloadRootAsync(root, cancellationToken).ConfigureAwait(true);
-            node = root is null ? null : FindEntry(root, target);
+            var (reloaded, reloadError) = await ReloadAsync(root, cancellationToken).ConfigureAwait(true);
+            if (reloadError is not null)
+                return ToolHelpers.ErrorResult(reloadError);
+
+            node = reloaded is null ? null : FindEntry(reloaded, target);
         }
 
         if (node is null)
             return ToolHelpers.ErrorResult(target.Container == ContainerMode.Assembly
                 ? $"Entry '{entry}' is not an executable command in {path}"
-                : $"Entry '{entry}' in {path} is not an entry script ({EntryScriptPatterns}).");
+                : $"Entry '{entry}' in {path} is not in the tree. {SkippedFolders}");
 
         var stopwatch = Stopwatch.StartNew();
         var result = await _orchestrator.ExecuteAsync(node, cancellationToken).ConfigureAwait(true);
@@ -120,12 +124,18 @@ public sealed class RunCommandTool : IBuiltInMcpTool
             return ToolHelpers.ErrorResult(error);
 
         var existing = _orchestrator.FindRoot(path!);
-        var (root, loadError) = await EnsureRootAsync(path!, cancellationToken).ConfigureAwait(true);
+        var (root, loadError) = existing is null
+            ? await EnsureRootAsync(path!, cancellationToken).ConfigureAwait(true)
+            : await ReloadAsync(existing, cancellationToken).ConfigureAwait(true);
         if (root is null)
-            return ToolHelpers.ErrorResult(loadError!);
+            return ToolHelpers.ErrorResult(loadError ?? NothingToLoad(path!));
 
-        var status = existing is null ? "Added" : SamePath(existing.RootPath, path!) ? "AlreadyLoaded" : "CoveredByRoot";
-        return ToolHelpers.Result(new RootChange(status, ToRootInfo(root)));
+        if (existing is null || SamePath(root.RootPath, path!))
+            return ToolHelpers.Result(new RootChange(existing is null ? "Added" : "Reloaded", ToRootInfo(root)));
+
+        return Executables(root).Any(node => IsInside(node.ExecutablePath, path!))
+            ? ToolHelpers.Result(new RootChange("CoveredByRoot", ToRootInfo(root)))
+            : ToolHelpers.ErrorResult($"The root {root.RootPath} covers {path}, but has no entry script from it. {SkippedFolders}");
     }
 
     private CallToolResult Remove(string? path)
@@ -163,15 +173,30 @@ public sealed class RunCommandTool : IBuiltInMcpTool
         {
             await _orchestrator.LoadFromPathAsync(path, cancellationToken).ConfigureAwait(true);
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return (null, ex.Message);
+            return (null, $"Could not load {path}: {ex.Message}");
         }
 
-        return _orchestrator.FindRoot(path) is { } root
-            ? (root, null)
-            : (null, $"Nothing to load from {path}: no commands or entry scripts found.");
+        return _orchestrator.FindRoot(path) is { } root ? (root, null) : (null, NothingToLoad(path));
     }
+
+    private async Task<(ExecutionNodeRoot? Root, string? Error)> ReloadAsync(ExecutionNodeRoot root, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await _orchestrator.ReloadRootAsync(root, cancellationToken).ConfigureAwait(true), null);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return (null, $"Could not read {root.RootPath}, so the tree keeps its old entries: {ex.Message}");
+        }
+    }
+
+    private static string NothingToLoad(string path) =>
+        Directory.Exists(path)
+            ? $"Nothing to load from {path}: no entry scripts found ({EntryScriptPatterns}). {SkippedFolders}"
+            : $"Nothing to load from {path}: no commands found.";
 
     private static bool TryClassifyPath(string? path, out ContainerMode container, out string error)
     {
@@ -231,7 +256,7 @@ public sealed class RunCommandTool : IBuiltInMcpTool
         var root = Path.GetFullPath(path!).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         var scriptPath = Path.GetFullPath(Path.Combine(root, entry!));
 
-        if (!scriptPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        if (!IsInside(scriptPath, root))
         {
             error = $"Entry '{entry}' is not inside {path}";
             return false;
@@ -279,6 +304,11 @@ public sealed class RunCommandTool : IBuiltInMcpTool
                     ? node.ExecutablePath
                     : Path.GetRelativePath(root.RootPath, node.ExecutablePath))
                 .ToList());
+
+    private static bool IsInside(string file, string folder) =>
+        file.StartsWith(
+            Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
 
     private static bool SamePath(string left, string right) =>
         string.Equals(

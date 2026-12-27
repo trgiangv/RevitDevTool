@@ -34,12 +34,6 @@ public sealed class AcadCommandDiscovery(ILogger<AcadCommandDiscovery> logger) :
 
     public List<CommandItem> ParseCommands(string assemblyPath)
     {
-        if (!File.Exists(assemblyPath))
-        {
-            logger.ZLogError($"Assembly file not found: {assemblyPath}");
-            return [];
-        }
-
         var scan = new MetadataScan();
         var commands = ReadCommands(scan, assemblyPath);
 
@@ -49,21 +43,13 @@ public sealed class AcadCommandDiscovery(ILogger<AcadCommandDiscovery> logger) :
         return commands;
     }
 
-    private List<CommandItem> ReadCommands(MetadataScan scan, string assemblyPath)
+    private static List<CommandItem> ReadCommands(MetadataScan scan, string assemblyPath)
     {
-        try
-        {
-            using var session = MetadataAssemblySession.Create(assemblyPath, MetadataResolutionPaths.Collect(assemblyPath, ResolutionAnchors));
-            return scan.GetTypes(session.LoadEntryAssembly())
-                .Where(IsCandidateType)
-                .SelectMany(type => FindCommands(scan, type, assemblyPath))
-                .ToList();
-        }
-        catch (System.Exception ex)
-        {
-            logger.ZLogError($"Failed to parse commands from '{assemblyPath}': {ex.Message}");
-            return [];
-        }
+        using var session = MetadataAssemblySession.Create(assemblyPath, MetadataResolutionPaths.Collect(assemblyPath, ResolutionAnchors));
+        return scan.GetTypes(session.LoadEntryAssembly())
+            .Where(IsCandidateType)
+            .SelectMany(type => FindCommands(scan, type, assemblyPath))
+            .ToList();
     }
 
     private static IEnumerable<CommandItem> FindCommands(MetadataScan scan, Type type, string assemblyPath) =>

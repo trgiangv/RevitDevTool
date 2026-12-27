@@ -112,16 +112,4 @@ public sealed class TreeNodeOperationsTests
         Assert.IsFalse(result.Removed);
         Assert.IsNull(result.NextSelection);
     }
-
-    [TestMethod]
-    public void ReplaceRootSnapshot_ReplacesEntireTree()
-    {
-        var tree = new ObservableCollection<ExecutionNodeBase> { ExecutionTestHelpers.CreateScriptRoot(@"C:\old") };
-        var replacement = ExecutionTestHelpers.CreateScriptRoot(@"C:\new");
-
-        TreeNodeOperations.ReplaceRootSnapshot(tree, [replacement]);
-
-        Assert.HasCount(1, tree);
-        Assert.AreEqual(@"C:\new", ((ExecutionNodeRoot)tree[0]).RootPath);
-    }
 }

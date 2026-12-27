@@ -174,7 +174,7 @@ public sealed class FileWatcherService : IFileWatcherService
 
             if (File.Exists(path) || Directory.Exists(path))
             {
-                ScheduleDebouncedNotification(path, FileChangeType.Modified, FileWatcherScope.FileContent);
+                ScheduleDebouncedNotification(path, FileChangeType.Created, FileWatcherScope.FileContent);
                 return;
             }
 

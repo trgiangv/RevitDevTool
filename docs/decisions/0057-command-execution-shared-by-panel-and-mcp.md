@@ -28,8 +28,8 @@ the orchestrator would have had to copy that settings logic.
    is written through `ISettingsService.SaveSettings` at once, not at host
    shutdown, because the dev loop kills the host. Loading a root saves its
    path. Removing a root (directly, by cascade, by delete or rename on disk, by
-   a failed reload, or when a parent folder absorbs it) drops or moves its saved
-   path. `RootRemoved` is gone. Saved paths load once
+   a reload that finds nothing to run, or when a parent folder absorbs it) drops
+   or moves its saved path. A root that cannot be read stays, with its saved path. `RootRemoved` is gone. Saved paths load once
    (`LoadSavedPathsAsync` is idempotent), whichever of the panel or MCP asks
    first.
 2. **The orchestrator is UI-thread affine.** The panel calls it on the UI
@@ -44,7 +44,8 @@ the orchestrator would have had to copy that settings logic.
      a miss reloads that root once (a fresh build may add the command). It then
      runs the node with `ExecuteAsync`, the same call as a click: fresh DLL
      isolation per run, telemetry, progress, last executed.
-   - `add`: load `path` as a root. Reports `Added`, `AlreadyLoaded`, or
+   - `add`: load `path` as a root, or reload the root (amended 2026-12-27: a
+     rebuilt DLL showed its old entries). Reports `Added`, `Reloaded`, or
      `CoveredByRoot` with the root's entries.
    - `remove`: drop the root whose path is exactly `path`.
    - `list`: every root, or the root that holds `path`, with entries in the

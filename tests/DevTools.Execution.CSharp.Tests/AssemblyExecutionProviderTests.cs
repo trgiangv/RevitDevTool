@@ -45,7 +45,7 @@ public sealed class AssemblyExecutionProviderTests
     }
 
     [TestMethod]
-    public async Task DiscoverAsync_InvalidPath_ReturnsEmpty()
+    public async Task DiscoverAsync_MissingFile_Throws()
     {
         var provider = new AssemblyExecutionProvider(
             Mock.Of<ICommandDiscovery>(),
@@ -53,9 +53,7 @@ public sealed class AssemblyExecutionProviderTests
             Mock.Of<ICommandRunner>(),
             NullLogger<AssemblyExecutionProvider>.Instance);
 
-        var nodes = await provider.DiscoverAsync("missing.dll", TestContext.CancellationToken);
-
-        Assert.IsEmpty(nodes);
+        await Assert.ThrowsExactlyAsync<FileNotFoundException>(() => provider.DiscoverAsync("missing.dll", TestContext.CancellationToken));
     }
 
     [TestMethod]

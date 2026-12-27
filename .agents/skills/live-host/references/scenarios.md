@@ -239,7 +239,7 @@ and pass the absolute path of `samples/CSharpDemo/bin/Debug.Autodesk.<Year>/CSha
 4. {action: "remove", path: "<...>\CSharpDemo.dll"}
    Expected: Removed; the root leaves the panel and is not reloaded after a host restart
 5. {action: "add", path: "<folder with hello_ipy_script.py>"} twice
-   Expected: Added, then AlreadyLoaded; then {path: <folder>, entry: "hello_ipy_script.py"} Succeeded
+   Expected: Added, then Reloaded; then {path: <folder>, entry: "hello_ipy_script.py"} Succeeded
 6. Create later_ipy_script.py in that folder, then run it without add
    Expected: Succeeded (file watcher or reload-on-miss picks it up)
 ```

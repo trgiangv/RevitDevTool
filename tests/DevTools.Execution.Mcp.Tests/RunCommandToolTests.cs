@@ -324,7 +324,7 @@ public sealed class RunCommandToolTests
     }
 
     [TestMethod]
-    public async Task Add_NewAndRepeatedPath_ReportsAddedThenAlreadyLoaded()
+    public async Task Add_NewAndRepeatedPath_ReportsAddedThenReloaded()
     {
         var path = await CreateDllAsync(Entry);
 
@@ -337,7 +337,7 @@ public sealed class RunCommandToolTests
         Assert.AreEqual("assembly", root.GetProperty("kind").GetString());
         Assert.AreEqual(Entry, root.GetProperty("entries")[0].GetString());
         using var secondDocument = JsonDocument.Parse(Text(second));
-        Assert.AreEqual("AlreadyLoaded", secondDocument.RootElement.GetProperty("status").GetString());
+        Assert.AreEqual("Reloaded", secondDocument.RootElement.GetProperty("status").GetString());
         Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
         VerifyNothingRan();
     }
@@ -352,6 +352,127 @@ public sealed class RunCommandToolTests
         Assert.IsTrue(result.IsError);
         Assert.Contains("Nothing to load", Text(result));
         Assert.IsEmpty(_config.ScriptFolderPaths);
+    }
+
+    [TestMethod]
+    public async Task Add_RebuiltDll_ShowsNewEntry()
+    {
+        var path = await CreateDllAsync("My.Ns.Other");
+        await InvokeToolAsync(new { action = "add", path });
+        await CreateDllAsync("My.Ns.Other", Entry);
+
+        var result = await InvokeToolAsync(new { action = "add", path });
+
+        using var document = JsonDocument.Parse(Text(result));
+        Assert.AreEqual("Reloaded", document.RootElement.GetProperty("status").GetString());
+        Assert.AreEqual(2, document.RootElement.GetProperty("root").GetProperty("entries").GetArrayLength());
+    }
+
+    [TestMethod]
+    [DataRow("add")]
+    [DataRow("run")]
+    public async Task Unreadable_dll_keeps_its_root(string action)
+    {
+        var path = await CreateDllAsync(Entry);
+        await InvokeToolAsync(new { action = "add", path });
+        _discovery.Setup(d => d.ParseCommands(path)).Throws(new IOException("file in use"));
+
+        var result = await InvokeToolAsync(new { action, path, entry = "My.Ns.New" });
+
+        Assert.IsTrue(result.IsError);
+        Assert.Contains("file in use", Text(result));
+        Assert.HasCount(1, _orchestrator.TreeRoot);
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
+    }
+
+    [TestMethod]
+    public async Task Dll_missing_during_reload_keeps_its_root()
+    {
+        var path = await CreateDllAsync(Entry);
+        await InvokeToolAsync(new { action = "add", path });
+        File.Delete(path);
+
+        await _orchestrator.ReloadAsync(TestContext.CancellationToken);
+
+        Assert.HasCount(1, _orchestrator.TreeRoot);
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
+    }
+
+    [TestMethod]
+    public async Task Unreadable_saved_dll_stays_saved()
+    {
+        var path = await CreateDllAsync(Entry);
+        _config.DotnetAssemblyPaths.Add(path);
+        _discovery.Setup(d => d.ParseCommands(path)).Throws(new IOException("file in use"));
+
+        await InvokeToolAsync(new { action = "list" });
+
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
+    }
+
+    [TestMethod]
+    public async Task Forward_slashes_name_the_same_root()
+    {
+        var path = await CreateDllAsync(Entry);
+        _runner.Setup(r => r.RunCommand(It.IsAny<CommandItem>())).Returns(ExecutionResult.Succeeded("done", 1));
+
+        await InvokeToolAsync(new { action = "add", path = path.Replace('\\', '/') });
+        await InvokeToolAsync(new { path, entry = Entry });
+
+        Assert.AreEqual(path, _orchestrator.TreeRoot.OfType<ExecutionNodeRoot>().Single().RootPath);
+        Assert.AreSequenceEqual(new[] { path }, _config.DotnetAssemblyPaths);
+    }
+
+    [TestMethod]
+    public async Task Root_added_during_reload_stays()
+    {
+        var slow = await CreateFileAsync("Slow.dll");
+        _discovery.Setup(d => d.ParseCommands(slow)).Returns([new CommandItem(slow, "My.Ns.Slow")]);
+        await InvokeToolAsync(new { action = "add", path = slow });
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _discovery.Setup(d => d.ParseCommands(slow)).Returns(() =>
+        {
+            reading.Set();
+            release.Wait(TestContext.CancellationToken);
+            return [new CommandItem(slow, "My.Ns.Slow")];
+        });
+
+        var reload = _orchestrator.ReloadAsync(TestContext.CancellationToken);
+        reading.Wait(TestContext.CancellationToken);
+        var added = await CreateDllAsync(Entry);
+        await InvokeToolAsync(new { action = "add", path = added });
+        release.Set();
+        await reload;
+
+        Assert.AreSequenceEqual(new[] { slow, added }, _orchestrator.TreeRoot.OfType<ExecutionNodeRoot>().Select(root => root.RootPath));
+    }
+
+    [TestMethod]
+    [DataRow("add")]
+    [DataRow("run")]
+    public async Task Skipped_folder_is_named(string action)
+    {
+        await CreateFileAsync("main_script.py");
+        await CreateFileAsync("build/tool_script.py");
+        await InvokeToolAsync(new { action = "add", path = _directory });
+
+        var result = await InvokeToolAsync(new { action, path = Path.Combine(_directory, "build"), entry = "tool_script.py" });
+
+        Assert.IsTrue(result.IsError);
+        Assert.Contains("are skipped", Text(result));
+        VerifyNothingRan();
+    }
+
+    [TestMethod]
+    public async Task Add_FolderWithOnlySkippedScripts_ReturnsError()
+    {
+        await CreateFileAsync("build/tool_script.py");
+
+        var result = await InvokeToolAsync(new { action = "add", path = _directory });
+
+        Assert.IsTrue(result.IsError);
+        Assert.IsEmpty(_orchestrator.TreeRoot);
     }
 
     [TestMethod]

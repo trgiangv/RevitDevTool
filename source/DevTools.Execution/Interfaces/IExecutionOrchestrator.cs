@@ -23,7 +23,7 @@ public interface IExecutionOrchestrator
     event EventHandler<ExecutionProgressEventArgs>? ExecutionProgressChanged;
 
     /// <summary>
-    /// Load the saved paths once. Paths that no longer load are dropped from the settings.
+    /// Load the saved paths once. A path that is gone or has nothing to run is dropped from the settings.
     /// Later calls return without loading again.
     /// </summary>
     Task LoadSavedPathsAsync(CancellationToken cancellationToken = default);
@@ -40,12 +40,13 @@ public interface IExecutionOrchestrator
     ExecutionNodeRoot? FindRoot(string path);
 
     /// <summary>
-    /// Reload every root.
+    /// Reload every root. A root that cannot be read stays as it is.
     /// </summary>
     Task ReloadAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Reload one root from disk. Returns the root now in the tree, or null when it no longer loads.
+    /// Reload one root from disk. Returns the root now in the tree, or null when it has nothing left to run.
+    /// Throws when it cannot be read, and the tree keeps the old root.
     /// </summary>
     Task<ExecutionNodeRoot?> ReloadRootAsync(ExecutionNodeRoot root, CancellationToken cancellationToken = default);
 

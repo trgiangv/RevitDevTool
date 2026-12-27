@@ -114,7 +114,7 @@ public partial class CommandViewModel : ObservableObject, IBusyViewModel
             Title = "Select Assembly DLL"
         };
         if (dialog.ShowDialog() != true) return;
-        await this.WhileBusy("Loading assembly...", () => _orchestrator.LoadFromPathAsync(dialog.FileName));
+        await LoadFromPathAsync(dialog.FileName);
     }
 
     [RelayCommand]
@@ -122,15 +122,20 @@ public partial class CommandViewModel : ObservableObject, IBusyViewModel
     {
         var selectedFolder = AppUtils.SelectFolder("Select Scripts Folder");
         if (string.IsNullOrEmpty(selectedFolder)) return;
-        await this.WhileBusy("Loading scripts...", () => _orchestrator.LoadFromPathAsync(selectedFolder));
+        await LoadFromPathAsync(selectedFolder);
     }
 
     private async Task LoadFromPathAsync(string path)
     {
-        if (File.Exists(path) && path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            await this.WhileBusy("Loading assembly...", () => _orchestrator.LoadFromPathAsync(path));
-        else if (Directory.Exists(path))
-            await this.WhileBusy("Loading scripts...", () => _orchestrator.LoadFromPathAsync(path));
+        try
+        {
+            var message = Directory.Exists(path) ? "Loading scripts..." : "Loading assembly...";
+            await this.WhileBusy(message, () => _orchestrator.LoadFromPathAsync(path));
+        }
+        catch (Exception ex)
+        {
+            _logger.ZLogError($"Failed to load '{path}': {ex.Message}");
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanExecute))]

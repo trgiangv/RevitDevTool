@@ -61,7 +61,9 @@ In-host MCP runtime is shared across registered hosts.
     executed" when the run starts, whether it then succeeds or fails. It returns status, message, exception, and elapsed time, with
     the same `[RUNTIME ERROR]` / `[ROLLBACK]` tags as `execute_csharp_code`;
     command output goes to the log.
-  - `add` loads `path` (`Added`, `AlreadyLoaded`, or `CoveredByRoot`), `remove`
+  - `add` loads `path`, or reads it again when it is already a root (`Added`,
+    `Reloaded`, or `CoveredByRoot`). A path that cannot be read returns the
+    reason, and its root and saved path stay. `remove`
     drops the root at exactly `path`, `list` returns roots with entries in the
     form `run` accepts (all roots, or the one holding `path`).
   - The tool is destructive. A command that opens a dialog, a window, or a pick

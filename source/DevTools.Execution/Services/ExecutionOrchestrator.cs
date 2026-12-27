@@ -68,7 +68,9 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             }
             catch (Exception ex)
             {
-                _logger.ZLogError($"{ex.Message}");
+                _logger.ZLogError($"Failed to load path '{path}': {ex.Message}");
+                if (File.Exists(path) || Directory.Exists(path))
+                    continue;
             }
 
             if (FindRoot(path) is null)
@@ -81,6 +83,7 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("Path must not be empty.", nameof(path));
 
+        path = NormalizePath(path);
         var existing = FindRoot(path);
         if (existing is not null)
         {
@@ -132,35 +135,18 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             if (_treeRoot.Count == 0)
                 return;
 
-            var state = _stateManager.CaptureState(_treeRoot);
-            var previousExecutableIds = TreeNodeOperations.CollectExecutableIdSet(_treeRoot);
-            var currentRoots = _treeRoot.OfType<ExecutionNodeRoot>().ToList();
-            var reloadedRoots = new List<ExecutionNodeRoot>(currentRoots.Count);
-
-            foreach (var currentRoot in currentRoots)
+            foreach (var root in _treeRoot.OfType<ExecutionNodeRoot>().ToList())
             {
-                var result = await DiscoverRootAsync(currentRoot, cancellationToken).ConfigureAwait(true);
-
-                if (result.RootNode != null)
+                try
                 {
-                    reloadedRoots.Add(result.RootNode);
-                    continue;
+                    await ReloadRootCoreAsync(root, cancellationToken).ConfigureAwait(true);
                 }
-
-                if (result.KeepExistingRoot)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    reloadedRoots.Add(currentRoot);
-                }
-                else
-                {
-                    _fileWatcher.Unwatch(currentRoot.RootPath);
-                    ForgetPath(currentRoot.RootPath);
+                    _logger.ZLogError($"Failed to reload path '{root.RootPath}': {ex.Message}");
                 }
             }
 
-            TreeNodeOperations.ReplaceRootSnapshot(_treeRoot, reloadedRoots);
-            _stateManager.RestoreState(_treeRoot, state, autoExpandNew: false);
-            TreeNodeOperations.PromoteLatestNewExecutable(_treeRoot, previousExecutableIds);
             TreeChanged?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -255,7 +241,7 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
     {
         var config = _settingsService.ExecutionConfig;
         var list = container == ContainerMode.Assembly ? config.DotnetAssemblyPaths : config.ScriptFolderPaths;
-        if (list.Contains(path, StringComparer.OrdinalIgnoreCase))
+        if (list.Any(saved => AreSamePath(saved, path)))
             return;
 
         list.Add(path);
@@ -265,8 +251,8 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
     private void ForgetPath(string path)
     {
         var config = _settingsService.ExecutionConfig;
-        var removed = config.DotnetAssemblyPaths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase))
-                      + config.ScriptFolderPaths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        var removed = config.DotnetAssemblyPaths.RemoveAll(p => AreSamePath(p, path))
+                      + config.ScriptFolderPaths.RemoveAll(p => AreSamePath(p, path));
         if (removed > 0)
             PersistPaths();
     }
@@ -306,28 +292,11 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
     private static string GetProviderKind(ExecutionNodeBase node) =>
         node is ExecutionNode executable ? executable.ExecutionMode.ToString() : "unknown";
 
-    private async Task<ReloadRootResult> DiscoverRootAsync(ExecutionNodeRoot currentExecutionNodeRoot, CancellationToken cancellationToken)
+    private async Task<ExecutionNodeRoot?> DiscoverRootAsync(ExecutionNodeRoot root, CancellationToken cancellationToken)
     {
-        try
-        {
-            var provider = _serviceProvider.GetKeyedService<IExecutionProvider>(currentExecutionNodeRoot.ContainerMode);
-            if (provider == null)
-            {
-                _logger.ZLogWarning($"No keyed provider found for container mode '{currentExecutionNodeRoot.ContainerMode}'");
-                return ReloadRootResult.KeepCurrent();
-            }
-
-            var nodes = await provider.DiscoverAsync(currentExecutionNodeRoot.RootPath, cancellationToken).ConfigureAwait(true);
-            var discoveredRoot = nodes.OfType<ExecutionNodeRoot>().FirstOrDefault();
-            return discoveredRoot != null
-                ? ReloadRootResult.UseDiscovered(discoveredRoot)
-                : ReloadRootResult.RemoveCurrent();
-        }
-        catch (Exception ex)
-        {
-            _logger.ZLogError($"Failed to reload path '{currentExecutionNodeRoot.RootPath}': {ex.Message}");
-            return ReloadRootResult.KeepCurrent();
-        }
+        var provider = _serviceProvider.GetRequiredKeyedService<IExecutionProvider>(root.ContainerMode);
+        var nodes = await provider.DiscoverAsync(root.RootPath, cancellationToken).ConfigureAwait(true);
+        return nodes.OfType<ExecutionNodeRoot>().FirstOrDefault();
     }
 
     private void OnFileChanged(object? sender, FileChangedEventArgs e)
@@ -343,7 +312,7 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             }
             catch (Exception ex)
             {
-                _logger.ZLogError($"Error reloading after file change: {ex.Message}");
+                _logger.ZLogWarning($"Could not reload after a file change: {ex.Message}");
             }
         });
     }
@@ -413,7 +382,10 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             return true;
         }
 
-        if (provider.ValidatePath(newPath))
+        if (!provider.ValidatePath(newPath))
+            return true;
+
+        try
         {
             var discoveredNodes = await provider.DiscoverAsync(newPath).ConfigureAwait(true);
             var incomingNodes = discoveredNodes as ExecutionNodeBase[] ?? discoveredNodes.ToArray();
@@ -421,6 +393,10 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             _fileWatcher.Watch(newPath, provider.GetWatchPatterns());
             if (incomingNodes.OfType<ExecutionNodeRoot>().Any())
                 RememberPath(newPath, renamedRoot.ContainerMode);
+        }
+        catch (Exception ex)
+        {
+            _logger.ZLogError($"Failed to load renamed path '{newPath}': {ex.Message}");
         }
 
         return true;
@@ -439,8 +415,8 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
         var state = _stateManager.CaptureState(_treeRoot);
         var previousExecutableIds = TreeNodeOperations.CollectExecutableIdSet(_treeRoot);
 
-        var result = await DiscoverRootAsync(root, cancellationToken).ConfigureAwait(true);
-        if (!ApplyRootReloadResult(root, result))
+        var discovered = await DiscoverRootAsync(root, cancellationToken).ConfigureAwait(true);
+        if (!ReplaceRoot(root, discovered))
             return false;
 
         _stateManager.RestoreState(_treeRoot, state, autoExpandNew: false);
@@ -448,24 +424,21 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
         return true;
     }
 
-    private bool ApplyRootReloadResult(ExecutionNodeRoot currentExecutionNodeRoot, ReloadRootResult result)
+    private bool ReplaceRoot(ExecutionNodeRoot current, ExecutionNodeRoot? discovered)
     {
-        if (result.RootNode == null && result.KeepExistingRoot)
-            return false;
-
-        var rootIndex = _treeRoot.IndexOf(currentExecutionNodeRoot);
+        var rootIndex = _treeRoot.IndexOf(current);
         if (rootIndex < 0)
             return false;
 
-        if (result.RootNode != null)
+        if (discovered != null)
         {
-            _treeRoot[rootIndex] = result.RootNode;
+            _treeRoot[rootIndex] = discovered;
             return true;
         }
 
-        _fileWatcher.Unwatch(currentExecutionNodeRoot.RootPath);
+        _fileWatcher.Unwatch(current.RootPath);
         _treeRoot.RemoveAt(rootIndex);
-        ForgetPath(currentExecutionNodeRoot.RootPath);
+        ForgetPath(current.RootPath);
         return true;
     }
 
@@ -492,26 +465,14 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
 
     private static bool IsPathUnderRoot(string path, string rootPath)
     {
-        var normalizedPath = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var normalizedRoot = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-        return normalizedPath.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)
-               || normalizedPath.StartsWith($"{normalizedRoot}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-               || normalizedPath.StartsWith($"{normalizedRoot}{Path.AltDirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+        var root = NormalizePath(rootPath).TrimEnd(Path.DirectorySeparatorChar);
+        return AreSamePath(path, rootPath)
+               || NormalizePath(path).StartsWith($"{root}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool AreSamePath(string left, string right)
-    {
-        return string.Equals(
-            Path.TrimEndingDirectorySeparator(left),
-            Path.TrimEndingDirectorySeparator(right),
-            StringComparison.OrdinalIgnoreCase);
-    }
+    private static bool AreSamePath(string left, string right) =>
+        string.Equals(NormalizePath(left), NormalizePath(right), StringComparison.OrdinalIgnoreCase);
 
-    private readonly record struct ReloadRootResult(ExecutionNodeRoot? RootNode, bool KeepExistingRoot)
-    {
-        public static ReloadRootResult UseDiscovered(ExecutionNodeRoot executionNodeRoot) => new(executionNodeRoot, false);
-        public static ReloadRootResult KeepCurrent() => new(null, true);
-        public static ReloadRootResult RemoveCurrent() => new(null, false);
-    }
+    private static string NormalizePath(string path) =>
+        string.IsNullOrWhiteSpace(path) ? string.Empty : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 }

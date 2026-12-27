@@ -20,15 +20,6 @@ internal static class TreeNodeOperations
         }
     }
 
-    public static void ReplaceRootSnapshot(ObservableCollection<ExecutionNodeBase> treeRoot, IReadOnlyCollection<ExecutionNodeRoot> roots)
-    {
-        treeRoot.Clear();
-        foreach (var root in roots)
-        {
-            treeRoot.Add(root);
-        }
-    }
-
     public static HashSet<string> CollectExecutableIdSet(IEnumerable<ExecutionNodeBase> nodes)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);

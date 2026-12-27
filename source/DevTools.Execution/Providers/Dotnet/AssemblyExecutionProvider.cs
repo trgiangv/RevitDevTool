@@ -26,11 +26,9 @@ public sealed class AssemblyExecutionProvider(
     {
         return Task.Run(() =>
         {
-            if (!File.Exists(path) || !path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                logger.ZLogWarning($"Invalid assembly path: {path}");
-                return [];
-            }
+            if (!File.Exists(path))
+                throw new FileNotFoundException($"Assembly file not found: {path}", path);
+
             var addinItems = commandDiscovery.ParseCommands(path);
 
             if (addinItems.Count == 0)

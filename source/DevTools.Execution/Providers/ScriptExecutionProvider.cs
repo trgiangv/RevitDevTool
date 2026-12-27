@@ -40,7 +40,11 @@ public sealed class ScriptExecutionProvider(
             }
 
             var rootNode = BuildFolderTree(path, path);
-            return rootNode is not null ? [rootNode] : [];
+            if (rootNode is not null)
+                return [rootNode];
+
+            logger.ZLogWarning($"No entry script (*script.py, *script.fsx, or *script.csx) to run in: {path}");
+            return [];
         }, cancellationToken);
     }
 
@@ -50,30 +54,11 @@ public sealed class ScriptExecutionProvider(
 
     private ExecutionNodeBase? BuildFolderTree(string rootPath, string currentPath)
     {
-        if (ShouldSkipRootFolder(rootPath, currentPath))
-            return null;
-
         var folderNode = CreateFolderNode(rootPath, currentPath);
         PopulateScripts(folderNode, currentPath, rootPath);
         PopulateSubFolders(folderNode, rootPath, currentPath);
 
-        var isRoot = currentPath.Equals(rootPath, StringComparison.OrdinalIgnoreCase);
-        if (!isRoot && folderNode.Children.Count == 0)
-            return null;
-
-        return folderNode;
-    }
-
-    private bool ShouldSkipRootFolder(string rootPath, string currentPath)
-    {
-        if (!currentPath.Equals(rootPath, StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        if (HasAnyEntryScript(rootPath))
-            return false;
-
-        logger.ZLogWarning($"No valid entry script found (*script.py, *script.fsx, or *script.csx) in: {rootPath}");
-        return true;
+        return folderNode.Children.Count == 0 ? null : folderNode;
     }
 
     private static ExecutionNodeBase CreateFolderNode(string rootPath, string currentPath)
@@ -168,8 +153,4 @@ public sealed class ScriptExecutionProvider(
 
     private static bool IsSkippedScriptSubfolder(string folderName) =>
         !string.IsNullOrWhiteSpace(folderName) && SkippedScriptSubfolderNames.Contains(folderName);
-
-    private static bool HasAnyEntryScript(string rootPath) =>
-        WatchPatterns.Any(pattern =>
-            Directory.GetFiles(rootPath, pattern, SearchOption.AllDirectories).Length != 0);
 }
