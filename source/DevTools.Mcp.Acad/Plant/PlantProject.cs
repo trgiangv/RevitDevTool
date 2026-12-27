@@ -40,6 +40,29 @@ internal static class PlantProject
         Current() is { } project
         && string.Equals(Folder((string)project.ProjectFolderPath), Folder(Path.GetDirectoryName(projectFile)!), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The drawing file object of the current project, or null when the project does not list the path.</summary>
+    public static object? FindDrawing(string path)
+    {
+        foreach (var part in Current()!.ProjectParts)
+        {
+            foreach (var drawing in part.GetPnPDrawingFiles())
+            {
+                if (string.Equals((string)part.GetLocalResolvedFilePath(drawing), path, StringComparison.OrdinalIgnoreCase))
+                    return drawing;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The cloud service of the current project, with the interface that its members are read through.</summary>
+    public static (Type Type, object Server) DocumentServer()
+    {
+        object project = Current()!;
+        var service = project.GetType().GetProperty("DocumentService") ?? throw new MissingMemberException("PlantProject", "DocumentService");
+        return (service.PropertyType, service.GetValue(project)!);
+    }
+
     private static string Folder(string path) => Path.GetFullPath(path).TrimEnd('\\');
 
     private static Dictionary<string, List<string>> Drawings(Func<string, bool> include)
@@ -77,13 +100,15 @@ internal static class PlantProject
         return _current();
     }
 
-    private static T Bind<T>(string assembly, string type, string method, params Type[] parameters) where T : Delegate
-    {
-        var owner = AppDomain.CurrentDomain.GetAssemblies()
+    public static Type Type(string assembly, string type) =>
+        AppDomain.CurrentDomain.GetAssemblies()
             .FirstOrDefault(loaded => string.Equals(loaded.GetName().Name, assembly, StringComparison.OrdinalIgnoreCase))
             ?.GetType(type)
-            ?? throw new InvalidOperationException($"Plant 3D has not loaded {type}.");
-        var member = owner.GetMethod(method, parameters) ?? throw new MissingMethodException(type, method);
+        ?? throw new InvalidOperationException($"Plant 3D has not loaded {type}.");
+
+    private static T Bind<T>(string assembly, string type, string method, params Type[] parameters) where T : Delegate
+    {
+        var member = Type(assembly, type).GetMethod(method, parameters) ?? throw new MissingMethodException(type, method);
         return member.CreateDelegate<T>();
     }
 }

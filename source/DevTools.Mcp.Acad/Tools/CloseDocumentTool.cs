@@ -45,16 +45,8 @@ public sealed class CloseDocumentTool : IBuiltInMcpTool
         [Description("Save changes before closing. Default false discards them.")] bool save = false,
         CancellationToken cancellationToken = default)
     {
-        var closed = new TaskCompletionSource<DocumentOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await _hostContext.ExecuteAsync(() => { AcApp.Idle += CloseWhenIdle; }, cancellationToken).ConfigureAwait(false);
-        var result = await closed.Task.ConfigureAwait(false);
+        var result = await _hostContext.ExecuteWhenIdleAsync(() => Close(save), cancellationToken).ConfigureAwait(false);
         return result.Success ? ToolHelpers.Result(result) : ToolHelpers.ErrorResult(result);
-
-        void CloseWhenIdle(object? sender, EventArgs e)
-        {
-            AcApp.Idle -= CloseWhenIdle;
-            closed.TrySetResult(Close(save));
-        }
     }
 
     private static DocumentOperationResult Close(bool save)
