@@ -118,6 +118,10 @@ The scenarios use a short form: `code_mode: invoke(...)` means one
 Run mutating calls on one host one at a time. A document round trip is `open_document`, then
 `close_document`; `save` defaults to false and discards the changes.
 
+Before you close an AutoCAD-family host that you started, call `close_document` for each open
+drawing, `Drawing1.dwg` included. A host that closes with a changed drawing open waits on the
+save dialog.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

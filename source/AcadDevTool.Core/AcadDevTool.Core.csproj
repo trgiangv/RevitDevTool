@@ -4,9 +4,17 @@
         <UseAutoCad>true</UseAutoCad>
     </PropertyGroup>
 
-    <!-- Compile-only: the host supplies these assemblies, and only Plant 3D has them.
+    <!-- Compile-only: the host supplies these assemblies, and only Civil 3D or Plant 3D has them.
          Take the first release of the year: .NET 8 and later do not load an assembly older than the one compiled against. -->
+    <PropertyGroup>
+        <Civil3DPackageVersion Condition="'$(AutoCadVersion)' == '2024'">13.6.342</Civil3DPackageVersion>
+        <Civil3DPackageVersion Condition="'$(AutoCadVersion)' == '2025'">13.7.145</Civil3DPackageVersion>
+        <Civil3DPackageVersion Condition="'$(AutoCadVersion)' == '2026'">13.8.280</Civil3DPackageVersion>
+        <Civil3DPackageVersion Condition="'$(AutoCadVersion)' == '2027'">13.9.628</Civil3DPackageVersion>
+    </PropertyGroup>
+
     <ItemGroup>
+        <PackageReference Include="Civil3D.NET" VersionOverride="$(Civil3DPackageVersion)" IncludeAssets="compile" PrivateAssets="all" Condition="'$(Civil3DPackageVersion)' != ''" />
         <!-- No package has Plant 3D 2024. The 2023 one fits: .NET Framework does not compare the versions of unsigned assemblies. -->
         <PackageReference Include="Plant3D2023-2025.SDK" VersionOverride="2023.0.0" IncludeAssets="compile" PrivateAssets="all" Condition="'$(AutoCadVersion)' == '2024'" />
         <PackageReference Include="Plant3D2023-2025.SDK" VersionOverride="2025.0.0" IncludeAssets="compile" PrivateAssets="all" Condition="'$(AutoCadVersion)' == '2025'" />

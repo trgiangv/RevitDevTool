@@ -1,4 +1,5 @@
 using AcadDevTool.Core;
+using AcadDevTool.Core.Civil3D;
 using AcadDevTool.Core.Plant3D;
 using Autodesk.AutoCAD.ApplicationServices;
 using DevTools.Execution.Abstractions;
@@ -40,6 +41,15 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
         A drawing of a cloud project opens only with readOnly true, and only while its project is the current one. Its latest version is downloaded first, with xrefs that are not on this computer, so a path from notOnDisk works too. To edit it, the user opens it in Project Manager, which checks it out; after that, this tool can make it active.
         A project made by an older version of Plant 3D is refused: the user migrates it in Project Manager.
         """;
+
+    public const string CivilToolDescription =
+        ToolDescription +
+        """
+
+
+        The message also names the Civil 3D data shortcut project of the drawing, and its data references (surfaces, alignments, and others taken from another drawing) whose source is missing or newer. Do not trust the geometry of those references.
+        This tool does not synchronize references or change the working folder: the user does that in Toolspace.
+        """;
 #else
     public const string PlantToolDescription =
         ToolDescription +
@@ -48,22 +58,26 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
 
         This tool opens Plant 3D projects only in Plant 3D 2024 and later. Here the user opens the project, and the drawings of a cloud project, in Project Manager.
         """;
+
+    public const string CivilToolDescription = ToolDescription;
 #endif
 
     private readonly IHostContextExecutor _hostContext;
     private readonly bool _isPlant;
+    private readonly bool _isCivil;
 
     public OpenDocumentTool(IHostContextExecutor hostContext, IHostAppInfo hostApp)
     {
         _hostContext = hostContext;
         _isPlant = hostApp.Host is HostApp.Plant3D;
+        _isCivil = hostApp.Host is HostApp.Civil3D;
         ServerTool = McpServerTool.Create(
             OpenAsync,
             new McpServerToolCreateOptions
             {
                 Name = McpSpecKeys.Tool.OpenDocument,
                 Title = "Open Document",
-                Description = _isPlant ? PlantToolDescription : ToolDescription,
+                Description = _isPlant ? PlantToolDescription : _isCivil ? CivilToolDescription : ToolDescription,
                 Destructive = true,
                 OpenWorld = true
             });
@@ -113,7 +127,7 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
     }
 
 #if AUTOCAD2024_OR_GREATER
-    private static DocumentOperationResult ViewCloud(string filePath, PlantProjectFile project)
+    private DocumentOperationResult ViewCloud(string filePath, PlantProjectFile project)
     {
         if (Drawings.FindOpen(filePath) is null)
         {
@@ -128,7 +142,7 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
     }
 #endif
 
-    private static DocumentOperationResult Open(string filePath, bool readOnly, PlantProjectFile? project)
+    private DocumentOperationResult Open(string filePath, bool readOnly, PlantProjectFile? project)
     {
 #if AUTOCAD2024_OR_GREATER
         var canView = readOnly;
@@ -149,8 +163,26 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
 #if AUTOCAD2024_OR_GREATER
         if (project is not null && !PlantProject.IsOpen(project.Path))
             message += $" Its project is not the current one. To work in that project, close this drawing, then open '{project.Path}' and the drawing again.";
+
+        if (_isCivil)
+            message += CivilNotes(document);
 #endif
 
         return new DocumentOperationResult(true, message, document.Name, document.Name);
     }
+
+#if AUTOCAD2024_OR_GREATER
+    private static string CivilNotes(Document document)
+    {
+        try
+        {
+            var notes = CivilDrawing.Describe(document.Database, document.Name);
+            return notes.Length > 0 ? $" {notes}" : "";
+        }
+        catch (Exception ex)
+        {
+            return $" The data references could not be read: {ex.Message}";
+        }
+    }
+#endif
 }
