@@ -72,7 +72,7 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
         if (type == null)
             return ExecutionResult.Failed($"Type '{typeName}' not found in assembly.");
 
-        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+        var method = type.GetMethod(methodName, BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static, null, Type.EmptyTypes, null);
         if (method == null)
             return ExecutionResult.Failed($"Method '{methodName}' not found on type '{typeName}'.");
 
