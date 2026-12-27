@@ -45,7 +45,7 @@ public static class AcadCodePrompt
                                $"- Get Document, Database, Editor from Application.DocumentManager.MdiActiveDocument\n" +
                                $"- {instructions}\n" +
                                $"- Include all required usings (Autodesk.AutoCAD.DatabaseServices, Geometry, ApplicationServices, EditorInput, Runtime)\n" +
-                               $"- Use ed.WriteMessage() for output\n" +
+                               $"- Use ed.WriteMessage() for output, or return a string from the method when no drawing is open\n" +
                                $"- For entities: AppendEntity + AddNewlyCreatedDBObject\n" +
                                $"- For modifications: GetObject with OpenMode.ForWrite\n\n" +
                                $"Return ONLY the complete C# code."

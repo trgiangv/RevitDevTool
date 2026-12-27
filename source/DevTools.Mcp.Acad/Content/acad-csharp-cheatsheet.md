@@ -32,6 +32,8 @@ public class Command
 
 **Critical**: The host runs this command in command context on the AutoCAD UI thread. `LockDocument()` is only for a document other than the current one. It does not switch threads.
 
+When no drawing is open, `MdiActiveDocument` is null and there is no `Editor`. Declare `public string Execute()` and return the result text.
+
 ## Transaction Pattern
 - Always use `db.TransactionManager.StartTransaction()`
 - `tr.GetObject(id, OpenMode.ForRead)` for reading

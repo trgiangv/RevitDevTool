@@ -1,7 +1,7 @@
-using System.Reflection;
 using AcadDevTool.Adapters;
 using Autodesk.AutoCAD.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Reflection;
 
 namespace AcadDevTool.Tests;
 
@@ -37,6 +37,14 @@ public sealed class AcadCompiledScriptBridgeTests
 
         Assert.IsTrue(GetExecutionSuccess(result));
         Assert.AreEqual(1, SuccessfulCommand.Calls);
+    }
+
+    [TestMethod]
+    public void Returned_text_is_the_result_without_a_drawing()
+    {
+        var result = InvokeRunCompiledCommand(CreateCommandRunner(), new ReturningCommand());
+
+        Assert.AreEqual("no drawing", result.GetType().GetProperty("Message")!.GetValue(result));
     }
 
     [TestMethod]
@@ -129,6 +137,12 @@ public sealed class AcadCompiledScriptBridgeTests
 
         [CommandMethod("Success")]
         public static void Execute() => Calls++;
+    }
+
+    public sealed class ReturningCommand
+    {
+        [CommandMethod("Returning")]
+        public string Execute() => "no drawing";
     }
 
     public sealed class FailingCommand

@@ -53,16 +53,18 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
     private ExecutionResult InvokeMethod(MethodInfo method, object? target)
     {
         var before = ReadCommandLine();
+        object? returned = null;
         try
         {
-            method.Invoke(target, null);
+            returned = method.Invoke(target, null);
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(TelemetryReporter.MarkExternal(ex.InnerException)).Throw();
         }
 
-        return ExecutionResult.Succeeded(CommandLineHistory.Added(before, ReadCommandLine()));
+        var written = CommandLineHistory.Added(before, ReadCommandLine());
+        return ExecutionResult.Succeeded(string.Join("\n", new[] { written, returned as string }.Where(text => !string.IsNullOrEmpty(text))));
     }
 
     private IReadOnlyList<string> ReadCommandLine()
