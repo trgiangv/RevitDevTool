@@ -22,6 +22,40 @@ public sealed class MetadataScan
         }
     }
 
+    /// <summary>
+    /// The methods of the type. When its base type cannot be resolved, such as one that the host loads
+    /// from bytes, only the methods that the type declares itself.
+    /// </summary>
+    public IReadOnlyList<MethodInfo> GetMethods(Type type, BindingFlags flags)
+    {
+        try
+        {
+            return type.GetMethods(flags);
+        }
+        catch (Exception ex) when (IsUnresolvedReference(ex))
+        {
+            return TryRead(type.FullName!, () => type.GetMethods(flags | BindingFlags.DeclaredOnly), out var declared) ? declared : [];
+        }
+    }
+
+    /// <summary>
+    /// Whether the type implements the interface. When its base type cannot be resolved, the answer is
+    /// unknown: it counts as a skip only if the type has the attribute that such a type must carry.
+    /// </summary>
+    public bool Implements(Type type, string interfaceFullName, string attributeFullName)
+    {
+        try
+        {
+            return type.GetInterfaces().Any(contract => contract.FullName == interfaceFullName);
+        }
+        catch (Exception ex) when (IsUnresolvedReference(ex))
+        {
+            if (FindAttribute(type, attributeFullName) is not null)
+                _skipped.Add($"{type.FullName}: {ex.Message}");
+            return false;
+        }
+    }
+
     public bool TryRead<T>(string member, Func<T> read, out T value)
     {
         try

@@ -66,15 +66,10 @@ public sealed class AcadCommandDiscovery(ILogger<AcadCommandDiscovery> logger) :
         }
     }
 
-    private static IEnumerable<CommandItem> FindCommands(MetadataScan scan, Type type, string assemblyPath)
-    {
-        if (!scan.TryRead(type.FullName!, () => type.GetMethods(CommandMethodFlags), out var methods))
-            return [];
-
-        return methods
+    private static IEnumerable<CommandItem> FindCommands(MetadataScan scan, Type type, string assemblyPath) =>
+        scan.GetMethods(type, CommandMethodFlags)
             .Select(method => ToCommand(scan, type, method, assemblyPath))
             .OfType<CommandItem>();
-    }
 
     private static CommandItem? ToCommand(MetadataScan scan, Type type, MethodInfo method, string assemblyPath)
     {

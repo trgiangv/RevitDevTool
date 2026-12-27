@@ -10,6 +10,7 @@ namespace RevitDevTool.Adapters;
 public sealed class RevitCommandDiscovery(ILogger<RevitCommandDiscovery> logger) : ICommandDiscovery
 {
     private static readonly string CommandFullName = typeof(IExternalCommand).FullName!;
+    private static readonly string TransactionFullName = typeof(Autodesk.Revit.Attributes.TransactionAttribute).FullName!;
     private static readonly Type[] ResolutionAnchors =
     [
         typeof(IExternalCommand),
@@ -56,12 +57,6 @@ public sealed class RevitCommandDiscovery(ILogger<RevitCommandDiscovery> logger)
     private static bool IsCommand(MetadataScan scan, Type type)
     {
         if (type.IsAbstract || type.IsInterface) return false;
-        return scan.TryRead(type.FullName!, () => ImplementsInterface(type, CommandFullName), out var isCommand) && isCommand;
-    }
-
-    private static bool ImplementsInterface(Type type, string interfaceFullName)
-    {
-        return type.GetInterfaces().Any(i =>
-            i.FullName != null && i.FullName == interfaceFullName);
+        return scan.Implements(type, CommandFullName, TransactionFullName);
     }
 }

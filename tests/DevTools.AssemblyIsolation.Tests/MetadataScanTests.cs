@@ -1,4 +1,5 @@
 using DevTools.AssemblyIsolation.Metadata;
+using System.Reflection;
 using static DevTools.AssemblyIsolation.Tests.MetadataAssemblySessionTests;
 
 namespace DevTools.AssemblyIsolation.Tests;
@@ -15,14 +16,28 @@ public sealed class MetadataScanTests
 
         var disposable = scan.GetTypes(session.LoadEntryAssembly())
             .Where(type => type.Namespace == "MissingReferenceConsumer")
-            .Where(type => scan.TryRead(type.FullName!, () => type.GetInterfaces().Any(i => i.FullName == typeof(IDisposable).FullName), out var found) && found)
+            .Where(type => scan.Implements(type, typeof(IDisposable).FullName!, typeof(ObsoleteAttribute).FullName!))
             .Select(type => type.Name)
             .ToArray();
 
         Assert.AreSequenceEqual(new[] { "WorkingCommand" }, disposable);
         Assert.AreEqual(1, scan.Skipped.Count);
-        StringAssert.Contains(scan.Skipped[0], "BrokenCommand");
+        StringAssert.Contains(scan.Skipped[0], "MarkedCommand");
         StringAssert.Contains(scan.Skipped[0], "MissingReferenceDependency");
+    }
+
+    [TestMethod]
+    public void Unresolved_base_type_keeps_declared_methods()
+    {
+        using var directory = new TemporaryDirectory();
+        using var session = OpenConsumer(directory.Path);
+        var type = session.LoadEntryAssembly().GetType("MissingReferenceConsumer.BrokenCommand", throwOnError: true)!;
+        var scan = new MetadataScan();
+
+        var methods = scan.GetMethods(type, BindingFlags.Public | BindingFlags.Instance);
+
+        Assert.AreSequenceEqual(new[] { "Run" }, methods.Select(method => method.Name).ToArray());
+        Assert.AreEqual(0, scan.Skipped.Count);
     }
 
     [TestMethod]
