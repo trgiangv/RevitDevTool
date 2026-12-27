@@ -27,6 +27,11 @@ public interface IExecutionGuard
     string? RollbackSummary { get; }
 
     /// <summary>
+    /// One line per dialog the most recent scope answered: id, answer, and message.
+    /// </summary>
+    IReadOnlyList<string> Dialogs { get; }
+
+    /// <summary>
     /// Full internal log summary from the most recent scope (for host-layer debug logging).
     /// </summary>
     string? LastLogSummary { get; }

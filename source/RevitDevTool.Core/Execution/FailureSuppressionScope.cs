@@ -14,23 +14,23 @@ internal sealed class FailureSuppressionScope : IDisposable
 
     private int _disposed;
 
-    internal FailureSuppressionScope(ExecutionGuardFeedback feedback)
+    internal FailureSuppressionScope(SuppressedEvents events)
     {
-        Acquire(feedback);
+        Acquire(events);
     }
 
-    private static void Acquire(ExecutionGuardFeedback feedback)
+    private static void Acquire(SuppressedEvents events)
     {
         lock (SyncRoot)
         {
             _refCount++;
             if (_refCount != 1) return;
-            _handler = (_, args) => OnFailuresProcessing(feedback, args);
+            _handler = (_, args) => OnFailuresProcessing(events, args);
             RevitContext.Application.FailuresProcessing += _handler;
         }
     }
 
-    private static void OnFailuresProcessing(ExecutionGuardFeedback feedback, FailuresProcessingEventArgs args)
+    private static void OnFailuresProcessing(SuppressedEvents events, FailuresProcessingEventArgs args)
     {
         var failuresAccessor = args.GetFailuresAccessor();
         var failureMessages = failuresAccessor.GetFailureMessages();
@@ -49,20 +49,20 @@ internal sealed class FailureSuppressionScope : IDisposable
             if (severity == FailureSeverity.Warning)
             {
                 failuresAccessor.DeleteWarning(message);
-                feedback.RecordWarningDismissed();
+                events.RecordWarningDismissed();
             }
             else
             {
                 if (message.HasResolutions())
                 {
                     failuresAccessor.ResolveFailure(message);
-                    feedback.RecordErrorResolved();
+                    events.RecordErrorResolved();
                 }
                 else
                 {
                     hasUnresolvable = true;
                     var failureId = message.GetFailureDefinitionId().Guid.ToString();
-                    feedback.RecordRollback(failureId);
+                    events.RecordRollback(failureId);
                 }
             }
         }

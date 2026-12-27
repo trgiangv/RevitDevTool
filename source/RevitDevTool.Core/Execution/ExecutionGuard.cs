@@ -9,26 +9,30 @@ namespace RevitDevTool.Core.Execution;
 /// </summary>
 public sealed class ExecutionGuard : IExecutionGuard
 {
-    private ExecutionGuardFeedback? _lastFeedback;
+    private SuppressedEvents? _lastEvents;
 
-    public bool HadRollback => _lastFeedback?.HadRollback ?? false;
-    public string? RollbackSummary => _lastFeedback?.GetRollbackSummary();
-    public string? LastLogSummary => _lastFeedback?.ToLogSummary();
+    public bool HadRollback => _lastEvents?.HadRollback ?? false;
+    public string? RollbackSummary => _lastEvents?.GetRollbackSummary();
+    public IReadOnlyList<string> Dialogs => _lastEvents?.Dialogs ?? [];
+    public string? LastLogSummary => _lastEvents?.ToLogSummary();
 
     public IDisposable Begin(ExecutionGuardMode mode)
     {
         if (mode == ExecutionGuardMode.Passthrough)
+        {
+            _lastEvents = null;
             return NoOpDisposable.Instance;
+        }
 
-        var feedback = new ExecutionGuardFeedback();
-        _lastFeedback = feedback;
-        return new ActiveScope(feedback);
+        var events = new SuppressedEvents();
+        _lastEvents = events;
+        return new ActiveScope(events);
     }
 
-    private sealed class ActiveScope(ExecutionGuardFeedback feedback) : IDisposable
+    private sealed class ActiveScope(SuppressedEvents events) : IDisposable
     {
-        private readonly DialogSuppressionScope _dialogScope = new(feedback);
-        private readonly FailureSuppressionScope _failureScope = new(feedback);
+        private readonly DialogSuppressionScope _dialogScope = new(events);
+        private readonly FailureSuppressionScope _failureScope = new(events);
         private int _disposed;
 
         public void Dispose()

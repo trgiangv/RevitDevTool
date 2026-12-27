@@ -14,9 +14,14 @@ public sealed class RevitHostContextExecutor(
         return RevitContextExecutor.RaiseAsync(() =>
         {
             using var scope = executionGuard.Begin(mode);
-            var result = handler();
-            PublishGuardResult();
-            return result;
+            try
+            {
+                return handler();
+            }
+            finally
+            {
+                PublishGuardResult();
+            }
         }, token);
     }
 
@@ -26,8 +31,14 @@ public sealed class RevitHostContextExecutor(
         return RevitContextExecutor.RaiseAsync(() =>
         {
             using var scope = executionGuard.Begin(mode);
-            action();
-            PublishGuardResult();
+            try
+            {
+                action();
+            }
+            finally
+            {
+                PublishGuardResult();
+            }
         }, token);
     }
 
@@ -39,6 +50,9 @@ public sealed class RevitHostContextExecutor(
             ExecutionGuardContext.RollbackSummary = summary;
             logger.ZLogWarning($"[ExecutionGuard] {summary}");
         }
+
+        foreach (var dialog in executionGuard.Dialogs)
+            logger.ZLogInformation($"[ExecutionGuard] {dialog}");
 
         var logSummary = executionGuard.LastLogSummary;
         if (!string.IsNullOrEmpty(logSummary))

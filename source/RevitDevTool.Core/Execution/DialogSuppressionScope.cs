@@ -15,40 +15,52 @@ internal sealed class DialogSuppressionScope : IDisposable
 
     private int _disposed;
 
-    internal DialogSuppressionScope(ExecutionGuardFeedback feedback)
+    internal DialogSuppressionScope(SuppressedEvents events)
     {
-        Acquire(feedback);
+        Acquire(events);
     }
 
-    private static void Acquire(ExecutionGuardFeedback feedback)
+    private static void Acquire(SuppressedEvents events)
     {
         lock (SyncRoot)
         {
             _refCount++;
             if (_refCount != 1) return;
-            _handler = (_, args) => OnDialogBoxShowing(feedback, args);
+            _handler = (_, args) => OnDialogBoxShowing(events, args);
             RevitContext.UiApplication.DialogBoxShowing += _handler;
         }
     }
 
-    private static void OnDialogBoxShowing(ExecutionGuardFeedback feedback, DialogBoxShowingEventArgs args)
+    private static void OnDialogBoxShowing(SuppressedEvents events, DialogBoxShowingEventArgs args)
     {
-        var overrideCode = ResolveOverrideResult(args.DialogId);
-        args.OverrideResult(overrideCode);
-        feedback.RecordDialogSuppressed();
+        var answer = AnswerFor(args.DialogId);
+        args.OverrideResult(answer);
+        events.RecordDialog(args.DialogId, MessageOf(args), answer);
     }
 
-    private static int ResolveOverrideResult(string dialogId)
+    private static string? MessageOf(DialogBoxShowingEventArgs args) => args switch
     {
-        return dialogId switch
-        {
-            "TaskDialog_Save_File" => (int)TaskDialogResult.No,
-            "TaskDialog_Really_Print_Or_Export_Temp_View_Modes" => (int)TaskDialogResult.No,
-            "TaskDialog_Unresolved_References" => (int)TaskDialogResult.No,
-            "TaskDialog_Save_Family" => (int)TaskDialogResult.No,
-            _ => 1,
-        };
-    }
+        TaskDialogShowingEventArgs task => task.Message,
+        MessageBoxShowingEventArgs box => box.Message,
+        _ => null,
+    };
+
+    private static int AnswerFor(string dialogId) => (int)(dialogId switch
+    {
+        "TaskDialog_Save_File"
+            or "TaskDialog_Save_Family"
+            or "TaskDialog_Really_Print_Or_Export_Temp_View_Modes" => TaskDialogResult.No,
+        "TaskDialog_Unresolved_References"
+            or "TaskDialog_File_Name_In_Use"
+            or "TaskDialog_Loading_Transmitted_File" => TaskDialogResult.CommandLink2,
+        "TaskDialog_Model_Opened_By_Another_User"
+            or "TaskDialog_Close_Project_Without_Saving"
+            or "TaskDialog_Save_Changes_To_Local_File" => TaskDialogResult.CommandLink1,
+        "TaskDialog_Changes_Not_Saved"
+            or "TaskDialog_Local_Changes_Not_Synchronized_With_Central" => TaskDialogResult.CommandLink3,
+        "TaskDialog_Project_Not_Saved_Recently" => TaskDialogResult.Cancel,
+        _ => TaskDialogResult.Ok,
+    });
 
     public void Dispose()
     {

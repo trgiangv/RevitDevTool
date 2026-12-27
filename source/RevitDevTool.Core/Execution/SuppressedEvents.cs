@@ -4,16 +4,20 @@ namespace RevitDevTool.Core.Execution;
 /// Internal tracking of suppressed events during a guard scope.
 /// Only rollback information is surfaced to callers; everything else is for internal logging.
 /// </summary>
-internal sealed class ExecutionGuardFeedback
+internal sealed class SuppressedEvents
 {
     private readonly List<string> _rolledBackFailures = [];
-    private int _dialogsSuppressed;
+    private readonly List<string> _dialogs = [];
     private int _warningsDismissed;
     private int _errorsResolved;
 
     internal bool HadRollback => _rolledBackFailures.Count > 0;
 
-    internal void RecordDialogSuppressed() => _dialogsSuppressed++;
+    internal IReadOnlyList<string> Dialogs => _dialogs;
+
+    internal void RecordDialog(string? dialogId, string? message, int answer)
+        => _dialogs.Add($"{dialogId} answered {answer}: {message?.Replace("\r", "").Replace('\n', ' ')}");
+
     internal void RecordWarningDismissed() => _warningsDismissed++;
     internal void RecordErrorResolved() => _errorsResolved++;
 
@@ -34,8 +38,7 @@ internal sealed class ExecutionGuardFeedback
     /// </summary>
     internal string ToLogSummary()
     {
-        var parts = new List<string>(4);
-        if (_dialogsSuppressed > 0) parts.Add($"{_dialogsSuppressed} dialog(s) suppressed");
+        var parts = new List<string>(3);
         if (_warningsDismissed > 0) parts.Add($"{_warningsDismissed} warning(s) dismissed");
         if (_errorsResolved > 0) parts.Add($"{_errorsResolved} error(s) auto-resolved");
         if (_rolledBackFailures.Count > 0) parts.Add($"{_rolledBackFailures.Count} failure(s) rolled back");

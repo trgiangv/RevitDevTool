@@ -45,7 +45,7 @@ Caller sets ExecutionGuardContext.Mode → RevitHostContextExecutor reads mode
         → DialogSuppressionScope (UIApplication.DialogBoxShowing)
         → FailureSuppressionScope (Application.FailuresProcessing)
     → Only rollback info published to ExecutionGuardContext.RollbackSummary
-    → Warnings/dialogs suppressed silently (logged at Debug level)
+    → Each answered dialog logged at Information level; warnings only counted at Debug level
 ```
 
 ### Files
@@ -58,7 +58,7 @@ Caller sets ExecutionGuardContext.Mode → RevitHostContextExecutor reads mode
 | `source/RevitDevTool.Core/Execution/ExecutionGuard.cs` | Factory combining scopes |
 | `source/RevitDevTool.Core/Execution/DialogSuppressionScope.cs` | DialogBoxShowing handler |
 | `source/RevitDevTool.Core/Execution/FailureSuppressionScope.cs` | FailuresProcessing handler |
-| `source/RevitDevTool.Core/Execution/ExecutionGuardFeedback.cs` | Internal tracking (not public) |
+| `source/RevitDevTool.Core/Execution/SuppressedEvents.cs` | Internal tracking (not public) |
 
 ### Mode Selection by Caller
 
@@ -80,7 +80,7 @@ Only unresolvable failure rollbacks are surfaced to AI callers via `ExecutionGua
 - Only rollback feedback: AI only needs to know when operations fail, not when warnings are dismissed.
 - net48 compatible: uses `Polyfill` package for `Lock` type; no .NET 9+ APIs.
 - PickObject is not affected: modal selection is not a `DialogBoxShowing` event.
-- Save prompts answer No: `TaskDialog_Save_File` overrides with `TaskDialogResult.No`.
+- Dialog answers never save or overwrite: see the table in [execution-guard.md](../architecture/Execution/execution-guard.md#dialog-suppression).
 
 ## Script Modes
 

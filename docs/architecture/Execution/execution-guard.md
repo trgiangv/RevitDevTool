@@ -16,7 +16,8 @@ Caller sets ExecutionGuardContext.Mode = Suppress
             → FailureSuppressionScope subscribes to Application.FailuresProcessing
         → On scope dispose: unsubscribes if outermost (reference-counted)
     → Only unresolvable rollbacks published to ExecutionGuardContext.RollbackSummary
-    → All other suppressions logged at Debug level (internal)
+    → Each answered dialog logged at Information level, also when the handler throws
+    → Warning and error counts logged at Debug level
 ```
 
 ---
@@ -31,7 +32,7 @@ Caller sets ExecutionGuardContext.Mode = Suppress
 | `source/RevitDevTool.Core/Execution/ExecutionGuard.cs` | Factory combining scopes |
 | `source/RevitDevTool.Core/Execution/DialogSuppressionScope.cs` | `DialogBoxShowing` handler |
 | `source/RevitDevTool.Core/Execution/FailureSuppressionScope.cs` | `FailuresProcessing` handler |
-| `source/RevitDevTool.Core/Execution/ExecutionGuardFeedback.cs` | Internal tracking counters |
+| `source/RevitDevTool.Core/Execution/SuppressedEvents.cs` | What one guard scope suppressed: dialogs, warnings, errors, rollbacks |
 
 ---
 
@@ -47,15 +48,32 @@ Caller sets ExecutionGuardContext.Mode = Suppress
 
 ## Dialog Suppression
 
-Subscribes to `UIApplication.DialogBoxShowing` and calls `OverrideResult()`:
+Subscribes to `UIApplication.DialogBoxShowing` and calls `OverrideResult()`. A dialog that offers
+command links needs the id of a link (1001 for the first); `No` is not one of its answers. The
+answers never save, overwrite, or create a central model:
 
-| Dialog ID | Override | Reason |
-|-----------|---------|--------|
-| `TaskDialog_Save_File` | No | Don't save unexpected changes |
-| `TaskDialog_Save_Family` | No | Don't save family edits |
-| `TaskDialog_Really_Print_Or_Export_Temp_View_Modes` | No | Skip export warnings |
-| `TaskDialog_Unresolved_References` | No | Skip reference warnings |
-| All others | 1 (OK/dismiss) | Generic dismiss |
+| Dialog ID | Answer | Meaning |
+|-----------|--------|---------|
+| `TaskDialog_Save_File`, `TaskDialog_Save_Family` | No (7) | Do not save |
+| `TaskDialog_Really_Print_Or_Export_Temp_View_Modes` | No (7) | Skip export warnings |
+| `TaskDialog_Unresolved_References` | 1002 | Ignore missing links and continue opening |
+| `TaskDialog_File_Name_In_Use` | 1002 | Append a timestamp, keep the existing local copy |
+| `TaskDialog_Loading_Transmitted_File` | 1002 | Work with the model temporarily |
+| `TaskDialog_Model_Opened_By_Another_User` | 1001 | Continue and open the file |
+| `TaskDialog_Changes_Not_Saved` | 1003 | Do not save the project |
+| `TaskDialog_Local_Changes_Not_Synchronized_With_Central` | 1003 | Close the local file, do not synchronize |
+| `TaskDialog_Close_Project_Without_Saving`, `TaskDialog_Save_Changes_To_Local_File` | 1001 | Relinquish elements and worksets |
+| `TaskDialog_Project_Not_Saved_Recently` | Cancel (2) | Do not save |
+| All others | 1 | Dismisses any dialog, whatever its buttons |
+
+The first `OverrideResult` call wins and later ones return false, so a handler that subscribes
+inside a guarded call cannot change the answer. `close_document` with `save` therefore saves the
+document before it closes it.
+
+The guard is active only while a call runs. `launch_host` opens a Revit model through
+`open_document` after the session connects, so the dialogs of that model are answered too.
+
+Each answer is one log line: `[ExecutionGuard] TaskDialog_Unresolved_References answered 1002: <message>`.
 
 **What is NOT affected:**
 - `PickObject` / `PickElementsByRectangle` — modal selection, not a `DialogBoxShowing` event
@@ -81,7 +99,7 @@ Subscribes to `Application.FailuresProcessing` (adapted from Nice3point RevitToo
 
 - Warnings dismissed → operation succeeded, AI doesn't need to know
 - Errors auto-resolved → Revit fixed it, operation succeeded
-- Dialogs dismissed → expected behavior during automation
+- Dialogs answered → expected behavior during automation; the host log has each one
 - **Unresolvable failure → ROLLBACK → AI MUST KNOW** (operation failed)
 
 Warnings remain queryable via `Document.GetWarnings()` if the agent needs quality checks after execution.
