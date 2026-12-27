@@ -23,10 +23,10 @@ stays `FileMetadata.*`; add-in DI lives in `RevitDevTool/Composition` /
 
 | Module | Architecture | Product contract | Agent reference |
 |--------|--------------|------------------|--------------|
-| Execution | [architecture/Execution](architecture/Execution/README.md) | [product/execution.md](product/execution.md) | [agents/execution-system.md](agents/execution-system.md) |
-| MCP | [architecture/MCP](architecture/MCP/README.md) | [product/mcp.md](product/mcp.md) | [agents/mcp-pytest-bridge.md](agents/mcp-pytest-bridge.md) |
+| Execution | [architecture/Execution](architecture/Execution/README.md) | [product/execution.md](product/execution.md) | — |
+| MCP | [architecture/MCP](architecture/MCP/README.md) | [product/mcp.md](product/mcp.md) | — |
 | IPC | [architecture/IPC](architecture/IPC/README.md) | — | — |
-| PyTest bridge | [architecture/Execution/pytest-bridge.md](architecture/Execution/pytest-bridge.md) | [product/pytest-bridge.md](product/pytest-bridge.md) | [agents/mcp-pytest-bridge.md](agents/mcp-pytest-bridge.md) |
+| PyTest bridge | [architecture/Execution/pytest-bridge.md](architecture/Execution/pytest-bridge.md) | [product/pytest-bridge.md](product/pytest-bridge.md) | — |
 | Logging | [architecture/Logging](architecture/Logging/README.md) | [product/logging.md](product/logging.md) | — |
 | Visualization | [architecture/Visualization](architecture/Visualization/README.md) | [product/visualization.md](product/visualization.md) | — |
 | MTP host testing | [architecture/Testing](architecture/Testing/README.md) | [product/host-testing.md](product/host-testing.md), [tunit-host-testing.md](product/tunit-host-testing.md) | [agents/host-testing.md](agents/host-testing.md) |
@@ -38,7 +38,7 @@ stays `FileMetadata.*`; add-in DI lives in `RevitDevTool/Composition` /
 |-------|------|
 | Host boundaries | [agents/host-boundaries.md](agents/host-boundaries.md) |
 | Build / TFM matrix | [agents/build-matrix.md](agents/build-matrix.md) |
-| Logs | [agents/verification.md](agents/verification.md) |
+| Logs, crashes, hangs | `diagnose-host` skill |
 | Test matrix | [agents/test-matrix.md](agents/test-matrix.md) |
 | Lasting decisions | [decisions/](decisions/README.md) |
 

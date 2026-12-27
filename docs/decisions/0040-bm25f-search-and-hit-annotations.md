@@ -606,7 +606,7 @@ The C# `code_mode`, BM25F index, schema traversal, and relevance policy are
 implemented. Tool annotations remain on the SDK declaration returned by
 `DescribeAsync`; `readOnly` invocation enforcement is covered by Daemon tests.
 The live MCP workflow is documented in
-the `mcp-live-test` skill (`.agents/skills/mcp-live-test/SKILL.md`).
+the `live-host` skill (`.agents/skills/live-host/SKILL.md`).
 
 For future semantic-retrieval work, see the **proposed evaluation only** in
 [0044](0044-hybrid-tool-retrieval.md). It does not supersede this accepted

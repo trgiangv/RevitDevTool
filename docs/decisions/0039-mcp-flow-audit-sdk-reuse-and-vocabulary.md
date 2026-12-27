@@ -709,7 +709,7 @@ existing in-host `McpServer`, or the removal of ~1k lines. Main-thread marshalli
 stays in the tool handler.
 
 Exit gate: pipe conformance on net48 and net10
-(`.agents/skills/mcp-live-test/SKILL.md`) and an ILRepack identity check.
+(`.agents/skills/live-host/SKILL.md`) and an ILRepack identity check.
 The S1/S2 packaging choice is not a blocker. A4 and `ResultBridge` keep the
 metadata parser and one JSON crossing. Do not un-merge `ModelContextProtocol`
 from the add-in.

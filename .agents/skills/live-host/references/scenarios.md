@@ -15,6 +15,7 @@ returns its result. `pid` is the host process id from `list_hosts`.
 - 10: Bulk delete warning (dryRun)
 - 11: Run a built command (`run_command`)
 - 12: Register and reload a toolset (`add_tools`)
+- 13: Skills
 
 ## 1. Built-in code execution
 
@@ -88,18 +89,14 @@ Goal: resources, code, verify, undo in one cycle.
 
 ```
 1. code_mode: search("model context", {primitiveType: "resource"})
-   Expected: revit://model/context, revit://model/warnings, revit://version, cheatsheets
-2. code_mode: read("revit://csharp-cheatsheet", null, pid) (once per session)
-3. code_mode: read("revit://model/context", null, pid) → get levels, categories, units
-4. code_mode: read("revit://version", null, pid) → confirm API version
-5. Plan: create 3-story building structure
-6. Execute C# code (level by level) via code_mode: invoke("execute_csharp_code", {code:...}, pid)
-7. code_mode: invoke("view_screenshot", null, pid), return the image block → verify
-8. If wrong: code_mode: invoke("navigate_history", {direction:"back"}, pid) → retry
-9. code_mode: read("revit://model/warnings", null, pid) → check for constraint violations
+   Expected: revit://model/context, revit://model/warnings
+2. code_mode: read("revit://model/context", null, pid) → host version, units, levels, links
+3. Plan: create 3-story building structure
+4. Execute C# code (level by level) via code_mode: invoke("execute_csharp_code", {code:...}, pid)
+5. code_mode: invoke("view_screenshot", null, pid), return the image block → verify
+6. If wrong: code_mode: invoke("navigate_history", {direction:"back"}, pid) → retry
+7. code_mode: read("revit://model/warnings", null, pid) → check for constraint violations
 ```
-
-Steps 2 to 4 can be one program that reads all three and returns them together.
 
 ## 5. Error recovery
 
@@ -118,11 +115,10 @@ Record retries until success, token cost per retry, and the error categories see
 
 ## 6. Dynamic toolset (RevitMcpToolSet)
 
-Goal: the toolset's CRUD, query, MEP, and export tools work. Needs
-`McpRegistryConfig.json` set and the host restarted.
+Goal: the toolset's CRUD, query, MEP, and export tools work. Register it with `add_tools` (scenario 12).
 
 ```
-1. Restart host after McpRegistryConfig.json change → host reloads catalog (`McpPipeServer` / store); Daemon `HostSessions` picks up `list_changed` on refresh
+1. code_mode: invoke("add_tools", {path: "<...>\RevitMcpToolSet.dll"}, pid) → its tools are listed
 2. code_mode: search("revit", {limit: 50, processId: pid}), return the names
    → expect 32+ revit_* tools from RevitMcpToolSet
 3. code_mode: invoke("revit_find_elements", {filters:{filters:[{type:"category",names:["Walls"]}]}}, pid) → element IDs
@@ -178,7 +174,7 @@ Expected: Auto-installs polars, executes
 ## 9. Resource templates
 
 Goal: parameterized `resource_template` discovery, a single read, and several
-reads in one program. Needs `RevitMcpToolSet` registered, the host restarted,
+reads in one program. Needs `RevitMcpToolSet` registered
 and Snowdon Towers (or similar) open with known element IDs.
 
 ```
@@ -273,6 +269,21 @@ S1) and copy the DLL to a scratch folder.
 4. {action: "remove", path: <same>}, then {action: "list"}
    Expected: Removed; list no longer holds it; a host restart does not reload it
 ```
+
+## 13. Skills
+
+Goal: a client that supports MCP skills loads each skill, and its instructions work on the host.
+
+```
+1. List the server's skills in the client
+   Expected: revit-automation, autocad-automation, addin-development
+2. Load each one, and one file under references/
+   Expected: the text, with no digest error
+3. Run the program in SKILL.md of revit-automation on Revit, and of autocad-automation on an AutoCAD-family host
+   Expected: isError false and the text it describes
+```
+
+Repeat it after a tool, resource, or error text that a skill names has changed.
 
 ## Repacked-host toolset identity
 

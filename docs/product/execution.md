@@ -24,4 +24,3 @@ scripts inside the active host context through the shared execution engine.
 ## Related
 
 - Architecture: [`docs/architecture/Execution/README.md`](../architecture/Execution/README.md)
-- Agent digest: [`docs/agents/execution-system.md`](../agents/execution-system.md)

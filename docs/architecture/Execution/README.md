@@ -104,13 +104,13 @@ Current tests are useful but shallow. When changing execution behavior:
 
 - Build the most relevant host/year with `scripts/build-host.ps1 -HostApp Revit -Year 2025`.
 - Add a focused test for pure shared logic when practical.
+- For the execution guard, check both `Suppress` and `Passthrough`, and nested calls for reference counting.
 - Document live-host verification gaps explicitly.
 
 ---
 
 ## Related Docs
 
-- `docs/agents/execution-system.md` (agent digest — quick reference)
 - `docs/agents/host-boundaries.md`
 - `docs/architecture/MCP/README.md`
 - `docs/architecture/Execution/pytest-bridge.md`

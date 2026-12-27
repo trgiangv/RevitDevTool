@@ -1,4 +1,4 @@
-# MTP Host Testing (Agent Digest)
+# Maintaining MTP host testing
 
 `RevitDevTool.TestAdapter` (NuGet) is the supported test integration. NUnit is
 the default engine; TUnit and MSTest are opt-in (`TestingFramework` `tunit` or
@@ -7,7 +7,8 @@ the default engine; TUnit and MSTest are opt-in (`TestingFramework` `tunit` or
 - Product: `docs/product/host-testing.md`, `docs/product/tunit-host-testing.md`.
   Accepted framework versions: `docs/product/host-testing.md#framework-versions`.
 - Structure: `docs/architecture/Testing/README.md`.
-- Writing and running tests: `.agents/skills/revit-test/SKILL.md`.
+- Project setup, filters, and running tests: `.agents/skills/revit-test/SKILL.md`. This page is for
+  changing the adapter, the runner, or a framework runtime.
 - Consumer setup: `source/DevTools.TestAdapter/README.md`.
 
 ## Main flow
@@ -67,9 +68,6 @@ What to rebuild:
   fails with one sentence when it is not a running host of the kind and year or when
   `ForceLaunch=true`. Unit tests: `TestSessionTests`, `RunnerCommandsTests`,
   `PidOptionTests`, `TestRunSettingsLoaderTests` (`Pid*`).
-- Consumer properties: `HostName`, `HostVersion`, `ForceLaunch`, `HostPid`, `PerTestTimeout`,
-  `LaunchTimeout`, `TestingFramework` (`nunit` default, `tunit` or `mstest` opt-in).
-  An `mstest` project is `Sdk="MSTest.Sdk"` (or `EnableMSTestRunner=true`).
 - Leave `RuntimeIdentifier` unset on net8 and net10 test projects: a RID on net8
   (Revit 2025) nests testhost output under `win-x64`. The package sets
   `AppendRuntimeIdentifierToOutputPath=false`; samples set `win-x64` only when
@@ -83,15 +81,6 @@ What to rebuild:
   paths, or `ProjectReference`, because consumers have none of them. In-repo samples
   restore `RevitDevTool.TestAdapter` from `output/nettest`, the same nupkg an end
   user gets; there is no checkout-only `Local.targets` path.
-- `--filter` is the method-name option (NUnit `<name re="1">` regex). `--filter-uid` is
-  the TestNode uid (`ITest.FullName`; for `TestName`/`SetName` it is
-  `Class.Method("DisplayName")`). `--list-tests` text prints the DisplayName, so take
-  uids from `--list-tests json`. TestRunner does not discover tests.
-- Run samples and in-repo `tests/` with `dotnet run --project <proj>.csproj [-c <Config>] [-- <MTP options>]`.
-  Host test projects run one after another, because a second runner meets a busy host.
-  A consumer may still use `dotnet test` by adding `"test": { "runner": "Microsoft.Testing.Platform" }`
-  to `global.json`. `samples/ricaun.NUnit.SampleTests` is a third-party VSTest comparison, not a verify path.
-  VSTest `--filter FullyQualifiedName~` does not work on MTP projects.
 - Build samples with an Autodesk configuration (`Debug.Autodesk.2025`, …). Plain
   `Debug` sets no `RevitVersion` or `TargetFramework`, so the sample does not build
   and Test Explorer falls back to a source tree that is not MTP discovery.
@@ -101,9 +90,6 @@ What to rebuild:
 
 ## Traps
 
-- Discovery stays host-free: Test Explorer refresh and `--list-tests` start no host
-  and read no `testconfig.json` host options. `ForceLaunch=false` still starts a
-  matching-version host on run when none is open.
 - "Test discovery aborted: 0 Tests found" means the testhost died in static init or
   Discover. The usual cause is a timestamp-stale `DevTools.*.MTP.dll` beside the test
   exe (`TypeLoadException` on an `ITestDiscoverer` member). Rebuild the test project,
@@ -121,9 +107,6 @@ What to rebuild:
 - net48 has no load context: if the host already loaded an assembly with the same
   identity, in-host tests bind that copy, not the generation snapshot. Restart the
   host after deploying, or use net8+.
-- Stream-loaded assemblies have an empty `Assembly.Location`, and NUnit
-  `TestContext.WorkDirectory` and TUnit work dirs point at a generation shadow. Locate
-  assets with `[CallerFilePath]` (see the `revit-test` skill).
 - Live `testing/run` is marshaled through `IHostContextExecutor` (NUnit
   `RunOnMainThread`). WPF `Dispatcher.Invoke` is not a Revit API context.
 - Trace and Debug already fan out and Console is write-through at case finish

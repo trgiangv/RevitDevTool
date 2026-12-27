@@ -129,7 +129,7 @@ keeps a compatibility path.
 
 - Focused proof: unit tests per phase; shape checks; AOT publish with 0 warnings.
 - Integration or end-to-end proof: stdio e2e on the AOT binary; live MCP checklist
-  (`.agents/skills/mcp-live-test/SKILL.md`) on Revit 2026.
+  (`.agents/skills/live-host/SKILL.md`) on Revit 2026.
 - Repository-required checks: build skill, `scripts/format-lint.ps1` once per phase.
 
 ## Result

@@ -61,8 +61,8 @@ Skills in `.agents/skills/<name>/SKILL.md` hold procedures. Documents hold facts
 | Need | Go to |
 |------|-------|
 | Compile, test, deploy, pack | `build` skill |
-| Check MCP against a live host | `mcp-live-test` skill |
-| Write or run Revit API code | `revit-developer` skill |
+| Run code in a live host, or check MCP against one | `live-host` skill |
+| A host crash, hang, dialog, or missing connection; logs | `diagnose-host` skill |
 | Host tests in NUnit, TUnit, MSTest / in pytest | `revit-test` / `revit-pytest` skill |
 | Change CI, or debug a red run | `ci-change` skill |
 | What the product does | `docs/product/` |
@@ -71,5 +71,4 @@ Skills in `.agents/skills/<name>/SKILL.md` hold procedures. Documents hold facts
 | Shared or host project; rules for platform edits | `docs/agents/host-boundaries.md` |
 | Test coverage and known gaps | `docs/agents/test-matrix.md` |
 | Code limits and known lists | `docs/agents/code-rules.md` |
-| Host and Daemon logs, startup crashes | `docs/agents/verification.md` |
 | Release a product | `docs/agents/release.md` |

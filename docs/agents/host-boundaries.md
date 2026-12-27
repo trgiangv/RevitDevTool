@@ -80,7 +80,7 @@ Native dialog and process-start P/Invoke for launch stays inside `DevTools.Hosti
 - `HostSessions` discovers SDK MCP pipes (`DevToolsMcp_{Host}_{Version}_{PID}`) and owns one catalog per process.
 - Pytest/control uses `DevTools_{Host}_{Version}_{PID}` (`DevToolsPipeServer`).
 - Daemon external tools: infrastructure (`list_hosts`, `launch_host`, `read_file_info`) plus `code_mode`. `list_machines` is a gateway tool.
-- Fixed prompts (`revit_code`, `acad_code`) are daemon-owned.
+- Agent skills are engine-owned: `source/DevTools.Mcp.Engine/Skills/`.
 - In-host built-in tools (shared runtime): listed in [MCP/tools.md](../architecture/MCP/tools.md#in-host-tools).
 - Startup dialog catalogs are per host spec (`RevitStartupDialogSpec` / `AcadStartupDialogSpec`), not a merged Autodesk bag. Generic Hosting polls EnumWindows + BM_CLICK with no product keywords and no self-timeout. MCP and NUnit share `HostLaunchWaiter.UntilAsync` (one wait loop, caller ready-probe). Timeout is the safety valve (`launch_host` 10 min, adapter `LaunchTimeout`). See [0018](../decisions/0018-host-identity-and-out-of-process-infrastructure.md).
 - Remaining gaps for AutoCAD: no shipped MCP toolset.

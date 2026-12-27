@@ -47,3 +47,21 @@ flowchart LR
 ## Wire
 
 Same request for both methods: `workspace_root`, `test_root`, `nodeids`, `pytest_args`. IPy response may set `engine` to `pyrevit` or `embedded`.
+
+Contracts: `PytestContracts.cs` ↔ `models.py`, held together by the golden fixtures in
+`source/RevitDevTool.PyTest/tests/golden/` (`GoldenWireTests` in C#, `test_golden.py` in Python). A wire
+change edits the fixtures and both sides in one PR. A missing `engine` reads as `""` in C# and `None` in
+Python; the fixtures set it.
+
+Versions ([0055](../../decisions/0055-product-version-wire-contracts-and-satellite-compatibility.md)):
+`instance/info` reports `productVersion` and `protocols.pytest { current, min }` (`PytestProtocol`), which the
+client checks after connecting. Each run request carries `sender { version, protocol }`; the host rejects a
+missing or non-overlapping one with one sentence. Bump `PytestProtocol` and `constants.py` `PROTOCOL_*` in
+the same PR.
+
+## Verify
+
+- `pixi run test` in `source/RevitDevTool.PyTest`.
+- `GoldenWireTests`, `PytestRunRequestParseTests`, `PytestProtocolTests`, `DevToolsPipeServerTests`, and the
+  handler tests in the Execution test projects.
+- In-host `PytestRunner.py` is not in headless CI: [test-matrix.md](../../agents/test-matrix.md#current-gaps).

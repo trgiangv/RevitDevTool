@@ -45,7 +45,7 @@ Decision:
 - A command or rule stands in one file. Build, test, deploy, and pack commands stand in the
   `build` skill.
 - `docs/WORKFLOW.md`, `docs/agents/index.md`, the `platform-change` skill, and the
-  `.harness-core/` template copy are removed. The live MCP checklist is the `mcp-live-test` skill.
+  `.harness-core/` template copy are removed. The live MCP checklist is the `live-host` skill.
 - `DocPathTests` in `tests/Build.Tests` fails when these files name a path that does not exist.
 
 The rest of the layout (`product/`, `architecture/`, `plans/`, `decisions/`, `templates/`) stays.

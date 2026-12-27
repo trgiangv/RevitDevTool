@@ -51,7 +51,7 @@ https://claude.ai/artifact/UQFpzx18qhrfoaqWMdfnvJ
   - Commits are Conventional Commits and mostly direct pushes; `.github/release.yml`
     label notes see almost nothing; `Changelog.md` stops at `3.0.0`.
 - Proof commands: `.agents/skills/build/SKILL.md`, `docs/agents/test-matrix.md`,
-  `.agents/skills/mcp-live-test/SKILL.md`.
+  `.agents/skills/live-host/SKILL.md`.
 
 ## Locked decisions (do not re-open without the owner)
 
@@ -396,7 +396,7 @@ Expected end state (L13):
 - Docs, one layer each: `docs/architecture/Testing/README.md` (where the runner lives),
   `docs/product/host-testing.md` (requirement: .NET 10 runtime or
   later on the machine running `dotnet test`),
-  `docs/agents/host-testing.md` and `docs/agents/verification.md` (dev lookup), the
+  `docs/agents/host-testing.md` and `.agents/skills/diagnose-host/SKILL.md` (dev lookup), the
   `revit-test` skill project-setup reference. ADR 0059 §3 already states the decision.
 
 Proof: `tests/DevTools.TestAdapter.Tests` (package consumer on three TFMs),
@@ -507,7 +507,7 @@ publishing policy (repo `trgiangv/RevitDevTool`, workflow `release.yml`, environ
    `git subtree add --prefix=source/RevitDevTool.PyTest <PyTest repo path> main`
    (44 commits, one merge commit). Old `v0.x` tags stay in the old repo as history (L27).
 2. **Repo shape inside the folder.**
-   - Delete `CLAUDE.md`; cut `AGENTS.md` to a pointer to `docs/agents/mcp-pytest-bridge.md`
+   - Delete `CLAUDE.md`; cut `AGENTS.md` to a pointer to `docs/architecture/Execution/pytest-bridge.md`
      and the `revit-pytest` skill.
    - `pyproject.toml`: `project.urls` → `github.com/trgiangv/RevitDevTool` (Repository,
      Issues), `Changelog` → `blob/develop/source/RevitDevTool.PyTest/CHANGELOG.md`. Remove
@@ -539,7 +539,7 @@ publishing policy (repo `trgiangv/RevitDevTool`, workflow `release.yml`, environ
 5. **Release.** `pytest` enabled in `release.yml` (P3b shape); `ci.yml` `pytest` job on.
    `CHANGELOG.md` keeps its history; the first section from this repo is
    `## [<Q4 version>]` "Moved into the RevitDevTool repository; no behavior change".
-6. **Docs and skills:** `docs/agents/mcp-pytest-bridge.md` (contracts and golden fixtures
+6. **Docs and skills:** `docs/architecture/Execution/pytest-bridge.md` (contracts and golden fixtures
    in one repo; bump `PytestProtocol` and `constants.py` in the same PR),
    `.agents/skills/revit-pytest/SKILL.md` (path `source/RevitDevTool.PyTest`, `pixi run
    live`), `AGENTS.md` repo anchors, root `.gitignore` (`source/RevitDevTool.PyTest/.pixi`,
@@ -715,7 +715,7 @@ replaced (L27). Check with `rg -i "gitversion|PublishRelease|PublishTestAdapter|
 outside `docs/decisions/` and `docs/plans/completed/`: no hit.
 
 - Update `.agents/skills/build/SKILL.md`, `docs/agents/test-matrix.md`,
-  `docs/agents/verification.md`, and the product/architecture pages that describe
+  `.agents/skills/diagnose-host/SKILL.md`, and the product/architecture pages that describe
   update discovery (0048 text) — one layer each, per `AGENTS.md`.
 - Pages and comments that name the old workflows or GitVersion (each phase may already
   fix the ones it touches): `docs/agents/build-matrix.md`, `docs/agents/host-boundaries.md`,
@@ -724,7 +724,7 @@ outside `docs/decisions/` and `docs/plans/completed/`: no hit.
   `DevTools.TestAdapter.csproj`, `PackTestAdapterModule.cs`, `UpdateOptions.cs`.
 - `docs/decisions/README.md` and the product page for updates: discovery through
   `channels.json`, two versions shown in the Updates tab.
-- `docs/agents/mcp-pytest-bridge.md` and `AGENTS.md`: PyTest is in-repo (after P4).
+- `docs/architecture/Execution/pytest-bridge.md` and `AGENTS.md`: PyTest is in-repo (after P4).
 - New `docs/agents/release.md`, the one runbook 0059 promises: the release steps, each
   marked by hand or automatic (draft with `build -- changelog`, bump PR, `result`, Run
   workflow with the product, environment approval, then publish, `channels`, and

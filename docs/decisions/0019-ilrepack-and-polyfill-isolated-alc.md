@@ -132,7 +132,7 @@ filename.
    the merged output in Windows PowerShell (`props/Test-RepackLoad.ps1`) and
    fails the build on a `TypeLoadException` (`RPL001`), so a union collision
    fails the build, not host startup (crash logs:
-   `docs/agents/verification.md#diagnostic-logs`).
+   the `diagnose-host` skill).
 
 ## Alternatives Considered
 

@@ -685,7 +685,7 @@ is not required. Live evidence includes an actual Revit API smoke through
 
 ### Remaining gaps (carry into next session)
 
-Tracked evidence: [`docs/agents/nunit-native-runtime-verification.md`](../../agents/nunit-native-runtime-verification.md).
+Tracked evidence: [`docs/agents/nunit-native-runtime-verification.md`](2026-08-12-nunit-native-runtime-verification.md).
 
 | Gap | Severity | Notes / next action |
 |-----|----------|---------------------|

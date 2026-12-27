@@ -37,7 +37,8 @@ which starts as a copy of the AutoCAD one:
 }
 ```
 
-Restart the host after editing either file; the registry is not hot-reloaded.
+`add_tools` registers and reloads a toolset while the host runs, and writes the same file. Only an edit made
+to the file by hand needs a host restart.
 
 Register one of `PythonDemo/mcp_toolset` and `samples/RevitMcpToolSet` at a
 time. Both expose the same `revit_*` names with different schemas (snake_case vs

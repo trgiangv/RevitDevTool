@@ -111,4 +111,3 @@ PEP 723 parsing: `PythonDepsManager` through `Parser.py`. Installed-state JSON m
 - Orchestrator / package UI: [code-execution.md](code-execution.md) (`IPythonPackageStore` for the current backend)
 - Pytest CPython `tests/run` uses this same initializer: [pytest-bridge.md](pytest-bridge.md)
 - Product contract: [product/execution.md](../../product/execution.md)
-- Agent digest: [execution-system.md](../../agents/execution-system.md)

@@ -1,13 +1,13 @@
 # NUnit Native Runtime: Live Verification Record
 
 Closed evidence for Task 8 of
-[`2026-08-12-nunit-native-runtime-mtp.md`](../plans/completed/2026-08-12-nunit-native-runtime-mtp.md),
+[`2026-08-12-nunit-native-runtime-mtp.md`](2026-08-12-nunit-native-runtime-mtp.md),
 recorded 2026-08-12 and 2026-08-13. Raw artifacts:
 `%LOCALAPPDATA%\RevitDevTool\task8-evidence\`.
 
 Outcome: the async blocker is closed and generation isolation is proven live on
 modern hosts. Live `generation.unloaded` is not reachable under cooperative CLR
-unload inside Revit, so [ADR 0016](../decisions/0016-nunit-native-runtime-and-mtp-first-integration.md)
+unload inside Revit, so [ADR 0016](../../decisions/0016-nunit-native-runtime-and-mtp-first-integration.md)
 §4 treats isolation as the requirement and `generation.retained` as expected
 live. Further NUnit static scrubbing will not change that result.
 
