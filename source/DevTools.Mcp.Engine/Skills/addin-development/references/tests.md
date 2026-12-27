@@ -20,7 +20,7 @@ that framework.
 </ItemGroup>
 ```
 
-Add the Autodesk API reference for that year. Do not add `NUnit3TestAdapter` or another test adapter.
+Add the Autodesk API reference for that year. Do not add a VSTest adapter or any other test adapter.
 
 ```powershell
 dotnet run --project MyTests.csproj -- --list-tests
