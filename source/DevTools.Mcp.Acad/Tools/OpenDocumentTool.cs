@@ -28,11 +28,13 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
         Open a Plant 3D project, or a drawing, in the running host.
 
         filePath is one of:
-        - the full path to a project's Project.xml: makes it the current project and returns the paths of its drawings by project part (PnId, Piping, Iso, Ortho). No drawing opens.
+        - the full path to a project's Project.xml: makes it the current project and returns the paths of its drawings by project part (PnId, Piping, Iso, Ortho). notOnDisk lists drawings that have no file on this computer. No drawing opens.
         - the full path to a .dwg, .dxf, or .dwt: opens it and makes it the active document.
 
         A drawing does not bring its project with it. To work with project data, open Project.xml first, then the drawing.
         Close the drawings of the current project before opening another project.
+        A drawing of a cloud project is refused unless it is already open: the user opens it in Project Manager, which downloads it and checks it out.
+        A project made by an older version of Plant 3D is refused: the user migrates it in Project Manager.
         """;
 
     private readonly IHostContextExecutor _hostContext;
@@ -69,9 +71,9 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
 
         try
         {
-            if (_isPlant && PlantProject.IsProjectFile(filePath))
+            if (_isPlant && PlantProjectFile.Read(filePath) is { } projectFile)
             {
-                var project = await _hostContext.ExecuteAsync(() => PlantProject.Open(filePath), cancellationToken).ConfigureAwait(false);
+                var project = await _hostContext.ExecuteAsync(() => PlantProject.Open(projectFile), cancellationToken).ConfigureAwait(false);
                 return project.Success ? ToolHelpers.Result(project) : ToolHelpers.ErrorResult(project);
             }
 
@@ -79,7 +81,7 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
                 return ToolHelpers.ErrorResult($"'{filePath}' is not a drawing or a Plant 3D project file.");
 
             var drawing = await _hostContext.ExecuteAsync(() => Open(filePath), cancellationToken).ConfigureAwait(false);
-            return ToolHelpers.Result(drawing);
+            return drawing.Success ? ToolHelpers.Result(drawing) : ToolHelpers.ErrorResult(drawing);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -89,13 +91,24 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
 
     private DocumentOperationResult Open(string filePath)
     {
-        var document = AcApp.DocumentManager.Open(filePath, false);
+        var project = _isPlant ? PlantProjectFile.OwnerOf(filePath) : null;
+        var document = FindOpen(filePath) ?? (project is { IsCloud: true } ? null : AcApp.DocumentManager.Open(filePath, false));
+        if (document is null)
+            return new DocumentOperationResult(false, $"'{filePath}' belongs to a cloud project. Opened by path, it skips the download, check-out, and sync of Plant 3D. The user must open it in Project Manager; after that, this tool can make it active.");
+
         AcApp.DocumentManager.MdiActiveDocument = document;
 
         var message = $"Opened '{document.Name}'.";
-        if (_isPlant && PlantProject.ClosedProjectOf(filePath) is { } project)
-            message += $" Its project is not the current one. To work in that project, close this drawing, then open '{project}' and the drawing again.";
+        if (project is not null && !PlantProject.IsOpen(project.Path))
+            message += $" Its project is not the current one. To work in that project, close this drawing, then open '{project.Path}' and the drawing again.";
 
         return new DocumentOperationResult(true, message, document.Name, document.Name);
+    }
+
+    private static Document? FindOpen(string filePath)
+    {
+        var path = Path.GetFullPath(filePath);
+        return AcApp.DocumentManager.Cast<Document>()
+            .FirstOrDefault(document => document.Name.Equals(path, StringComparison.OrdinalIgnoreCase));
     }
 }

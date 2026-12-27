@@ -83,12 +83,13 @@ public sealed class AcadArgumentBuilderTests
     }
 
     [TestMethod]
-    [DataRow(@"C:\plant\Project.xml", false)]
-    [DataRow(@"C:\plant\pid.dwg", true)]
-    public void Only_drawings_go_on_the_command_line(string file, bool expected)
+    [DataRow(HostApp.Plant3D, @"C:\plant\Project.xml", false)]
+    [DataRow(HostApp.Plant3D, @"C:\plant\pid.dwg", false)]
+    [DataRow(HostApp.AutoCad, @"C:\plant\pid.dwg", true)]
+    public void Plant3D_files_stay_off_the_command_line(HostApp host, string file, bool expected)
     {
         using var dir = new TempInstallDir(withDbx: false);
-        var args = _builder.Build(new HostLaunchRequest(HostApp.Plant3D, "2027", file, null), dir.ExePath);
+        var args = _builder.Build(new HostLaunchRequest(host, "2026", file, null), dir.ExePath);
         Assert.AreEqual(expected, args.Contains(file));
     }
 

@@ -1,6 +1,4 @@
 using Autodesk.AutoCAD.ApplicationServices;
-using System.Xml;
-using System.Xml.Linq;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace DevTools.Mcp.Acad.Plant;
@@ -11,43 +9,19 @@ namespace DevTools.Mcp.Acad.Plant;
 /// </summary>
 internal static class PlantProject
 {
-    private const string FileName = "Project.xml";
-
     private static Func<object?>? _current;
     private static Action<string>? _open;
+    private static Func<string, bool>? _needsMigration;
 
-    public static bool IsProjectFile(string path)
+    public static PlantProjectResult Open(PlantProjectFile file)
     {
-        if (!Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        try
-        {
-            return XDocument.Load(path).Root?.Element("ProjectParts") is not null;
-        }
-        catch (XmlException)
-        {
-            return false;
-        }
-    }
-
-    public static string? ClosedProjectOf(string drawingPath)
-    {
-        for (var folder = Path.GetDirectoryName(drawingPath); folder is not null; folder = Path.GetDirectoryName(folder))
-        {
-            var file = Path.Combine(folder, FileName);
-            if (File.Exists(file) && IsProjectFile(file))
-                return IsOpen(file) ? null : file;
-        }
-
-        return null;
-    }
-
-    public static PlantProjectResult Open(string projectFile)
-    {
+        var projectFile = file.Path;
         if (!IsOpen(projectFile))
         {
-            var drawings = Drawings().Values.SelectMany(paths => paths).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (NeedsMigration(file.Version))
+                return new PlantProjectResult(false, $"The project was made by an older version of Plant 3D. Plant 3D asks in a dialog before it migrates a project, and older versions cannot open it afterwards. The user must open it in Project Manager: {projectFile}");
+
+            var drawings = Drawings(File.Exists).Values.SelectMany(paths => paths).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var open = AcApp.DocumentManager.Cast<Document>().Select(document => document.Name).Where(drawings.Contains).ToList();
             if (open.Count > 0)
                 return new PlantProjectResult(false, $"Close the drawings of the current project first: {string.Join(", ", open)}");
@@ -59,16 +33,16 @@ internal static class PlantProject
                 return new PlantProjectResult(false, $"The project did not open: {projectFile}");
         }
 
-        return new PlantProjectResult(true, $"Opened the project '{Current()!.Name}'.", projectFile, Drawings());
+        return new PlantProjectResult(true, $"Opened the project '{Current()!.Name}'.", projectFile, Drawings(File.Exists), Drawings(path => !File.Exists(path)));
     }
 
-    private static bool IsOpen(string projectFile) =>
+    public static bool IsOpen(string projectFile) =>
         Current() is { } project
         && string.Equals(Folder((string)project.ProjectFolderPath), Folder(Path.GetDirectoryName(projectFile)!), StringComparison.OrdinalIgnoreCase);
 
     private static string Folder(string path) => Path.GetFullPath(path).TrimEnd('\\');
 
-    private static Dictionary<string, List<string>> Drawings()
+    private static Dictionary<string, List<string>> Drawings(Func<string, bool> include)
     {
         var drawings = new Dictionary<string, List<string>>();
         if (Current() is not { } project)
@@ -78,11 +52,23 @@ internal static class PlantProject
         {
             var paths = new List<string>();
             foreach (var drawing in part.GetPnPDrawingFiles())
-                paths.Add((string)part.GetLocalResolvedFilePath(drawing));
-            drawings[(string)project.ProjectPartName(part)] = paths;
+            {
+                var path = (string)part.GetLocalResolvedFilePath(drawing);
+                if (include(path))
+                    paths.Add(path);
+            }
+
+            if (paths.Count > 0)
+                drawings[(string)project.ProjectPartName(part)] = paths;
         }
 
         return drawings;
+    }
+
+    private static bool NeedsMigration(string version)
+    {
+        _needsMigration ??= Bind<Func<string, bool>>("PnPProjectManagerMgd", "Autodesk.ProcessPower.ProjectManager.Migration.PnPProjectMigrationHelper", "IsVersionRequireMigration", typeof(string));
+        return _needsMigration(version);
     }
 
     private static dynamic? Current()

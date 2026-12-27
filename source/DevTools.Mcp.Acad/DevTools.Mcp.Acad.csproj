@@ -20,4 +20,8 @@
     <ItemGroup>
         <EmbeddedResource Include="Content\**\*" />
     </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="AcadDevTool.Tests" />
+    </ItemGroup>
 </Project>
