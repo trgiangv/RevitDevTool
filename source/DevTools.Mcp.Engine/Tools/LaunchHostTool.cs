@@ -50,7 +50,7 @@ public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService la
         string? versionNumber = null,
         [Description("UI language as a .NET culture name (default 'en-US').")]
         string? languageCode = null,
-        [Description("Model to open: any filePath open_document takes. Set hostApp and versionNumber for a cloud:// path.")]
+        [Description("Model to open: any filePath open_document takes. Set hostApp for a Plant 3D Project.xml, and hostApp and versionNumber for a cloud:// path.")]
         string? filePath = null,
         CancellationToken cancellationToken = default)
     {

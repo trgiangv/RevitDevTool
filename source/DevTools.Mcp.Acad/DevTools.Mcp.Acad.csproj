@@ -13,6 +13,10 @@
                           Condition="'$(TargetFramework)' == 'net10.0-windows'" />
     </ItemGroup>
 
+    <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
+        <Reference Include="Microsoft.CSharp" />
+    </ItemGroup>
+
     <ItemGroup>
         <EmbeddedResource Include="Content\**\*" />
     </ItemGroup>

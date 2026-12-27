@@ -82,7 +82,7 @@ The list does not change when you register toolsets. Host and toolset capabiliti
 | --- | --- |
 | `execute_csharp_code` | Run C# code in the host context |
 | `execute_python_code` | Run Python code in the host context |
-| `open_document` | Open a document in the host: a file, or in Revit also `RSN://server/model.rvt` or `cloud://{region}/{projectGuid}/{modelGuid}` for Autodesk Docs; in Revit, `worksets` limits which user worksets open |
+| `open_document` | Open a document in the host: a file, in Plant 3D also the `Project.xml` of a project, or in Revit also `RSN://server/model.rvt` or `cloud://{region}/{projectGuid}/{modelGuid}` for Autodesk Docs; in Revit, `worksets` limits which user worksets open |
 | `find_cloud_model` | Revit: find Autodesk Docs cloud models by project and model name, with the account signed in to Revit, and get the path and worksets for `open_document` |
 | `close_document` | Close the active document in the host; `save` defaults to false |
 | `navigate_history` | Move backward or forward through supported model changes |

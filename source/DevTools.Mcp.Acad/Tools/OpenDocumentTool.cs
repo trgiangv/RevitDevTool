@@ -1,5 +1,7 @@
 using Autodesk.AutoCAD.ApplicationServices;
 using DevTools.Execution.Abstractions;
+using DevTools.Hosting;
+using DevTools.Mcp.Acad.Plant;
 using DevTools.Mcp.Core.Protocol;
 using DevTools.Mcp.Core.Utils;
 using DevTools.Mcp.Providers;
@@ -21,18 +23,32 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
         The returned path opens the same drawing again.
         """;
 
-    private readonly IHostContextExecutor _hostContext;
+    public const string PlantToolDescription =
+        """
+        Open a Plant 3D project, or a drawing, in the running host.
 
-    public OpenDocumentTool(IHostContextExecutor hostContext)
+        filePath is one of:
+        - the full path to a project's Project.xml: makes it the current project and returns the paths of its drawings by project part (PnId, Piping, Iso, Ortho). No drawing opens.
+        - the full path to a .dwg, .dxf, or .dwt: opens it and makes it the active document.
+
+        A drawing does not bring its project with it. To work with project data, open Project.xml first, then the drawing.
+        Close the drawings of the current project before opening another project.
+        """;
+
+    private readonly IHostContextExecutor _hostContext;
+    private readonly bool _isPlant;
+
+    public OpenDocumentTool(IHostContextExecutor hostContext, IHostAppInfo hostApp)
     {
         _hostContext = hostContext;
+        _isPlant = hostApp.Host is HostApp.Plant3D;
         ServerTool = McpServerTool.Create(
             OpenAsync,
             new McpServerToolCreateOptions
             {
                 Name = McpSpecKeys.Tool.OpenDocument,
                 Title = "Open Document",
-                Description = ToolDescription,
+                Description = _isPlant ? PlantToolDescription : ToolDescription,
                 Destructive = true,
                 OpenWorld = true
             });
@@ -53,6 +69,15 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
 
         try
         {
+            if (_isPlant && PlantProject.IsProjectFile(filePath))
+            {
+                var project = await _hostContext.ExecuteAsync(() => PlantProject.Open(filePath), cancellationToken).ConfigureAwait(false);
+                return project.Success ? ToolHelpers.Result(project) : ToolHelpers.ErrorResult(project);
+            }
+
+            if (Path.GetExtension(filePath).Equals(".xml", StringComparison.OrdinalIgnoreCase))
+                return ToolHelpers.ErrorResult($"'{filePath}' is not a drawing or a Plant 3D project file.");
+
             var drawing = await _hostContext.ExecuteAsync(() => Open(filePath), cancellationToken).ConfigureAwait(false);
             return ToolHelpers.Result(drawing);
         }
@@ -62,11 +87,15 @@ public sealed class OpenDocumentTool : IBuiltInMcpTool
         }
     }
 
-    private static DocumentOperationResult Open(string filePath)
+    private DocumentOperationResult Open(string filePath)
     {
         var document = AcApp.DocumentManager.Open(filePath, false);
         AcApp.DocumentManager.MdiActiveDocument = document;
 
-        return new DocumentOperationResult(true, $"Opened '{document.Name}'.", document.Name, document.Name);
+        var message = $"Opened '{document.Name}'.";
+        if (_isPlant && PlantProject.ClosedProjectOf(filePath) is { } project)
+            message += $" Its project is not the current one. To work in that project, close this drawing, then open '{project}' and the drawing again.";
+
+        return new DocumentOperationResult(true, message, document.Name, document.Name);
     }
 }

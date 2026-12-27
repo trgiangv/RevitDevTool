@@ -31,9 +31,11 @@ public sealed class AcadArgumentBuilder : IHostArgumentBuilder
         arguments.Add("/language");
         arguments.Add(request.LanguageCulture);
 
-        if (!string.IsNullOrWhiteSpace(request.FilePath))
+        if (!string.IsNullOrWhiteSpace(request.FilePath) && !IsPlantProject(request.FilePath!))
             arguments.Add(request.FilePath!);
 
         return arguments;
     }
+
+    private static bool IsPlantProject(string path) => Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase);
 }

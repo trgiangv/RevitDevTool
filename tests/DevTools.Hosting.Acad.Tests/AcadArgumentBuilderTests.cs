@@ -82,6 +82,16 @@ public sealed class AcadArgumentBuilderTests
         Assert.DoesNotContain("ENU", args);
     }
 
+    [TestMethod]
+    [DataRow(@"C:\plant\Project.xml", false)]
+    [DataRow(@"C:\plant\pid.dwg", true)]
+    public void Only_drawings_go_on_the_command_line(string file, bool expected)
+    {
+        using var dir = new TempInstallDir(withDbx: false);
+        var args = _builder.Build(new HostLaunchRequest(HostApp.Plant3D, "2027", file, null), dir.ExePath);
+        Assert.AreEqual(expected, args.Contains(file));
+    }
+
     private sealed class TempInstallDir : IDisposable
     {
         private readonly string _dir;
