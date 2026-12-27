@@ -39,8 +39,7 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
             return ExecutionResult.Failed($"No [CommandMethod] method found on type '{type.Name}'.");
 
         var target = method.IsStatic ? null : compiledCommand;
-        InvokeMethod(method, target);
-        return ExecutionResult.Succeeded();
+        return InvokeMethod(method, target);
     }
 
     private static MethodInfo? FindCommandMethod(Type type)
@@ -51,8 +50,9 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
             m.GetParameters().Length == 0);
     }
 
-    private static void InvokeMethod(MethodInfo method, object? target)
+    private ExecutionResult InvokeMethod(MethodInfo method, object? target)
     {
+        var before = ReadCommandLine();
         try
         {
             method.Invoke(target, null);
@@ -61,10 +61,25 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
         {
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(TelemetryReporter.MarkExternal(ex.InnerException)).Throw();
         }
+
+        return ExecutionResult.Succeeded(CommandLineHistory.Added(before, ReadCommandLine()));
+    }
+
+    private IReadOnlyList<string> ReadCommandLine()
+    {
+        try
+        {
+            return CommandLineHistory.Read();
+        }
+        catch (System.Exception ex)
+        {
+            logger.ZLogWarning($"[AcadCommandRunner] Command line text not read: {ex.Message}");
+            return [];
+        }
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private static ExecutionResult ExecuteInContext(AssemblyIsolationSession session, CommandItem commandItem)
+    private ExecutionResult ExecuteInContext(AssemblyIsolationSession session, CommandItem commandItem)
     {
         var (typeName, methodName) = SplitFullClassName(commandItem.FullClassName);
         var assembly = session.LoadEntryAssembly();
@@ -77,8 +92,7 @@ public sealed class AcadCommandRunner(ILogger<AcadCommandRunner> logger, HostAss
             return ExecutionResult.Failed($"Method '{methodName}' not found on type '{typeName}'.");
 
         var instance = method.IsStatic ? null : Activator.CreateInstance(type);
-        InvokeMethod(method, instance);
-        return ExecutionResult.Succeeded();
+        return InvokeMethod(method, instance);
     }
 #if NETFRAMEWORK
     private ExecutionResult ExecuteInAppDomain(CommandItem commandItem)

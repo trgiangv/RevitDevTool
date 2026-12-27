@@ -61,6 +61,7 @@ Rules of that path:
 ## What it does not solve
 
 - Setting `MdiActiveDocument` inside the callback does not switch the active document before the callback returns. The next executor call observes the new active document.
+- AutoCAD raises no event for `Editor.WriteMessage`. `AcadCommandRunner` reads the command line history (`Autodesk.AutoCAD.Internal.Utils.GetLastCommandLines`) before and after a command, and the added lines are the result of `execute_csharp_code` and `run_command`. The history keeps `CMDHISTLINES` lines (400 by default), so longer output loses its start.
 - A drawing cannot close from inside its own command context. `close_document` uses the executor only to subscribe to `Application.Idle`, and calls `CloseAndSave` or `CloseAndDiscard` there. `Database.Dispose()` does not close a drawing: AutoCAD keeps it open and its file locked.
 - `Database.SaveAs` can write the file while `Database.Filename` still names the previous drawing for the rest of that callback.
 - A handler that runs with no active document is on the UI thread in application context. It can open a drawing. It cannot assume `Editor` or `Database` exist.

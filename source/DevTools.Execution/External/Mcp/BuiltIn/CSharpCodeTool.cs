@@ -166,7 +166,7 @@ public sealed class CSharpCodeTool : IBuiltInMcpTool
                 }
             }
 
-            The host runs Execute() in command context on the AutoCAD thread. LockDocument only when modifying a document other than the current one. Use #r and #r "nuget:" for extra assemblies.
+            The host runs Execute() in command context on the AutoCAD thread. LockDocument only when modifying a document other than the current one. Text from Editor.WriteMessage is the result. Use #r and #r "nuget:" for extra assemblies.
             """ + $" For a Python script, use {McpSpecKeys.Tool.ExecutePython}. Errors: {McpSpecKeys.Result.Compilation} fix the code, {McpSpecKeys.Result.Runtime} check logic, {McpSpecKeys.Result.Rollback} constraint violation.",
         _ =>
             "Compile and execute C# in the host process. Send the host command entry type, not a snippet. " +
