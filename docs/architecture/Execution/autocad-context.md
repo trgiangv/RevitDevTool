@@ -1,6 +1,6 @@
 # AutoCAD Execution Context
 
-`AcadHostContextExecutor` (`source/AcadDevTool/Adapters/AcadHostContextExecutor.cs`) is the AutoCAD-family implementation of `IHostContextExecutor`. MCP, pytest (`tests/run`), Microsoft Testing Platform (`testing/run`), command run, and the document tools all enter the host through it. Revit uses `ExternalEvent` in `RevitHostContextExecutor`. AutoCAD does not.
+`AcadHostContextExecutor` (`source/AcadDevTool/Adapters/AcadHostContextExecutor.cs`) is the AutoCAD-family implementation of `IHostContextExecutor`. It moves the call to the UI thread; `AcadContextExecutor` (`source/AcadDevTool.Core/`) enters the execution context. MCP, pytest (`tests/run`), Microsoft Testing Platform (`testing/run`), command run, and the document tools all enter the host through it. Revit uses `ExternalEvent` in `RevitHostContextExecutor`. AutoCAD does not.
 
 `Document.LockDocument()` locks a document for read/write. It does not move work onto the UI thread and it does not enter command context.
 
@@ -62,7 +62,7 @@ Rules of that path:
 
 - Setting `MdiActiveDocument` inside the callback does not switch the active document before the callback returns. The next executor call observes the new active document.
 - AutoCAD raises no event for `Editor.WriteMessage`. `AcadCommandRunner` reads the command line history (`Autodesk.AutoCAD.Internal.Utils.GetLastCommandLines`) before and after a command, and the added lines are the result of `execute_csharp_code` and `run_command`. The history keeps `CMDHISTLINES` lines (400 by default), so longer output loses its start. A command method that returns a `string` adds that text to the result; it is the only result when no drawing is open, because there is no `Editor`.
-- A drawing cannot close from inside its own command context. `close_document` uses the executor only to subscribe to `Application.Idle`, and calls `CloseAndSave` or `CloseAndDiscard` there. `Database.Dispose()` does not close a drawing: AutoCAD keeps it open and its file locked.
+- A drawing cannot close from inside its own command context. `close_document` uses `AcadContextExecutor.ExecuteWhenIdleAsync`, which subscribes to `Application.Idle` once, and calls `CloseAndSave` or `CloseAndDiscard` there. The cloud view of `open_document` uses it too. `Database.Dispose()` does not close a drawing: AutoCAD keeps it open and its file locked.
 - `Database.SaveAs` can write the file while `Database.Filename` still names the previous drawing for the rest of that callback.
 - A handler that runs with no active document is on the UI thread in application context. It can open a drawing. It cannot assume `Editor` or `Database` exist.
 - `ComponentManager.Ribbon.Dispatcher` is only a fallback. The dispatcher captured at host startup (`HostUiHelper.Initialize` from `HostBackgroundController`) is the one the executor prefers.

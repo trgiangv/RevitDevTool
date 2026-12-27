@@ -65,6 +65,7 @@ addin:
   - 'global.json'
   - 'libs/pythonnet-stub-generator/csharp/PythonNetStubGenerator/**'
   - 'props/**'
+  - 'source/AcadDevTool.Core/**'
   - 'source/AcadDevTool/**'
   - 'source/DevTools.AssemblyIsolation/**'
   - 'source/DevTools.BindingFixer/**'

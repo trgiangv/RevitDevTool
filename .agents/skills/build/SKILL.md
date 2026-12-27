@@ -26,7 +26,7 @@ changed `.cs` and `.xaml` files ([formatting-linting.md](../../../docs/agents/fo
 |------------|---------------|
 | Shared `DevTools.*` or tests (multi-TFM) | `dotnet build <csproj> -c Debug` |
 | `RevitDevTool` / `DevTools.Mcp.Revit` | `dotnet build source/RevitDevTool/RevitDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
-| `AcadDevTool` / `DevTools.Mcp.Acad` | `dotnet build source/AcadDevTool/ACadDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
+| `AcadDevTool` / `AcadDevTool.Core` / `DevTools.Mcp.Acad` | `dotnet build source/AcadDevTool/ACadDevTool.csproj -c Debug.Autodesk.2025` + compile-only props |
 | `build/` packaging | `-c Release` on the affected project |
 | Code sensitive to the host year | Repeat with `-c Debug.Autodesk.2022` (net48) and `.2027` (net10) |
 
@@ -44,7 +44,7 @@ everywhere, default false). So:
 | Project | Compile-only props |
 |---------|--------------------|
 | Shared `DevTools.*` (no `UseRevit` / `UseAutoCad`) | Not needed; the flags do nothing |
-| `RevitDevTool`, `RevitDevTool.Core`, `DevTools.Mcp.Revit`, `AcadDevTool`, `DevTools.Mcp.Acad` | Needed, otherwise the build deploys and ILRepacks |
+| `RevitDevTool`, `RevitDevTool.Core`, `DevTools.Mcp.Revit`, `AcadDevTool`, `AcadDevTool.Core`, `DevTools.Mcp.Acad` | Needed, otherwise the build deploys and ILRepacks |
 | Projects with their own `ILRepackable=true` (e.g. `DevTools.TestAdapter`) | Only `-p:ILRepackable=false`, to skip repack |
 
 ```powershell

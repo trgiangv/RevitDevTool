@@ -9,7 +9,7 @@ under `docs/product/`.
 ```text
 Host projects (RevitDevTool, AcadDevTool)
   -> shared platform (source/DevTools.*)
-  -> host-only helpers only when API-bound (e.g. RevitDevTool.Core)
+  -> host-only helpers only when API-bound (e.g. RevitDevTool.Core, AcadDevTool.Core)
 ```
 
 Default: features are sharable. Host API, threading, and host-specific rendering
@@ -46,5 +46,5 @@ stays `FileMetadata.*`; add-in DI lives in `RevitDevTool/Composition` /
 
 - Shared: `source/DevTools.*` (Hosting, Hosting.Revit, Hosting.Acad, Execution, Execution.Abstractions, Ipc, Mcp, Mcp.Engine, Mcp.Catalog + Mcp.Revit/Acad, FileMetadata.Core/Revit/Acad, Logging, Presentation, Settings, Telemetry, UI, Utilities, Update, Daemon, Daemon.Core, Testing.Abstractions/Transport/Host, NUnit.MTP/Runtime, TUnit.MTP/Runtime, MSTest.MTP/Runtime, TestAdapter, TestRunner)
 - Revit host: `source/RevitDevTool/`; Revit-only helpers: `source/RevitDevTool.Core/`; in-host MCP tools: `source/DevTools.Mcp.Revit/`
-- AutoCAD host: `source/AcadDevTool/`; in-host MCP tools: `source/DevTools.Mcp.Acad/`
+- AutoCAD host: `source/AcadDevTool/`; AutoCAD-only helpers: `source/AcadDevTool.Core/`; in-host MCP tools: `source/DevTools.Mcp.Acad/`
 - Samples: `samples/`; build: `build/`; scripts: `scripts/`

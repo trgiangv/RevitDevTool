@@ -1,3 +1,4 @@
+using AcadDevTool.Core;
 using Autodesk.AutoCAD.ApplicationServices;
 using DevTools.Execution.Abstractions;
 using DevTools.Mcp.Core.Protocol;

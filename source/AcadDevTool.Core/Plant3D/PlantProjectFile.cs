@@ -1,10 +1,10 @@
 using System.Xml;
 using System.Xml.Linq;
 
-namespace DevTools.Mcp.Acad.Plant;
+namespace AcadDevTool.Core.Plant3D;
 
 /// <summary>What a Project.xml on disk says about its project, read without Plant 3D.</summary>
-internal sealed record PlantProjectFile(string Path, string Version, bool IsCloud)
+public sealed record PlantProjectFile(string Path, string Version, bool IsCloud)
 {
     private const string FileName = "Project.xml";
     private const string LocalServer = "Default";

@@ -34,6 +34,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\libs\pythonnet-stub-generator\csharp\PythonNetStubGenerator\PythonNetStubGenerator.csproj" />
+        <ProjectReference Include="..\AcadDevTool.Core\AcadDevTool.Core.csproj" />
         <ProjectReference Include="..\DevTools.Presentation\DevTools.Presentation.csproj" />
         <ProjectReference Include="..\DevTools.UI\DevTools.UI.csproj" />
         <ProjectReference Include="..\DevTools.Utilities\DevTools.Utilities.csproj" />

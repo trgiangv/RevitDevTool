@@ -34,6 +34,9 @@
         <Project Path="source/RevitDevTool.Core/RevitDevTool.Core.csproj" />
         <Project Path="source/RevitDevTool.Tools/RevitDevTool.Tools.csproj" />
     </Folder>
+    <Folder Name="/Libs/AutoCAD/">
+        <Project Path="source/AcadDevTool.Core/AcadDevTool.Core.csproj" />
+    </Folder>
     <Folder Name="/Shared/">
         <Project Path="source/DevTools.Ipc/DevTools.Ipc.csproj">
             <BuildType Solution="Debug.Autodesk.2022|*" Project="Debug" />

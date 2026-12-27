@@ -1,3 +1,4 @@
+using AcadDevTool.Core;
 using Autodesk.AutoCAD.Runtime;
 using DevTools.AssemblyIsolation;
 using DevTools.AssemblyIsolation.Diagnostics;

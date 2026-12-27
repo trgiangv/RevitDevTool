@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <UseAutoCad>true</UseAutoCad>
+    </PropertyGroup>
+
+    <!-- Compile-only: the host supplies these assemblies, and only Plant 3D has them.
+         Take the first release of the year: .NET 8 and later do not load an assembly older than the one compiled against. -->
+    <ItemGroup>
+        <!-- No package has Plant 3D 2024. The 2023 one fits: .NET Framework does not compare the versions of unsigned assemblies. -->
+        <PackageReference Include="Plant3D2023-2025.SDK" VersionOverride="2023.0.0" IncludeAssets="compile" PrivateAssets="all" Condition="'$(AutoCadVersion)' == '2024'" />
+        <PackageReference Include="Plant3D2023-2025.SDK" VersionOverride="2025.0.0" IncludeAssets="compile" PrivateAssets="all" Condition="'$(AutoCadVersion)' == '2025'" />
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(AutoCadVersion)' == '2026' Or '$(AutoCadVersion)' == '2027'">
+        <PackageReference Include="Speckle.Plant3D.API" VersionOverride="$(AutoCadVersion).0.0" IncludeAssets="compile" PrivateAssets="all" />
+        <!-- Speckle.Plant3D.API brings this package in. Turn it off: AutoCAD.NET already gives the same assemblies. -->
+        <PackageReference Include="Speckle.AutoCAD.API" VersionOverride="$(AutoCadVersion).0.0" ExcludeAssets="all" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DevTools.Execution.Abstractions\DevTools.Execution.Abstractions.csproj" />
+    </ItemGroup>
+</Project>

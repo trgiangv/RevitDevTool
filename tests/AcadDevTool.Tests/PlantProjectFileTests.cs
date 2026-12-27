@@ -1,4 +1,4 @@
-using DevTools.Mcp.Acad.Plant;
+using AcadDevTool.Core.Plant3D;
 
 namespace AcadDevTool.Tests;
 

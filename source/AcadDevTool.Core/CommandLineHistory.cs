@@ -2,13 +2,13 @@ using System.Runtime.CompilerServices;
 using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 using AcadUtils = Autodesk.AutoCAD.Internal.Utils;
 
-namespace AcadDevTool.Adapters;
+namespace AcadDevTool.Core;
 
 /// <summary>
 /// The text that <c>Editor.WriteMessage</c> leaves on the command line, newest line first.
 /// AutoCAD raises no event for it, so a run compares the history before and after.
 /// </summary>
-internal static class CommandLineHistory
+public static class CommandLineHistory
 {
     private const int MaxLines = 2048;
 

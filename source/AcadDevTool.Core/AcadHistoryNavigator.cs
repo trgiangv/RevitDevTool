@@ -2,7 +2,7 @@ using Autodesk.AutoCAD.Internal;
 using System.Collections;
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
-namespace DevTools.Mcp.Acad.Tools;
+namespace AcadDevTool.Core;
 
 /// <summary>
 /// AutoCAD history navigator using Internal.Utils APIs.

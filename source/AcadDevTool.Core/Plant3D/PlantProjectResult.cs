@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace DevTools.Mcp.Acad.Plant;
+namespace AcadDevTool.Core.Plant3D;
 
 /// <param name="Drawings">Full paths of the drawings on this computer by project part, such as PnId or Piping.</param>
 /// <param name="NotOnDisk">The same for drawings that have no file on this computer, such as cloud drawings not downloaded yet.</param>

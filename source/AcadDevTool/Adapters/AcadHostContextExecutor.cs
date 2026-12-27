@@ -1,8 +1,7 @@
+using AcadDevTool.Core;
 using Autodesk.Windows;
 using DevTools.UI;
-using System.Runtime.ExceptionServices;
 using System.Windows.Threading;
-using AcadApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace AcadDevTool.Adapters;
 
@@ -25,10 +24,10 @@ public sealed class AcadHostContextExecutor : IHostContextExecutor
 
         var dispatcher = RequireDispatcher();
         if (dispatcher.CheckAccess())
-            return RunCoreAsync(handler, token);
+            return AcadContextExecutor.RunInCommandContextAsync(handler, token);
 
         return dispatcher
-            .InvokeAsync(() => RunCoreAsync(handler, token), DispatcherPriority.Normal, token)
+            .InvokeAsync(() => AcadContextExecutor.RunInCommandContextAsync(handler, token), DispatcherPriority.Normal, token)
             .Task
             .Unwrap();
     }
@@ -41,34 +40,6 @@ public sealed class AcadHostContextExecutor : IHostContextExecutor
             action();
             return true;
         }, token);
-    }
-
-    private static async Task<T> RunCoreAsync<T>(Func<T> handler, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var docs = AcadApp.DocumentManager;
-        if (docs.MdiActiveDocument is null || !docs.IsApplicationContext)
-            return handler();
-
-        T result = default!;
-        ExceptionDispatchInfo? failure = null;
-        await docs.ExecuteInCommandContextAsync(_ =>
-        {
-            try
-            {
-                token.ThrowIfCancellationRequested();
-                result = handler();
-            }
-            catch (Exception ex)
-            {
-                failure = ExceptionDispatchInfo.Capture(ex);
-            }
-
-            return Task.CompletedTask;
-        }, null);
-
-        failure?.Throw();
-        return result;
     }
 
     private static Dispatcher RequireDispatcher()

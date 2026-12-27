@@ -1,4 +1,4 @@
-using AcadDevTool.Adapters;
+using AcadDevTool.Core;
 
 namespace AcadDevTool.Tests;
 
