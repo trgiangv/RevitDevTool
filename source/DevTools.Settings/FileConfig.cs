@@ -18,9 +18,9 @@ public sealed class FileConfig(IOptions<PathOptions> pathOptions) : IFileConfig<
 
     public PathOptions Options => pathOptions.Value;
 
-    public T? Load<T>() where T : class
+    public T? Load<T>(string? name = null) where T : class
     {
-        var path = Options.GetSettingsPath<T>();
+        var path = Options.GetSettingsPath(name ?? typeof(T).Name);
         if (!File.Exists(path))
             return null;
 
@@ -35,9 +35,9 @@ public sealed class FileConfig(IOptions<PathOptions> pathOptions) : IFileConfig<
         }
     }
 
-    public void Save<T>(T config) where T : class
+    public void Save<T>(T config, string? name = null) where T : class
     {
-        var path = Options.GetSettingsPath<T>();
+        var path = Options.GetSettingsPath(name ?? typeof(T).Name);
         var json = JsonSerializer.Serialize(config, JsonOptions);
         File.WriteAllText(path, json);
     }

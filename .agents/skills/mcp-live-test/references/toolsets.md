@@ -24,8 +24,9 @@ Register them in `%AppData%\RevitDevTool\{Version}\Settings\McpRegistryConfig.js
 }
 ```
 
-AutoCAD and Civil 3D use `%AppData%\RevitDevTool\{Version}\Settings\AcadMcpRegistryConfig.json`
-(same root, separate file so it does not collide with Revit's):
+AutoCAD uses `%AppData%\RevitDevTool\{Version}\Settings\AcadMcpRegistryConfig.json`. Each vertical
+has its own file beside it, such as `Civil3DMcpRegistryConfig.json` or `Plant3DMcpRegistryConfig.json`,
+which starts as a copy of the AutoCAD one:
 
 ```json
 {

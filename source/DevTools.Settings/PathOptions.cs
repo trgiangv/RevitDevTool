@@ -19,7 +19,12 @@ public sealed class PathOptions
     /// <summary>
     /// Gets the full path for a settings file.
     /// </summary>
-    public string GetSettingsPath<T>() where T : class => Path.Combine(SettingsDirectory, $"{typeof(T).Name}.json");
+    public string GetSettingsPath<T>() where T : class => GetSettingsPath(typeof(T).Name);
+
+    /// <summary>
+    /// Gets the full path for a settings file that is not named after its type.
+    /// </summary>
+    public string GetSettingsPath(string name) => Path.Combine(SettingsDirectory, $"{name}.json");
 
     /// <summary>
     /// Ensures all directories exist. Called during configuration.

@@ -4,7 +4,7 @@ namespace AcadDevTool.Settings;
 
 /// <summary>
 /// AutoCAD-specific MCP registry config. Inherits all properties from McpRegistryConfig.
-/// Uses a distinct type name so FileConfig persists to AcadMcpRegistryConfig.json
-/// instead of colliding with Revit's McpRegistryConfig.json.
+/// AutoCAD keeps it in AcadMcpRegistryConfig.json, apart from Revit's McpRegistryConfig.json. Each other product of the
+/// family has its own file, such as Civil3DMcpRegistryConfig.json.
 /// </summary>
 public sealed class AcadMcpRegistryConfig : McpRegistryConfig;
