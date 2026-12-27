@@ -33,6 +33,9 @@ Rename an active plan when its ADR number or workstream id changed.
 
 | Plan | Decision |
 |------|----------|
+| [2026-12-26-mcp-skills.md](active/2026-12-26-mcp-skills.md) | [0085](../decisions/0085-mcp-server-ships-agent-skills.md) the MCP server ships agent skills |
+| [2026-12-20-daemon-native-aot.md](active/2026-12-20-daemon-native-aot.md) | [0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md) Daemon and MCP stdio as Native AOT; the live checklist is open |
+| [2026-12-19-test-engine-finish-0082.md](active/2026-12-19-test-engine-finish-0082.md) | [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md) test engine finish |
 | [2026-11-06-product-releases-0059.md](active/2026-11-06-product-releases-0059.md) | [0059](../decisions/0059-independent-product-releases-and-one-gate-ci.md) four products, `channels.json`, one-gate CI, PyTest in this repo |
 | [2026-10-25-auto-update.md](active/2026-10-25-auto-update.md) | [0046](../decisions/0046-per-year-release-payloads-and-update-manifest.md)–[0053](../decisions/0053-velopack-for-daemon-distribution.md) engine features left in Phase 2 (release work moved to 0059) |
 

@@ -6,6 +6,12 @@ parallel duplicate plans for the same workstream, and move a plan to
 `../completed/` only after the result is verified.
 
 
+## MCP skills (active)
+
+The MCP server publishes `revit-automation` and `autocad-automation` as agent skills
+([0085](../../decisions/0085-mcp-server-ships-agent-skills.md)):
+[2026-12-26-mcp-skills](2026-12-26-mcp-skills.md).
+
 ## Product releases and CI (active)
 
 Four products (`daemon`, `addin`, `nettest`, `pytest`), signed `channels.json`, one
