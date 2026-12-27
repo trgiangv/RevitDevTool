@@ -54,7 +54,7 @@ public sealed class HostPackagingOwnershipTests
 
         Assert.Contains("<Target Name=\"AssertHostLayout\"", layout, StringComparison.Ordinal);
         Assert.Contains("AfterTargets=\"RepackAddinFiles\"", layout, StringComparison.Ordinal);
-        Assert.Contains("('$(UseRevit)' == 'true' OR '$(UseAutoCad)' == 'true')", layout, StringComparison.Ordinal);
+        Assert.Contains("'$(MinUpdaterVersion)' != ''", layout, StringComparison.Ordinal);
         Assert.Contains("DevTools.Testing.Abstractions.dll must stay loose", layout, StringComparison.Ordinal);
         Assert.Contains("must stay merged into the add-in", layout, StringComparison.Ordinal);
     }
