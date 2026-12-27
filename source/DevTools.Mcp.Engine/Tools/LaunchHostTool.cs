@@ -8,17 +8,26 @@ using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.Versioning;
+using System.Text.Json;
 
 namespace DevTools.Mcp.Engine.Tools;
 
 [SupportedOSPlatform("windows")]
 public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService launchService)
 {
+    public const string ToolDescription =
+        """
+        Launch a host application and, optionally, open a model in it.
+        Returns when the host is connected and the model is open.
+
+        The host is hostApp, or follows from the extension of filePath: .rvt and .rfa are Revit; .dwg, .dxf, and .dwt are AutoCAD.
+
+        To open a model in a host that already runs, or with only some worksets, invoke open_document from code_mode instead.
+        """;
+
     private static readonly TimeSpan SessionTimeout = TimeSpan.FromMinutes(10);
-    private static readonly string[] HostAppEnumNames =
-        Enum.GetValues<HostApp>().Select(h => h.ToString()).ToArray();
+    private static readonly string[] HostAppEnumNames = [.. Enum.GetValues<HostApp>().Select(h => h.ToString())];
 
     public static McpServerTool Create(IHostSessions sessions, IHostLaunchService launchService)
     {
@@ -28,27 +37,20 @@ public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService la
             new McpServerToolCreateOptions
             {
                 Name = McpSpecKeys.Tool.LaunchHost,
-                Description =
-                    "Launch a host application, optionally opening a model file at startup. " +
-                    "Returns when the host session is connected. " +
-                    "hostApp is required unless filePath is set — then the host is inferred from the extension " +
-                    "(.rvt/.rfa → Revit, .dwg/.dxf/.dwt → AutoCAD). " +
-                    "languageCode is a .NET culture name such as en-US (default en-US). " +
-                    "To open a file in an already-running host, use code_mode to invoke open_document instead.",
+                Description = ToolDescription,
                 Destructive = true,
                 OpenWorld = true
             });
     }
 
-    [Description("Launch a host application and return when the host session is connected.")]
     public async Task<CallToolResult> LaunchAsync(
-        [Description("Revit, AutoCad, Civil3D, Plant3D, AcadArch, AcadMech, AcadElec, AcadMep, AcadMap3D, Navisworks. Optional when filePath is set.")]
+        [Description("Revit, AutoCad, Civil3D, Plant3D, AcadArch, AcadMech, AcadElec, AcadMep, AcadMap3D, Navisworks. Optional when filePath has a known extension.")]
         string? hostApp = null,
-        [Description("Version year (e.g. '2025'). Revit auto-detects from filePath; AutoCAD defaults to latest.")]
+        [Description("Release year, such as 2025. Default: the year that fits a Revit file, otherwise the newest installed.")]
         string? versionNumber = null,
         [Description("UI language as a .NET culture name (default 'en-US').")]
         string? languageCode = null,
-        [Description("Model file to open at startup. When set without hostApp, host is inferred from the extension.")]
+        [Description("Model to open: any filePath open_document takes. Set hostApp and versionNumber for a cloud:// path.")]
         string? filePath = null,
         CancellationToken cancellationToken = default)
     {
@@ -67,11 +69,8 @@ public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService la
                 [HostLaunchRequest.LanguageOptionKey] = languageCode.Trim()
             };
 
-        var request = new HostLaunchRequest(
-            parsedHost.Value,
-            versionNumber ?? "",
-            filePath,
-            options);
+        var file = FileOf(filePath);
+        var request = new HostLaunchRequest(parsedHost.Value, versionNumber ?? "", file, options);
 
         HostProcessStart started;
         try
@@ -83,27 +82,31 @@ public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService la
             return ToolHelpers.ErrorResult(ex.Message);
         }
 
+        return await ConnectAsync(started, parsedHost.Value, file ?? filePath, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CallToolResult> ConnectAsync(
+        HostProcessStart started, HostApp host, string? modelPath, CancellationToken cancellationToken)
+    {
         try
         {
             var status = await WaitForSessionAsync(started.Process, cancellationToken).ConfigureAwait(false);
+            if (status is not HostStatus.Ready)
+                return ToolHelpers.ErrorResult(NotReady(status, host, started.Process.Id));
 
             var dialogResult = started.DialogResolver is null
                 ? null
                 : await started.DialogResolver.TryGetResultAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
-            if (status is not HostStatus.Ready)
+            if (!string.IsNullOrWhiteSpace(modelPath) && !started.Arguments.Contains(modelPath)
+                && await OpenAsync(started.Process.Id, modelPath, cancellationToken).ConfigureAwait(false) is { } failure)
             {
-                var reason = status switch
-                {
-                    HostStatus.Exited => $"{parsedHost} launched (PID={started.Process.Id}) but exited before the session connected.",
-                    HostStatus.Cancelled => $"{parsedHost} launch was cancelled (PID={started.Process.Id}).",
-                    _ => $"{parsedHost} launched (PID={started.Process.Id}) but the session did not connect within the timeout."
-                };
-                return ToolHelpers.ErrorResult(reason);
+                return ToolHelpers.ErrorResult(
+                    $"{host} launched (PID={started.Process.Id}) and is connected, but the file did not open: {failure}");
             }
 
             var payload = new LaunchHostResult(
-                parsedHost.Value,
+                host,
                 started.Process.Id,
                 started.Version,
                 started.ExePath,
@@ -116,6 +119,40 @@ public sealed class LaunchHostTool(IHostSessions sessions, IHostLaunchService la
         finally
         {
             started.DialogResolver?.Dispose();
+        }
+    }
+
+    private static string? FileOf(string? path) =>
+        string.IsNullOrWhiteSpace(path) || path.Contains("://", StringComparison.Ordinal) ? null : Path.GetFullPath(path);
+
+    private static string NotReady(HostStatus status, HostApp host, int processId) => status switch
+    {
+        HostStatus.Exited => $"{host} launched (PID={processId}) but exited before the session connected.",
+        HostStatus.Cancelled => $"{host} launch was cancelled (PID={processId}).",
+        _ => $"{host} launched (PID={processId}) but the session did not connect within the timeout."
+    };
+
+    private async Task<string?> OpenAsync(int processId, string path, CancellationToken cancellationToken)
+    {
+        if (sessions.GetByProcessId(processId) is not { } session)
+            return "the session closed.";
+
+        var parameters = new CallToolRequestParams
+        {
+            Name = McpSpecKeys.Tool.OpenDocument,
+            Arguments = new Dictionary<string, JsonElement> { ["filePath"] = McpToolJson.ToElement(path) }
+        };
+        try
+        {
+            var json = await session.CallToolAsync(parameters, cancellationToken).ConfigureAwait(false);
+            var result = McpToolJson.Read<CallToolResult>(JsonElement.Parse(json));
+            return result.IsError is true
+                ? string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text))
+                : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ex.Message;
         }
     }
 

@@ -136,7 +136,6 @@ internal static class RevitServiceRegistration
 
             services.AddSingleton<IExecutionGuard, ExecutionGuard>();
             services.AddSingleton<IHostContextExecutor, RevitHostContextExecutor>();
-            services.AddSingleton<IDocumentBridge, RevitDocumentBridge>();
             services.AddSingleton<HostAssemblies, RevitHostAssemblies>();
             services.AddSingleton<ICommandRunner, RevitCommandRunner>();
             services.AddSingleton<ICommandDiscovery, RevitCommandDiscovery>();
@@ -157,8 +156,11 @@ internal static class RevitServiceRegistration
             services.AddSingleton<IBuiltInMcpResource, RevitModelWarnings>();
             services.AddSingleton<IBuiltInMcpResource, RevitVersionInfo>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.NavigateHistoryTool>();
+            services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.OpenDocumentTool>();
+            services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.CloseDocumentTool>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.ViewScreenshotTool>();
             services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.FindElementsTool>();
+            services.AddSingleton<IBuiltInMcpTool, DevTools.Mcp.Revit.Tools.FindCloudModelTool>();
 
             return builder;
         }

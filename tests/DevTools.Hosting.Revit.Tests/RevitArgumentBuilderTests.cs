@@ -34,12 +34,12 @@ public sealed class RevitArgumentBuilderTests
     }
 
     [TestMethod]
-    public void File_path_appends_after_language()
+    public void File_path_stays_off_the_command_line()
     {
         var args = _builder.Build(
             new HostLaunchRequest(HostApp.Revit, "2025", @"C:\model.rvt", null),
             @"C:\Revit.exe");
-        Assert.AreSequenceEqual(new[] { "/language", "ENU", @"C:\model.rvt" }, args.ToArray());
+        Assert.AreSequenceEqual(new[] { "/language", "ENU" }, args.ToArray());
     }
 
     private static IReadOnlyDictionary<string, string> Language(string culture) =>

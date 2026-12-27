@@ -1,6 +1,6 @@
 # AutoCAD Execution Context
 
-`AcadHostContextExecutor` (`source/AcadDevTool/Adapters/AcadHostContextExecutor.cs`) is the AutoCAD-family implementation of `IHostContextExecutor`. MCP, pytest (`tests/run`), Microsoft Testing Platform (`testing/run`), command run, and `AcadDocumentBridge` all enter the host through it. Revit uses `ExternalEvent` in `RevitHostContextExecutor`. AutoCAD does not.
+`AcadHostContextExecutor` (`source/AcadDevTool/Adapters/AcadHostContextExecutor.cs`) is the AutoCAD-family implementation of `IHostContextExecutor`. MCP, pytest (`tests/run`), Microsoft Testing Platform (`testing/run`), command run, and the document tools all enter the host through it. Revit uses `ExternalEvent` in `RevitHostContextExecutor`. AutoCAD does not.
 
 `Document.LockDocument()` locks a document for read/write. It does not move work onto the UI thread and it does not enter command context.
 
@@ -61,6 +61,7 @@ Rules of that path:
 ## What it does not solve
 
 - Setting `MdiActiveDocument` inside the callback does not switch the active document before the callback returns. The next executor call observes the new active document.
+- A drawing cannot close from inside its own command context. `close_document` uses the executor only to subscribe to `Application.Idle`, and calls `CloseAndSave` or `CloseAndDiscard` there. `Database.Dispose()` does not close a drawing: AutoCAD keeps it open and its file locked.
 - `Database.SaveAs` can write the file while `Database.Filename` still names the previous drawing for the rest of that callback.
 - A handler that runs with no active document is on the UI thread in application context. It can open a drawing. It cannot assume `Editor` or `Database` exist.
 - `ComponentManager.Ribbon.Dispatcher` is only a fallback. The dispatcher captured at host startup (`HostUiHelper.Initialize` from `HostBackgroundController`) is the one the executor prefers.

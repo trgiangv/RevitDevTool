@@ -12,4 +12,8 @@
     <ItemGroup>
         <EmbeddedResource Include="Content\**\*" />
     </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="System.Net.Http" Condition="$(TargetFramework.StartsWith('net4'))"/>
+    </ItemGroup>
 </Project>

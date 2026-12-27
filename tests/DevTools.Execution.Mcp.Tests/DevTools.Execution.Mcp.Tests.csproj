@@ -20,6 +20,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\source\DevTools.Mcp.Revit\Cloud\CloudCatalog.cs" Link="CloudCatalog.cs"/>
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
     </ItemGroup>
 

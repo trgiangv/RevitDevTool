@@ -89,7 +89,6 @@ internal static class AcadServiceRegistration
             var services = builder.Services;
 
             services.AddSingleton<IHostContextExecutor, AcadHostContextExecutor>();
-            services.AddSingleton<IDocumentBridge, AcadDocumentBridge>();
             services.AddSingleton<HostAssemblies, AcadHostAssemblies>();
             services.AddSingleton<ICommandRunner, AcadCommandRunner>();
             services.AddSingleton<ICommandDiscovery, AcadCommandDiscovery>();
@@ -105,6 +104,8 @@ internal static class AcadServiceRegistration
             services.AddSingleton<IBuiltInMcpResource, AcadPythonCheatsheet>();
             services.AddSingleton<AcadHistoryNavigator>();
             services.AddSingleton<IBuiltInMcpTool, NavigateHistoryTool>();
+            services.AddSingleton<IBuiltInMcpTool, OpenDocumentTool>();
+            services.AddSingleton<IBuiltInMcpTool, CloseDocumentTool>();
             services.AddSingleton<IBuiltInMcpTool, ViewScreenshotTool>();
 
             return builder;

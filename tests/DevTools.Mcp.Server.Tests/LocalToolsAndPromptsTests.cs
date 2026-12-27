@@ -126,6 +126,42 @@ public sealed class LocalToolsAndPromptsTests
     }
 
     [TestMethod]
+    [DataRow(@"C:\models\demo.rvt", false, false, 1)]
+    [DataRow(@"C:\models\demo.rvt", false, true, 1)]
+    [DataRow(@"C:\models\demo.rvt", true, false, 0)]
+    [DataRow("cloud://US/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222", false, false, 1)]
+    public async Task Launch_opens_file_after_connect(string path, bool onCommandLine, bool openFails, int expectedCalls)
+    {
+        CallToolRequestParams? opened = null;
+        var session = new Mock<IHostSession>();
+        session.Setup(s => s.CallToolAsync(It.IsAny<CallToolRequestParams>(), It.IsAny<CancellationToken>()))
+            .Callback<CallToolRequestParams, CancellationToken>((call, _) => opened = call)
+            .ReturnsAsync(openFails
+                ? """{"content":[{"type":"text","text":"bad file"}],"isError":true}"""
+                : """{"content":[{"type":"text","text":"ok"}]}""");
+        var broker = new Mock<IHostSessions>();
+        broker.Setup(b => b.GetByProcessId(Environment.ProcessId)).Returns(session.Object);
+        var launch = new Mock<IHostLaunchService>();
+        launch.Setup(s => s.Start(It.Is<HostLaunchRequest>(r => r.FilePath == (path.Contains("://") ? null : path)), It.IsAny<CancellationToken>()))
+            .Returns(new HostProcessStart(
+                Process.GetCurrentProcess(), "2025", @"C:\Revit\Revit.exe", null, onCommandLine ? [path] : [], null));
+
+        var result = await McpToolInvoke.Invoke(
+            LaunchHostTool.Create(broker.Object, launch.Object), "launch_host", new { hostApp = "Revit", filePath = path });
+
+        session.Verify(
+            s => s.CallToolAsync(It.IsAny<CallToolRequestParams>(), It.IsAny<CancellationToken>()), Times.Exactly(expectedCalls));
+        Assert.AreEqual(openFails, result.IsError is true);
+        if (openFails)
+            Assert.Contains("bad file", McpToolInvoke.Text(result), StringComparison.Ordinal);
+        if (expectedCalls > 0)
+        {
+            Assert.AreEqual("open_document", opened?.Name);
+            Assert.AreEqual(path, opened?.Arguments?["filePath"].GetString());
+        }
+    }
+
+    [TestMethod]
     public async Task LaunchHostTool_InfersHostFromFilePath_AndReportsExitedProcess()
     {
         using var exited = Process.Start(new ProcessStartInfo("cmd.exe", "/c exit") { CreateNoWindow = true, UseShellExecute = false });

@@ -9,7 +9,7 @@ Keep these host-neutral — this is the default for all new functionality:
 - `source/DevTools.Hosting/` — `HostApp`, `IHostAppInfo`, generic launch engine (`AddHostLaunchCore`, `HostLaunchWaiter`). No Revit/Acad product strings, dialog catalogs, or assembly-load policy. Stays `net48;net8.0-windows;net10.0-windows` because add-ins and `Testing.Host` load identity types in-process.
 - `source/DevTools.FileMetadata.Core/` — `IFileReader` / `FileInfoResult` (MCP `read_file_info`). Takes `HostApp` as a result field only. `net10.0-windows` only (Daemon / Catalog / Runner).
 - `source/DevTools.Execution/` — execution engine, script providers, MCP in-host runtime
-- `source/DevTools.Execution.Abstractions/` — host-neutral contracts (`IHostContextExecutor`, `ICommandDiscovery`, `ICommandRunner`, `IDocumentBridge`, enums)
+- `source/DevTools.Execution.Abstractions/` — host-neutral contracts (`IHostContextExecutor`, `ICommandDiscovery`, `ICommandRunner`, enums)
 - `source/DevTools.Ipc/` — IPC transport (BridgeMessage, pipe connection, wire protocol)
 - `source/DevTools.Mcp.Catalog/` — host MCP catalog, pipe server, and SDK `McpServer` transport. No reference to `DevTools.Execution`.
 - `source/DevTools.Mcp.Engine/` — MCP engine: four fixed tools, `HostSessions`, `CatalogId`, `code_mode`. No tray, tunnel, auth, or control pipe.
@@ -80,8 +80,8 @@ Native dialog and process-start P/Invoke for launch stays inside `DevTools.Hosti
 - Pytest/control uses `DevTools_{Host}_{Version}_{PID}` (`DevToolsPipeServer`).
 - Daemon external tools: infrastructure (`list_hosts`, `launch_host`, `read_file_info`) plus `code_mode`. `list_machines` is a gateway tool.
 - Fixed prompts (`revit_code`, `acad_code`) are daemon-owned.
-- In-host built-in tools (shared runtime): `execute_csharp_code`, `open_document`, `close_document` via `IDocumentBridge`.
-- Startup dialog catalogs are per host spec (`RevitStartupDialogSpec` / `AcadStartupDialogSpec`), not a merged Autodesk bag. Generic Hosting polls EnumWindows + BM_CLICK with no product keywords and no self-timeout. MCP and NUnit share `HostLaunchWaiter.UntilAsync` (one wait loop, caller ready-probe). Timeout is the safety valve (`launch_host` 2 min, adapter `LaunchTimeout`). See [0018](../decisions/0018-host-identity-and-out-of-process-infrastructure.md).
+- In-host built-in tools (shared runtime): listed in [MCP/tools.md](../architecture/MCP/tools.md#in-host-tools).
+- Startup dialog catalogs are per host spec (`RevitStartupDialogSpec` / `AcadStartupDialogSpec`), not a merged Autodesk bag. Generic Hosting polls EnumWindows + BM_CLICK with no product keywords and no self-timeout. MCP and NUnit share `HostLaunchWaiter.UntilAsync` (one wait loop, caller ready-probe). Timeout is the safety valve (`launch_host` 10 min, adapter `LaunchTimeout`). See [0018](../decisions/0018-host-identity-and-out-of-process-infrastructure.md).
 - Remaining gaps for AutoCAD: no shipped MCP toolset.
 
 ## Rules for platform edits
@@ -97,7 +97,7 @@ Native dialog and process-start P/Invoke for launch stays inside `DevTools.Hosti
 
 - Default: new features go into shared `DevTools.*` libraries unless they require host-specific APIs.
 - Shared services should depend on interfaces, not Revit/AutoCAD/Tekla/Bentley APIs.
-- Host projects should implement adapters for command discovery, host context execution, script bridges (`IPythonBridge`, `IIronPythonBridge`), document bridge (`IDocumentBridge`), and visualization.
+- Host projects should implement adapters for command discovery, host context execution, script bridges (`IPythonBridge`, `IIronPythonBridge`), and visualization.
 - UI/view models in shared presentation code should expose host-neutral behavior.
 - Host-specific rendering, transactions, threading, and document context must stay in host projects.
 - When adding a feature to one host, evaluate whether the design can be shared or extracted into a shared abstraction for future hosts.

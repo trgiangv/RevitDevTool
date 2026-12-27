@@ -99,10 +99,6 @@ public static class ExecutionExtensions
         services.AddSingleton<IBuiltInMcpTool, RunCommandTool>();
         services.AddSingleton<IBuiltInMcpTool, AddToolsTool>();
         services.AddSingleton<IBuiltInMcpTool, PythonCodeTool>();
-        services.AddSingleton<IBuiltInMcpTool>(sp =>
-            new OpenDocumentTool(sp.GetService<IDocumentBridge>() ?? NullDocumentBridge.Instance));
-        services.AddSingleton<IBuiltInMcpTool>(sp =>
-            new CloseDocumentTool(sp.GetService<IDocumentBridge>() ?? NullDocumentBridge.Instance));
         services.AddSingleton<McpAssemblyContextManager>();
         services.AddSingleton<DotnetMethodResolver>();
         services.AddSingleton<IMcpSource, DotnetSource>();

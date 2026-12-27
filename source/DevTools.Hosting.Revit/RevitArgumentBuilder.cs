@@ -25,15 +25,9 @@ public sealed class RevitArgumentBuilder : IHostArgumentBuilder
 
     public IReadOnlyList<string> Build(HostLaunchRequest request, string executablePath)
     {
-        if (!Supports(request.HostApp))
-            throw new InvalidOperationException($"Launch not yet supported for {request.HostApp}.");
-
-        var mapped = MapLanguage(request.LanguageCulture);
-        var arguments = new List<string> { "/language", mapped };
-        if (!string.IsNullOrWhiteSpace(request.FilePath))
-            arguments.Add(request.FilePath!);
-
-        return arguments;
+        return !Supports(request.HostApp) 
+            ? throw new InvalidOperationException($"Launch not yet supported for {request.HostApp}.") 
+            : ["/language", MapLanguage(request.LanguageCulture)];
     }
 
     public static string MapLanguage(string culture)

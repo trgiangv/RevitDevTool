@@ -80,19 +80,6 @@ public sealed class McpCoverageTests
     }
 
     [TestMethod]
-    public async Task NullDocumentBridge_ReturnsUnavailableResults()
-    {
-        var open = await NullDocumentBridge.Instance.OpenDocumentAsync("missing.rvt", TestContext.CancellationToken);
-        var close = await NullDocumentBridge.Instance.CloseDocumentAsync(save: false, TestContext.CancellationToken);
-        var save = await NullDocumentBridge.Instance.SaveDocumentAsync(null, TestContext.CancellationToken);
-
-        Assert.IsFalse(open.Success);
-        Assert.IsFalse(close.Success);
-        Assert.IsFalse(save.Success);
-        Assert.Contains("not available", open.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [TestMethod]
     public async Task BuiltInSource_ReadResource_KnownTemplate_ReturnsPayload()
     {
         var backend = new BuiltInSource([], [new StubBuiltInResource("test://docs/{name}", "docs/{name}", "hello")]);

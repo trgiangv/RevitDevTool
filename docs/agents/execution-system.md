@@ -18,7 +18,6 @@ Shared execution does not own host APIs. It calls abstractions defined in `sourc
 - `IHostContextExecutor` — run code on the host API thread. AutoCAD context rules and the checked Plant 3D scenarios: `docs/architecture/Execution/autocad-context.md`
 - `ICommandDiscovery` — discover executable nodes
 - `ICommandRunner` — invoke a discovered command
-- `IDocumentBridge` — open/close documents (Revit/AutoCAD)
 - `ICompiledScriptBridge` — compiled script caching
 - `ExecutionGuardMode` — enum: `Passthrough`, `Suppress`
 - `ExecutionGuardContext` — ambient `AsyncLocal` propagating mode + feedback summary

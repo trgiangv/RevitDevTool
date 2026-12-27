@@ -78,7 +78,6 @@ Shared execution depends on interfaces:
 | `IPythonBridge` | Configure CPython builtins/scope for the host. |
 | `IIronPythonBridge` | Configure IronPython builtins and host assemblies; `TryGetHostEngine` is pyRevit ScriptExecutor or null (embedded 3.4.2). |
 | `DebugEndpoints` | Cached CPython/IronPython listen ports and attach flags for Execution UI. |
-| `IDocumentBridge` | Open, close, and save documents in the host context. |
 
 Revit wiring lives in `RevitHostingExtensions`. AutoCAD wiring lives in `AcadHostingExtensions`. New hosts should add their own adapter project rather than leaking host APIs into `DevTools.Execution`.
 

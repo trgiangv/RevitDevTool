@@ -1,7 +1,7 @@
 using UIFramework;
 using TaskDialogResult = Autodesk.Revit.UI.TaskDialogResult;
 
-namespace RevitDevTool.Utils;
+namespace RevitDevTool.Core;
 
 ///<summary>
 /// Provides extension methods for closing UI documents in the Revit application.

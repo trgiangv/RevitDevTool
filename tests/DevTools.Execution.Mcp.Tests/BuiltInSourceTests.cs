@@ -1,10 +1,10 @@
 using DevTools.Execution.Abstractions;
 using DevTools.Execution.External.Mcp.Backends;
-using DevTools.Execution.External.Mcp.BuiltIn;
 using DevTools.Mcp.Core.Models;
 using DevTools.Mcp.Providers;
 using ModelContextProtocol.Protocol;
-using Moq;
+using ModelContextProtocol.Server;
+using System.Text.Json;
 
 namespace DevTools.Execution.Tests;
 
@@ -44,46 +44,27 @@ public sealed class BuiltInSourceTests
     [TestMethod]
     public async Task InvokeToolAsync_KnownTool_DelegatesToBuiltInServerTool()
     {
-        var tempFile = Path.Combine(Path.GetTempPath(), $"builtin-open-{Guid.NewGuid():N}.rvt");
-        await File.WriteAllTextAsync(tempFile, "stub", TestContext.CancellationToken);
-
-        try
+        var echo = new EchoTool();
+        var backend = new BuiltInSource([echo], []);
+        var tool = new RegisteredTool
         {
-            var bridge = new Mock<IDocumentBridge>();
-            bridge
-                .Setup(b => b.OpenDocumentAsync(tempFile, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new DocumentOperationResult(true, "Opened", "Project1"));
+            Id = echo.Name,
+            Descriptor = new Tool { Name = echo.Name },
+            Binding = PrimitiveBinding.Create(ExecutionMode.CSharp, string.Empty, nameof(EchoTool), "Echo", "", ""),
+        };
 
-            var openDocument = new OpenDocumentTool(bridge.Object);
-            var backend = new BuiltInSource([openDocument], []);
-            var tool = new RegisteredTool
+        var result = await backend.InvokeToolAsync(
+            tool,
+            new CallToolRequestParams
             {
-                Id = openDocument.Name,
-                Descriptor = new Tool { Name = openDocument.Name },
-                Binding = PrimitiveBinding.Create(ExecutionMode.CSharp, string.Empty, "OpenDocumentTool", "Open", "", ""),
-            };
+                Name = echo.Name,
+                Arguments = new Dictionary<string, JsonElement> { ["text"] = JsonSerializer.SerializeToElement("hello") },
+            },
+            ExecutionTestHelpers.InlineHostContext(),
+            TestContext.CancellationToken);
 
-            var result = await backend.InvokeToolAsync(
-                tool,
-                new CallToolRequestParams
-                {
-                    Name = openDocument.Name,
-                    Arguments = new Dictionary<string, System.Text.Json.JsonElement>
-                    {
-                        ["filePath"] = System.Text.Json.JsonSerializer.SerializeToElement(tempFile),
-                    },
-                },
-                ExecutionTestHelpers.InlineHostContext(),
-                TestContext.CancellationToken);
-
-            Assert.AreNotEqual(true, result.IsError);
-            bridge.Verify(b => b.OpenDocumentAsync(tempFile, It.IsAny<CancellationToken>()), Times.Once);
-        }
-        finally
-        {
-            if (File.Exists(tempFile))
-                File.Delete(tempFile);
-        }
+        Assert.AreNotEqual(true, result.IsError);
+        Assert.AreEqual("hello", Assert.IsInstanceOfType<TextContentBlock>(result.Content.Single()).Text);
     }
 
     [TestMethod]
@@ -120,6 +101,14 @@ public sealed class BuiltInSourceTests
 
     private static BuiltInSource CreateBackend() =>
         new([], []);
+
+    private sealed class EchoTool : IBuiltInMcpTool
+    {
+        public string Name => "echo";
+
+        public McpServerTool ServerTool { get; } =
+            McpServerTool.Create((string text) => text, new McpServerToolCreateOptions { Name = "echo" });
+    }
 
     private sealed class StubBuiltInResource(string uriTemplate, string protocolUri, string body) : IBuiltInMcpResource
     {

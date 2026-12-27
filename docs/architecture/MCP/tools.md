@@ -11,8 +11,8 @@ project host tools/resources into `tools/list` / `resources/list`.
 | Tool | Assembly | Description |
 |------|----------|-------------|
 | `list_hosts` | `DevTools.Mcp.Engine` | One row per running host from the pipe scan: `hostApp`, `processId`, `version`, `connected` |
-| `launch_host` | `DevTools.Mcp.Engine` | Launches host (optional model file at startup; host inferred from extension when `filePath` is set); waits up to 10 min for the host session |
-| `read_file_info` | `DevTools.Daemon` | On-disk Revit/DWG metadata reader |
+| `launch_host` | `DevTools.Mcp.Engine` | Launches host; waits up to 10 min for the host session. With `filePath` the host is inferred from the extension; Revit opens the file through `open_document` once connected, AutoCAD takes it on the command line |
+| `read_file_info` | `DevTools.Mcp.Engine` | On-disk Revit/DWG metadata reader |
 
 ### Host capabilities
 
@@ -96,10 +96,11 @@ Registered via DI in host projects and exposed on the host SDK server
 | `execute_python_code` | Revit + AutoCAD | Execute inline Python with PEP 723 deps |
 | `run_command` | Revit + AutoCAD | Run, add, remove, or list Command Execution roots and entries through `IExecutionOrchestrator` on the UI thread; `run` matches path and entry exactly ([0056](../../decisions/0056-mcp-run-command.md), [0057](../../decisions/0057-command-execution-shared-by-panel-and-mcp.md)) |
 | `add_tools` | Revit + AutoCAD | Add, reload, remove, or list MCP toolsets through `McpCatalogStore`; each change rebuilds the host collections and load contexts ([0058](../../decisions/0058-mcp-toolsets-shared-by-panel-and-add-tools.md)) |
-| `open_document` | Revit + AutoCAD | Open model file via `IDocumentBridge` |
-| `close_document` | Revit + AutoCAD | Close the active document via `IDocumentBridge`; `save` (default false) discards changes when false |
+| `open_document` | Revit + AutoCAD | Open a model and make it active; each host has its own tool ([0008](../../decisions/0008-document-bridge-startup-dialogs.md)). AutoCAD takes a file. Revit takes a file, `RSN://server/model.rvt`, or `cloud://{region}/{projectGuid}/{modelGuid}`; an `Autodesk Docs://` display path carries no ids and is refused. An open conflict on a cloud model keeps the local changes and is named in the message. In Revit, `worksets` names the user worksets to open (`[]` closes all, omitted opens all), and the message says how many are open. The result `path` opens the model again |
+| `close_document` | Revit + AutoCAD | Close the active document; `save` (default false) discards changes when false. The result `path` opens it again |
 | `navigate_history` | Revit + AutoCAD | Undo/redo navigation |
 | `view_screenshot` | Revit + AutoCAD | Active viewport PNG (1280 px / 1280×720) as MCP image content |
+| `find_cloud_model` | Revit | Find Autodesk Docs cloud models by project and model name, and return the `cloud://` path that `open_document` takes. `AutodeskAuth` reads the access token from the host's own sign-in session by reflection (undocumented, so a host update can break it); the token goes only to `developer.api.autodesk.com` and is never returned or logged. `CloudCatalog` reads hubs, projects, and folder search from the Data Management API. With at most 5 matches, `WorksharingUtils.GetUserWorksetInfo` adds the user worksets of each workshared model |
 | `find_elements` | Revit | Resolve ElementId, UniqueId, and IFC GUID, including `{linkInstanceId}@{inner}` |
 
 ### Built-in Resources (`IBuiltInMcpResource`)

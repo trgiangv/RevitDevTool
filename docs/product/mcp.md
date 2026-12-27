@@ -11,7 +11,8 @@ In-host MCP runtime is shared across registered hosts.
   `code_mode`. `list_machines` is answered by the gateway.
 - The Daemon holds host sessions only while the tunnel is online. Signed out or
   offline, it opens no host pipe; `DevTools.Mcp` (stdio) always does.
-- `launch_host` returns once the host session is connected (up to 10 min).
+- `launch_host` returns once the host session is connected (up to 10 min) and, with
+  `filePath`, the model is open.
 - Host capabilities are **not** projected into daemon `tools/list`. Clients
   use `code_mode(code, readOnly?)`, whose `code` is a JavaScript async function body run on Jint (no host API, files, network, or CLR access).
   Search and dispatch run inside that program:
