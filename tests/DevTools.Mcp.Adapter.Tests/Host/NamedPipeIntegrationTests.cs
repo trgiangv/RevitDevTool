@@ -281,7 +281,8 @@ public sealed class NamedPipeIntegrationTests
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(20));
 
-        var clients = await Task.WhenAll(Enumerable.Range(0, 12).Select(async _ =>
+        var clients = new List<(NamedPipeClientStream pipe, McpClient mcp)>();
+        while (clients.Count < 12)
         {
             var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync(timeout.Token);
@@ -289,15 +290,16 @@ public sealed class NamedPipeIntegrationTests
                 new StreamClientTransport(pipe, pipe, NullLoggerFactory.Instance),
                 loggerFactory: NullLoggerFactory.Instance,
                 cancellationToken: timeout.Token);
-            return (pipe, mcp);
-        }));
+            clients.Add((pipe, mcp));
+        }
+
         var lists = await Task.WhenAll(clients.Select(client => client.mcp.ListToolsAsync(cancellationToken: timeout.Token).AsTask()));
 
         Assert.IsTrue(lists.All(tools => tools.Any(tool => tool.Name == "ping")));
         foreach (var (pipe, mcp) in clients)
         {
-            await mcp.DisposeAsync();
             await pipe.DisposeAsync();
+            await mcp.DisposeAsync();
         }
 
         await server.StopAsync(TestContext.CancellationToken);
