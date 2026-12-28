@@ -10,12 +10,12 @@ public static class AcceptanceRunContext
     /// <summary>
     /// Deterministic run identifier shared with Runtime acceptance tests.
     /// Runtime sets <see cref="RunIdEnvironmentVariable"/> before execution;
-    /// standalone discovery/build uses <c>default</c>.
+    /// otherwise each process uses its own id, so test processes never share a log.
     /// </summary>
     public static string RunId =>
         Environment.GetEnvironmentVariable(RunIdEnvironmentVariable) is { Length: > 0 } runId
             ? runId
-            : "default";
+            : System.Diagnostics.Process.GetCurrentProcess().Id.ToString();
 
     public static string LogDirectory =>
         Path.Combine(Path.GetTempPath(), "DevTools", "NUnitAcceptance");
