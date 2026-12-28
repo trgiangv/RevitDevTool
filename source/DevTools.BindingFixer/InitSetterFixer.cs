@@ -180,15 +180,22 @@ public static class InitSetterFixer
     }
     private sealed class ReferenceResolver : DefaultAssemblyResolver
     {
+        private readonly string _folder;
+        private readonly Dictionary<string, string> _references;
+
         public ReferenceResolver(string folder, IEnumerable<string> references)
         {
-            AddSearchDirectory(folder);
-            var dictionary = references.Where(File.Exists)
+            _folder = folder;
+            _references = references.Where(File.Exists)
                 .GroupBy(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-            ResolveFailure += (_, name) => dictionary.TryGetValue(name.Name, out var path)
-                ? AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = this, InMemory = true })
-                : null;
+            AddSearchDirectory(folder);
         }
+
+        // Before the runtime of this tool: its WindowsBase is a facade without the WPF types.
+        public override AssemblyDefinition Resolve(AssemblyNameReference name, ReaderParameters parameters) =>
+            !File.Exists(Path.Combine(_folder, name.Name + ".dll")) && _references.TryGetValue(name.Name, out var path)
+                ? AssemblyDefinition.ReadAssembly(path, new ReaderParameters { AssemblyResolver = this, InMemory = true })
+                : base.Resolve(name, parameters);
     }
 }

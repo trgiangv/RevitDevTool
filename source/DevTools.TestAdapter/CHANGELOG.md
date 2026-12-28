@@ -3,6 +3,12 @@
 All notable changes to `RevitDevTool.TestAdapter` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- The init setter repair of a net8 WPF test project no longer stops the build with `Failed to resolve System.Windows.Threading.DispatcherPriority`.
+
 ## [0.5.0]
 
 ### Added
