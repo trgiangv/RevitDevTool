@@ -52,7 +52,8 @@ public sealed class BridgeHandlerRegistrationTests
             .Concat(new TestingRequestHandler(
                 new TestingProviderRegistry([new NoOpTestingProvider()]),
                 "Revit",
-                "2025").SupportedMethods)
+                "2025",
+                new QueuedTurns()).SupportedMethods)
             .ToList();
 
         Assert.Contains(PytestBridgeMethods.TestsRun, methods, StringComparer.OrdinalIgnoreCase);
@@ -88,17 +89,18 @@ public sealed class BridgeHandlerRegistrationTests
     {
         public TestFrameworkId FrameworkId => TestFrameworkId.NUnit;
 
-        public TestRunResponse Run(
+        public Task<TestRunResponse> RunAsync(
             TestRunRequest request,
             ITestEventSink eventSink,
+            IHostTurns turns,
             CancellationToken cancellationToken) =>
-            new(
+            Task.FromResult(new TestRunResponse(
                 request.RunId,
                 FrameworkId,
                 null,
                 Array.Empty<TestCaseResult>(),
                 false,
                 null,
-                null);
+                null));
     }
 }

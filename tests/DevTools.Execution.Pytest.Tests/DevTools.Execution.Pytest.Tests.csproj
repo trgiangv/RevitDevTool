@@ -33,4 +33,9 @@
         <None Include="..\..\source\RevitDevTool.PyTest\tests\golden\*.json" Link="Golden\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <Compile Include="..\Shared\Testing\QueuedTurns.cs" Link="QueuedTurns.cs" />
+        <Using Include="DevTools.Testing.Shared" />
+    </ItemGroup>
+
 </Project>

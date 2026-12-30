@@ -110,6 +110,10 @@ amended by [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md)
   `TestMethodIdentifier` is omitted when those refs cannot load (`ref/` NuGet
   path). That must not abort the leaf list. If `ExploreTests` cannot build a tree,
   discovery fails with that NUnit reason; no PE metadata list.
+- `MSTestTestDiscoverer` registers the types that did load, because MSTest fails the whole
+  assembly when one type needs a host DLL. A test class that itself does not load, because a
+  base type or a field is a host type, fails the listing with its name and the DLL it needs. A public property of a
+  host type in a test class stops the listing with an error that names the class: use a field.
 - `NUnitAssemblyBuilder` uses types that did load instead of marking the
   whole assembly `NotRunnable` (testhost uses the same builder → assembly-level
   attributes and sort order match the host). Sets `TestContext.WorkDirectory`
@@ -165,6 +169,17 @@ amended by [0082](../decisions/0082-test-engine-core-contract-and-dotnet-run.md)
 
 - Test bodies, setup and cleanup methods, and test class constructors run on the host
   API thread, in NUnit, TUnit, and MSTest.
+- In TUnit and MSTest every unfinished `await` in a test gives the host its thread back.
+  The host can then draw a view, raise events, and run external events; the code after the
+  `await` runs on the API thread in a later turn. `await Task.Yield()` is enough. An `await`
+  of a task that is already complete gives nothing back. Between two tests the thread is kept.
+- Leave no transaction open across an `await`. Such a test fails with "The test left a
+  transaction open across an await. Close the transaction before the await." The thread is
+  then kept until the test closes the transaction, so a test that waits for the host while its
+  transaction is open runs into the per-test timeout.
+- An open transaction group is not seen: the host ends it when the thread goes back. Close
+  every group before an `await` too.
+- NUnit keeps the thread for the whole run.
 - Host launch/reuse only after execution request (`testing/hello`, `testing/run`).
   Cancel closes the runner's pipe, which stops the run in the host. Cancel or launch timeout kills only a host this run spawned
   (not a reused instance). Visual Studio Stop Debugging during that wait cancels

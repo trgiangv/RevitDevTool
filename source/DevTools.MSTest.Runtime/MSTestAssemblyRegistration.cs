@@ -43,7 +43,7 @@ internal static class MSTestAssemblyRegistration
             .ToDictionary(
                 method => method,
                 method => new Func<object?, object?[]?, object?>(
-                    (instance, arguments) => threadContext.Invoke(() => method.Invoke(instance, arguments))));
+                    (instance, arguments) => threadContext.InvokeMember(() => method.Invoke(instance, arguments))));
 
     private static ConstructorInvokerInfo[] ConstructorInvokers(Type testClass, ThreadContext threadContext) =>
         testClass.GetConstructors()

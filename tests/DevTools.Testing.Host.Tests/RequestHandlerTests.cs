@@ -64,7 +64,8 @@ public sealed class RequestHandlerTests
         var handler = new TestingRequestHandler(
             new TestingProviderRegistry([new FakeProvider(TestFrameworkId.NUnit)]),
             "Revit",
-            "2025");
+            "2025",
+            new QueuedTurns());
         using var document = JsonDocument.Parse("""{"framework_id":""}""");
 
         var response = await Handle(handler, "1", TestingProtocol.Hello, document.RootElement);
@@ -207,7 +208,7 @@ public sealed class RequestHandlerTests
     public async Task Run_reserved_before_queue_makes_second_run_busy()
     {
         var handler = CreateHandler(out _);
-        var queued = new TaskCompletionSource<Func<BridgeMessage>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var queued = new TaskCompletionSource<Func<Task<BridgeMessage>>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = handler.HandleRunAsync(
             "1",
@@ -217,7 +218,7 @@ public sealed class RequestHandlerTests
             {
                 queued.SetResult(run);
                 await release.Task;
-                return run();
+                return await run();
             },
             CancellationToken.None);
 
@@ -257,7 +258,8 @@ public sealed class RequestHandlerTests
         var handler = new TestingRequestHandler(
             new TestingProviderRegistry([new FakeProvider(TestFrameworkId.NUnit)]),
             "Revit",
-            "2025");
+            "2025",
+            new QueuedTurns());
 
         Assert.AreSequenceEqual(
             new[] { TestingProtocol.Hello, TestingProtocol.Run },
@@ -270,7 +272,8 @@ public sealed class RequestHandlerTests
         return new TestingRequestHandler(
             new TestingProviderRegistry([provider]),
             "Revit",
-            "2025");
+            "2025",
+            new QueuedTurns());
     }
 
     static TestRunRequest CreateRunRequest() =>

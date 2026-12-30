@@ -6,12 +6,12 @@ namespace DevTools.Testing.Abstractions.Runtime;
 /// Shared run lifecycle for engine-driven runtime sessions (NUnit, TUnit, MSTest):
 /// one run at a time, assembly-path validation and the common response and event
 /// shapes. The run token is the request token: the pipe disconnect cancels it.
-/// Subclasses implement only <see cref="Execute"/>.
+/// Subclasses implement only <see cref="ExecuteAsync"/>.
 /// </summary>
 public abstract class CancellableRuntimeSession : ITestingRuntimeSession
 {
     private readonly string _frameworkName;
-    private readonly Lock _executionGate = new();
+    private readonly SemaphoreSlim _executionGate = new(1, 1);
     private volatile bool _disposed;
 
     protected CancellableRuntimeSession(string frameworkName, string assemblyPath, string generationId)
@@ -28,25 +28,32 @@ public abstract class CancellableRuntimeSession : ITestingRuntimeSession
 
     protected string AssemblyPath { get; }
 
-    /// <summary>Runs under the session gate with the request token.</summary>
-    public TestRunResponse Run(
+    /// <summary>Runs under the session gate, taken on the calling host thread, with the request token.</summary>
+    public async Task<TestRunResponse> RunAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken)
     {
-        lock (_executionGate)
+        _executionGate.Wait(cancellationToken);
+        try
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             cancellationToken.ThrowIfCancellationRequested();
             ValidateAssembly(request.Assembly.Path);
-            return Execute(request, eventSink, cancellationToken);
+            return await ExecuteAsync(request, eventSink, turns, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _executionGate.Release();
         }
     }
 
     /// <summary>Runs the request. The token is the request token.</summary>
-    protected abstract TestRunResponse Execute(
+    protected abstract Task<TestRunResponse> ExecuteAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken);
 
     public void Dispose()

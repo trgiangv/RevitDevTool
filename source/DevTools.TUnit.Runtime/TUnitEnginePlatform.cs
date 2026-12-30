@@ -1,3 +1,4 @@
+using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
 using Microsoft.Testing.Platform.CommandLine;
 using Microsoft.Testing.Platform.Configurations;
@@ -104,7 +105,9 @@ internal sealed class TUnitEngineOutputDevice : IOutputDevice
         Task.CompletedTask;
 }
 
-internal sealed class TUnitEngineMessageBus(TestRunTraceScope traceScope) : IMessageBus
+internal sealed class TUnitEngineMessageBus(
+    TestRunTraceScope traceScope,
+    Action<IReadOnlyList<TestCaseResult>> publish) : IMessageBus
 {
     public Dictionary<string, TestNode> Nodes { get; } = new(StringComparer.Ordinal);
 
@@ -132,6 +135,7 @@ internal sealed class TUnitEngineMessageBus(TestRunTraceScope traceScope) : IMes
         if (!string.IsNullOrWhiteSpace(frameworkOutput))
             traceScope.WriteThrough(frameworkOutput);
 
+        publish(TUnitEngineResults.Map([node], runCancelled: false, CapturedByUid));
         return Task.CompletedTask;
     }
 }

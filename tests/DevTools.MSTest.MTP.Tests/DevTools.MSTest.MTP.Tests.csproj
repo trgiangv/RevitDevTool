@@ -23,5 +23,8 @@
     <ProjectReference Include="Fixtures\NoExecute\NoExecute.csproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
+    <ProjectReference Include="Fixtures\HostMembers\HostMembers.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
 </Project>

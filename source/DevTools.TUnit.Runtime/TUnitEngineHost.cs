@@ -15,9 +15,11 @@ namespace DevTools.TUnit.Runtime;
 
 internal static class TUnitEngineHost
 {
-    public static IReadOnlyList<TestCaseResult> Run(
+    public static async Task<IReadOnlyList<TestCaseResult>> RunAsync(
         ReflectionAssembly testAssembly,
         TestSelection selection,
+        IHostTurns turns,
+        Action<IReadOnlyList<TestCaseResult>> publish,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testAssembly);
@@ -28,15 +30,19 @@ internal static class TUnitEngineHost
         SourceRegistrar.IsEnabled = true;
         RuntimeHelpers.RunModuleConstructor(testAssembly.ManifestModule.ModuleHandle);
         TUnitSourceCatalog.Retain(testAssembly);
-        return ThreadContext.Run(async threadContext =>
-        {
-            using (TUnitHostExecutor.Install(threadContext))
-                return await RunEngine(selection, cancellationToken).ConfigureAwait(false);
-        });
+        return await ThreadContext.RunAsync(
+            turns,
+            async threadContext =>
+            {
+                using (TUnitHostExecutor.Install(threadContext))
+                    return await RunEngine(selection, publish, cancellationToken).ConfigureAwait(false);
+            },
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<IReadOnlyList<TestCaseResult>> RunEngine(
         TestSelection selection,
+        Action<IReadOnlyList<TestCaseResult>> publish,
         CancellationToken cancellationToken)
     {
         var bindings = TUnitEngineBindings.Instance;
@@ -51,7 +57,7 @@ internal static class TUnitEngineHost
             bindings.CreateSessionContext(sessionUid),
             CreateFilter(selection));
         using var traceScope = new TestRunTraceScope(CurrentTestId);
-        var messageBus = new TUnitEngineMessageBus(traceScope);
+        var messageBus = new TUnitEngineMessageBus(traceScope, publish);
         var executeContext = new ExecuteRequestContext(
             request,
             messageBus,

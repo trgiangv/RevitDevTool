@@ -1,3 +1,4 @@
+using DevTools.Testing.Abstractions;
 using DevTools.Testing.Abstractions.Contracts;
 using System.Reflection;
 
@@ -15,6 +16,8 @@ public static class Program
             failed += Check("type-level-depends-on-selects-every-target-test", TypeLevelDependsOnSelectsTargetTests);
             failed += Check("select-all-and-empty-are-unchanged", AllAndEmptyAreUnchanged);
             failed += Check("data-rows-are-distinct-uids", DataRowsAreDistinctUids);
+            failed += Check("absent-host-types-keep-the-list", AbsentHostTypesKeepTheList);
+            failed += Check("unloaded-test-class-fails-the-list", UnloadedTestClassFailsTheList);
             return failed;
         }
         catch (Exception exception)
@@ -73,6 +76,30 @@ public static class Program
             throw new InvalidOperationException("Empty selection returned " + empty.Count + " tests.");
 
         AssertSet(Discovered("Unrelated"), "Unrelated");
+    }
+
+    private static void AbsentHostTypesKeepTheList()
+    {
+        var all = new MSTestTestDiscoverer().Discover(FindProbe(), TestSelection.All);
+        AssertRows(all, "ListedBesideHostTypes", 1);
+        AssertSet(Discovered("Unrelated"), "Unrelated");
+    }
+
+    private static void UnloadedTestClassFailsTheList()
+    {
+        try
+        {
+            new MSTestTestDiscoverer().Discover(FindProbe("HostMembers"), TestSelection.All);
+        }
+        catch (TestingDiscoveryFailedException exception)
+        {
+            const string expected = "HostMembers.HostBaseTests needs Absent.dll; HostMembers.Outer+HostFieldTests needs Absent.dll.";
+            if (!exception.Message.Contains(expected))
+                throw new InvalidOperationException(exception.Message);
+            return;
+        }
+
+        throw new InvalidOperationException("The list came without the two classes.");
     }
 
     private static void DataRowsAreDistinctUids()
@@ -155,7 +182,7 @@ public static class Program
             throw new InvalidOperationException("DisplayName " + listed.DisplayName);
     }
 
-    private static string FindProbe()
+    private static string FindProbe(string fixture = "NoExecute")
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "DevTools.MSTest.MTP.Tests.csproj")))
@@ -163,12 +190,12 @@ public static class Program
         if (root is null)
             throw new InvalidOperationException("Could not locate DevTools.MSTest.MTP.Tests.csproj.");
 
-        var bin = Path.Combine(root.FullName, "Fixtures", "NoExecute", "bin");
+        var bin = Path.Combine(root.FullName, "Fixtures", fixture, "bin");
         var matches = Directory.Exists(bin)
-            ? Directory.GetFiles(bin, "DevTools.MSTest.NoExecuteProbe.dll", SearchOption.AllDirectories)
+            ? Directory.GetFiles(bin, $"DevTools.MSTest.{fixture}Probe.dll", SearchOption.AllDirectories)
             : [];
         if (matches.Length == 0)
-            throw new FileNotFoundException("No-execute probe was not built.", bin);
+            throw new FileNotFoundException(fixture + " probe was not built.", bin);
 
         return matches.OrderByDescending(File.GetLastWriteTimeUtc).First();
     }

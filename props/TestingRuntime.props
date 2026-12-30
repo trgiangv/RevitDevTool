@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
-    <TestingRuntimeContractCurrent>2</TestingRuntimeContractCurrent>
-    <TestingRuntimeContractMin>2</TestingRuntimeContractMin>
+    <TestingRuntimeContractCurrent>3</TestingRuntimeContractCurrent>
+    <TestingRuntimeContractMin>3</TestingRuntimeContractMin>
     <TestRunnerRuntimeMajor>10</TestRunnerRuntimeMajor>
     <TestRunnerTargetFramework>net$(TestRunnerRuntimeMajor).0-windows</TestRunnerTargetFramework>
   </PropertyGroup>

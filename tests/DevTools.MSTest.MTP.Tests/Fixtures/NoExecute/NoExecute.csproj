@@ -23,4 +23,7 @@
       <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('MSTest'))" />
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <ProjectReference Include="..\Absent\Absent.csproj" Private="false" />
+  </ItemGroup>
 </Project>

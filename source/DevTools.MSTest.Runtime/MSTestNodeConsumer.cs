@@ -1,3 +1,4 @@
+using DevTools.Testing.Abstractions.Contracts;
 using DevTools.Testing.Abstractions.Runtime;
 using DevTools.Testing.Mtp;
 using Microsoft.Testing.Platform.Extensions;
@@ -9,17 +10,24 @@ internal sealed class MSTestNodeConsumer : IDataConsumer
 {
     private readonly TestRunTraceScope _traceScope;
     private readonly MSTestConsoleCapture _consoleCapture;
+    private readonly Action<IReadOnlyList<TestCaseResult>> _publish;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, TestNode> _nodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MSTestCaseOutput> _capturedByUid = new(StringComparer.Ordinal);
     private readonly HashSet<string> _consoleForwarded = new(StringComparer.Ordinal);
 
-    public MSTestNodeConsumer(TestRunTraceScope traceScope, MSTestConsoleCapture consoleCapture)
+    /// <param name="publish">Takes the result of each case as soon as the case ends.</param>
+    public MSTestNodeConsumer(
+        TestRunTraceScope traceScope,
+        MSTestConsoleCapture consoleCapture,
+        Action<IReadOnlyList<TestCaseResult>> publish)
     {
+        ArgumentNullException.ThrowIfNull(publish);
         ArgumentNullException.ThrowIfNull(traceScope);
         ArgumentNullException.ThrowIfNull(consoleCapture);
         _traceScope = traceScope;
         _consoleCapture = consoleCapture;
+        _publish = publish;
     }
 
     public string Uid => "devtools-mstest-node-results";
@@ -61,6 +69,7 @@ internal sealed class MSTestNodeConsumer : IDataConsumer
     {
         var uid = node.Uid.Value;
         string? frameworkOutput = null;
+        IReadOnlyList<TestCaseResult> ended = [];
         lock (_gate)
         {
             _nodes[uid] = node;
@@ -72,6 +81,7 @@ internal sealed class MSTestNodeConsumer : IDataConsumer
                 var console = _consoleCapture.CompleteCase(node.DisplayName);
                 var trace = _traceScope.CompleteCase(node.DisplayName);
                 _capturedByUid[uid] = new MSTestCaseOutput(console, trace);
+                ended = MSTestNodeResults.Map([node], runCancelled: false, _capturedByUid);
             }
 
             if (!_consoleForwarded.Contains(uid))
@@ -88,5 +98,8 @@ internal sealed class MSTestNodeConsumer : IDataConsumer
 
         if (!string.IsNullOrWhiteSpace(frameworkOutput))
             _traceScope.WriteThrough(frameworkOutput);
+
+        if (ended.Count > 0)
+            _publish(ended);
     }
 }

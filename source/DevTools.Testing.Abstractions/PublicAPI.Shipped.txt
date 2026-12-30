@@ -1,5 +1,5 @@
 #nullable enable
-abstract DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.Execute(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
+abstract DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.ExecuteAsync(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, DevTools.Testing.Abstractions.Runtime.IHostTurns! turns, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<DevTools.Testing.Abstractions.Contracts.TestRunResponse!>!
 const DevTools.Testing.Abstractions.Config.TestConfig.FileName = "testconfig.json" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.ForceLaunch = "forceLaunch" -> string!
 const DevTools.Testing.Abstractions.Config.TestConfig.Keys.FrameworkId = "frameworkId" -> string!
@@ -227,7 +227,7 @@ DevTools.Testing.Abstractions.Loading.DiscoveryAssemblyLoad.Assembly.get -> Syst
 DevTools.Testing.Abstractions.Loading.DiscoveryAssemblyLoad.Dispose() -> void
 DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider
 DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.FrameworkId.get -> DevTools.Testing.Abstractions.Contracts.TestFrameworkId
-DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.Run(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
+DevTools.Testing.Abstractions.Providers.ITestFrameworkProvider.RunAsync(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, DevTools.Testing.Abstractions.Runtime.IHostTurns! turns, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<DevTools.Testing.Abstractions.Contracts.TestRunResponse!>!
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.AssemblyPath.get -> string!
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CancellableRuntimeSession(string! frameworkName, string! assemblyPath, string! generationId) -> void
@@ -237,13 +237,16 @@ DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CreateEmptyRespo
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.CreateInvalidSelectionResponse(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, string! message) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.Dispose() -> void
 DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.GenerationId.get -> string!
-DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.Run(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
+DevTools.Testing.Abstractions.Runtime.CancellableRuntimeSession.RunAsync(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, DevTools.Testing.Abstractions.Runtime.IHostTurns! turns, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<DevTools.Testing.Abstractions.Contracts.TestRunResponse!>!
 DevTools.Testing.Abstractions.Runtime.InternalMembers
 DevTools.Testing.Abstractions.Runtime.ITestEventSink
 DevTools.Testing.Abstractions.Runtime.ITestEventSink.Publish(DevTools.Testing.Abstractions.Contracts.TestEvent! testingEvent) -> void
+DevTools.Testing.Abstractions.Runtime.IHostTurns
+DevTools.Testing.Abstractions.Runtime.IHostTurns.NextAsync(System.Action! turn) -> System.Threading.Tasks.Task!
+DevTools.Testing.Abstractions.Runtime.IHostTurns.Refusal.get -> string?
 DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession
 DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.GenerationId.get -> string!
-DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.Run(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, System.Threading.CancellationToken cancellationToken) -> DevTools.Testing.Abstractions.Contracts.TestRunResponse!
+DevTools.Testing.Abstractions.Runtime.ITestingRuntimeSession.RunAsync(DevTools.Testing.Abstractions.Contracts.TestRunRequest! request, DevTools.Testing.Abstractions.Runtime.ITestEventSink! eventSink, DevTools.Testing.Abstractions.Runtime.IHostTurns! turns, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<DevTools.Testing.Abstractions.Contracts.TestRunResponse!>!
 DevTools.Testing.Abstractions.Runtime.TestingProcessHold
 DevTools.Testing.Abstractions.Runtime.TestRunTraceScope
 DevTools.Testing.Abstractions.Runtime.TestRunTraceScope.CompleteCase(string? caseKey = null) -> string?

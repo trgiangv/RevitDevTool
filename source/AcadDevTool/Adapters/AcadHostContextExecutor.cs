@@ -1,7 +1,11 @@
 using AcadDevTool.Core;
+using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.Windows;
+using DevTools.Testing.Abstractions.Runtime;
 using DevTools.UI;
 using System.Windows.Threading;
+
+using AcApp = Autodesk.AutoCAD.ApplicationServices.Core.Application;
 
 namespace AcadDevTool.Adapters;
 
@@ -15,8 +19,25 @@ namespace AcadDevTool.Adapters;
 /// while the handler is still running. <c>Document.LockDocument</c> is not a thread
 /// or context switch.
 /// </summary>
-public sealed class AcadHostContextExecutor : IHostContextExecutor
+public sealed class AcadHostContextExecutor : IHostContextExecutor, IHostTurns
 {
+    public string? Refusal =>
+        AcApp.DocumentManager.Cast<Document>().Any(document => document.TransactionManager.NumberOfActiveTransactions > 0)
+            ? "The test left a transaction open across an await. Close the transaction before the await."
+            : null;
+
+    public Task NextAsync(Action turn) =>
+        RequireDispatcher()
+            .InvokeAsync(() => AcadContextExecutor.RunInCommandContextAsync(
+                () =>
+                {
+                    turn();
+                    return true;
+                },
+                CancellationToken.None))
+            .Task
+            .Unwrap();
+
     public Task<T> ExecuteAsync<T>(Func<T> handler, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(handler);

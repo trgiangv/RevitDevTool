@@ -13,6 +13,7 @@ using DevTools.Presentation;
 using DevTools.Presentation.Interfaces;
 using DevTools.Settings;
 using DevTools.Telemetry;
+using DevTools.Testing.Abstractions.Runtime;
 using DevTools.Testing.Host;
 using DevTools.Utilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -135,8 +136,10 @@ internal static class RevitServiceRegistration
             var services = builder.Services;
 
             services.AddSingleton<IExecutionGuard, ExecutionGuard>();
-            services.AddSingleton<IHostContextExecutor, RevitHostContextExecutor>();
-            services.AddSingleton<HostAssemblies, RevitHostAssemblies>();
+            services.AddSingleton<RevitHostContextExecutor>();
+            services.AddSingleton<IHostContextExecutor>(sp => sp.GetRequiredService<RevitHostContextExecutor>());
+            services.AddSingleton<IHostTurns>(sp => sp.GetRequiredService<RevitHostContextExecutor>());
+            services.AddSingleton<HostAssemblies, AddinHostAssemblies>();
             services.AddSingleton<ICommandRunner, RevitCommandRunner>();
             services.AddSingleton<ICommandDiscovery, RevitCommandDiscovery>();
             services.AddSingleton<ICompiledScriptBridge, RevitCompiledScriptBridge>();

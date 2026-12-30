@@ -245,10 +245,25 @@ engine. A test body already on the host thread is not interrupted.
 
 TUnit and MSTest schedule their work on the thread pool. `ThreadContext`
 (owned by `MSTest.Runtime`, linked into `TUnit.Runtime`) turns the calling host thread into a
-work queue for the length of the run. MSTest sends code there through the method and
+work queue. MSTest sends code there through the method and
 constructor invokers of `ReflectionMetadataHook`; TUnit through `TUnitHostExecutor`,
 which the attribute in `TUnitMtpBuilderHook.cs` installs from `TestingProcessHold`.
 Both seams are public framework API.
+
+Host turns ([0094](../../decisions/0094-an-await-gives-the-host-thread-back.md)):
+`ITestingRuntimeSession.RunAsync` starts on the host thread and returns when the run ends or
+when a test waits in an `await`. `ThreadContext` ends the turn after each step that leaves a
+test waiting, and asks `IHostTurns.NextAsync` for a later turn when test code is ready. The
+host adapter (`RevitHostContextExecutor`, `AcadHostContextExecutor`) never runs that turn
+inside the current one: in Revit it is a new external event (`RevitContextExecutor.RaiseNextAsync`).
+`IHostTurns.Refusal` is not null while a transaction is open; the thread is then kept and the
+test fails. No timer takes part. A session disposed between two turns abandons its run.
+
+Testing start: with `REVITDEVTOOL_TESTING_ONLY=1` in the environment of the Revit process the
+add-in starts `TestingHost` (test pipe and test providers) in place of `Host`. There is no
+ribbon, page, theme, script engine, or MCP pipe, and `DevTools.UI` is not loaded or shared, so
+the test output brings the only copy. The runner passes its own environment on to a host that
+it starts.
 
 Timeout: the host must start the run within `PerTestTimeout`. The host sends a
 `started` event once the run begins on its main thread; if it never comes, the

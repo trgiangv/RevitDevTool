@@ -16,9 +16,13 @@ internal static class MtpNodeResults
     private const string CancelledStateTypeName =
         "Microsoft.Testing.Platform.Extensions.Messages.CancelledTestNodeStateProperty";
 
+    /// <summary>A failed attempt that <c>[Retry]</c> runs again is not the end of its test.</summary>
     public static bool HasTerminalState(TestNode node)
     {
         var properties = node.Properties;
+        if (properties.SingleOrDefault<RetryAttemptProperty>()?.IsSuperseded == true)
+            return false;
+
         return properties.SingleOrDefault<SkippedTestNodeStateProperty>() is not null
             || properties.SingleOrDefault<FailedTestNodeStateProperty>() is not null
             || properties.SingleOrDefault<ErrorTestNodeStateProperty>() is not null

@@ -21,7 +21,10 @@ run stops with one sentence that names the version found and the version below.
 MSTest 5 has no net8 build: use it in net10 and .NET Framework projects, and
 MSTest 4 in net8 projects.
 
-Test bodies, setup, and cleanup run on the host API thread. In a net8 project, the
+Test bodies, setup, and cleanup run on the host API thread. In TUnit and MSTest, an
+unfinished `await` gives the host its thread back until the test goes on: the host can
+draw a view or run an external event. Close every transaction before an `await`.
+NUnit keeps the thread for the whole run. In a net8 project, the
 build repairs init setter calls in the test output that would throw
 `MissingMethodException`; `<FixInitSetters>false</FixInitSetters>` turns it off.
 

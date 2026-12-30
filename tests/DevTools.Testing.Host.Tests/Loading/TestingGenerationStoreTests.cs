@@ -326,6 +326,23 @@ public sealed class TestingGenerationStoreTests
     }
 
     [TestMethod]
+    public async Task Dispose_abandons_a_run_between_turns()
+    {
+        using var workspace = new GenerationWorkspace();
+        var assembly = workspace.CopyManaged("sample.dll");
+        var policy = new FixedPolicy(workspace.Plan(assembly, [(assembly, "sample.dll")]));
+        var factory = new RecordingSessionFactory(waitsForTurn: true);
+        var manager = new TestingRuntimeSessionManager(workspace.Store, policy, factory);
+        var run = manager.RunAsync(Request(assembly), NullTestEventSink.Instance, new QueuedTurns(), TestContext.CancellationToken);
+        Assert.IsFalse(run.IsCompleted);
+
+        await Task.Run(manager.Dispose, TestContext.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => run);
+        Assert.IsTrue(factory.Sessions.Single().Disposed);
+    }
+
+    [TestMethod]
     public void Runtime_manager_exposes_provider_retained_generation_diagnostics()
     {
         using var workspace = new GenerationWorkspace();
@@ -370,7 +387,7 @@ public sealed class TestingGenerationStoreTests
         public void ValidatePublished(TestingGenerationManifest manifest) { }
     }
 
-    private sealed class RecordingSessionFactory(bool blockRuns = false, bool blockUntilReleasedAfterCancel = false, bool retainOnDispose = false) : ITestingRuntimeSessionFactory
+    private sealed class RecordingSessionFactory(bool blockRuns = false, bool blockUntilReleasedAfterCancel = false, bool retainOnDispose = false, bool waitsForTurn = false) : ITestingRuntimeSessionFactory
     {
         public List<RecordingSession> Sessions { get; } = [];
         public ManualResetEventSlim RunStarted { get; } = new();
@@ -380,20 +397,26 @@ public sealed class TestingGenerationStoreTests
 
         public ITestingRuntimeSession Create(TestingGenerationManifest generation)
         {
-            var session = new RecordingSession(generation.GenerationId, blockRuns, blockUntilReleasedAfterCancel, retainOnDispose, RunStarted, CancelObserved, AllowRunToFinish, () => RunFailure);
+            var session = new RecordingSession(generation.GenerationId, blockRuns, blockUntilReleasedAfterCancel, retainOnDispose, RunStarted, CancelObserved, AllowRunToFinish, () => RunFailure, waitsForTurn);
             Sessions.Add(session);
             return session;
         }
     }
 
-    private sealed class RecordingSession(string generationId, bool blockRuns, bool blockUntilReleasedAfterCancel, bool retainOnDispose, ManualResetEventSlim runStarted, ManualResetEventSlim cancelObserved, ManualResetEventSlim allowRunToFinish, Func<Exception?> runFailure) : ITestingRuntimeSession, ITestingRuntimeSessionRetirementDiagnostics
+    private sealed class RecordingSession(string generationId, bool blockRuns, bool blockUntilReleasedAfterCancel, bool retainOnDispose, ManualResetEventSlim runStarted, ManualResetEventSlim cancelObserved, ManualResetEventSlim allowRunToFinish, Func<Exception?> runFailure, bool waitsForTurn) : ITestingRuntimeSession, ITestingRuntimeSessionRetirementDiagnostics
     {
         private readonly ManualResetEventSlim _cancelled = new();
         public string GenerationId { get; } = generationId;
         public bool Cancelled { get; private set; }
         public bool Disposed { get; private set; }
-        public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, CancellationToken cancellationToken)
+        public Task<TestRunResponse> RunAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns, CancellationToken cancellationToken)
         {
+            if (waitsForTurn)
+            {
+                runStarted.Set();
+                return new TaskCompletionSource<TestRunResponse>().Task;
+            }
+
             using var onCancel = cancellationToken.Register(() =>
             {
                 Cancelled = true;
@@ -410,7 +433,7 @@ public sealed class TestingGenerationStoreTests
                 _cancelled.Wait(TimeSpan.FromSeconds(5));
                 allowRunToFinish.Wait(TimeSpan.FromSeconds(5));
             }
-            return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, [], false, null, null);
+            return Task.FromResult(new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, [], false, null, null));
         }
         public void Dispose() => Disposed = true;
         public TestingGenerationRetirementDiagnostic? GetRetirementDiagnostic() => retainOnDispose

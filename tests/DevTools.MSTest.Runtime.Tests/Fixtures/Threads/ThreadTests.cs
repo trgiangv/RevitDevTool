@@ -53,3 +53,13 @@ public sealed class ThreadTests : ThreadTestsBase
     [TestMethod]
     public void Fails() => Assert.Fail("expected failure");
 }
+
+[TestClass]
+public sealed class RetryTests
+{
+    private static int _attempts;
+
+    [TestMethod]
+    [Retry(1)]
+    public void Passes_on_second_attempt() => Assert.AreEqual(2, ++_attempts);
+}

@@ -17,12 +17,14 @@ public sealed class TestingRequestHandler(
     TestingProviderRegistry registry,
     string host,
     string hostVersion,
+    IHostTurns turns,
     ITelemetry? telemetry = null) : IBridgeRequestHandler
 {
     private readonly ITelemetry _telemetry = telemetry ?? new NoOpTelemetry();
     private readonly TestingProviderRegistry _registry = registry ?? throw new ArgumentNullException(nameof(registry));
     private readonly string _host = host ?? throw new ArgumentNullException(nameof(host));
     private readonly string _hostVersion = hostVersion ?? throw new ArgumentNullException(nameof(hostVersion));
+    private readonly IHostTurns _turns = turns ?? throw new ArgumentNullException(nameof(turns));
     private int _isBusy;
 
     public IReadOnlyCollection<string> SupportedMethods { get; } =
@@ -42,7 +44,7 @@ public sealed class TestingRequestHandler(
             return Task.FromResult(HandleHello(requestId, @params));
 
         if (string.Equals(method, TestingProtocol.Run, StringComparison.OrdinalIgnoreCase))
-            return HandleRunAsync(requestId, @params, notify, run => Task.FromResult(run()), ct);
+            return HandleRunAsync(requestId, @params, notify, run => run(), ct);
 
         return Task.FromResult(BridgeMessage.Error(
             requestId,
@@ -94,7 +96,7 @@ public sealed class TestingRequestHandler(
         string requestId,
         JsonElement? @params,
         Action<string, JsonElement?> notify,
-        Func<Func<BridgeMessage>, Task<BridgeMessage>> dispatch,
+        Func<Func<Task<BridgeMessage>>, Task<BridgeMessage>> dispatch,
         CancellationToken cancellationToken)
     {
         if (Interlocked.CompareExchange(ref _isBusy, 1, 0) != 0)
@@ -115,19 +117,19 @@ public sealed class TestingRequestHandler(
         }
     }
 
-    private BridgeMessage HandleRun(
+    private Task<BridgeMessage> HandleRun(
         string requestId,
         JsonElement? @params,
         Action<string, JsonElement?> notify,
         CancellationToken cancellationToken)
     {
         if (!TryReadRun(@params, out var request, out var error))
-            return Invalid(requestId, error);
+            return Task.FromResult(Invalid(requestId, error));
 
         if (!TryGetProvider(request, requestId, out var provider, out var invalid))
-            return invalid!;
+            return Task.FromResult(invalid!);
 
-        return RunProvider(request, provider, requestId, notify, cancellationToken);
+        return RunProviderAsync(request, provider, requestId, notify, cancellationToken);
     }
 
     private bool TryGetProvider(
@@ -150,7 +152,7 @@ public sealed class TestingRequestHandler(
         }
     }
 
-    private BridgeMessage RunProvider(
+    private async Task<BridgeMessage> RunProviderAsync(
         TestRunRequest request,
         ITestFrameworkProvider provider,
         string requestId,
@@ -162,7 +164,7 @@ public sealed class TestingRequestHandler(
         {
             var sink = new HandlerEventSink(notify);
             sink.Publish(new TestEvent(request.RunId, TestEventKinds.Started, null, null, null));
-            var response = provider.Run(request, sink, cancellationToken);
+            var response = await provider.RunAsync(request, sink, _turns, cancellationToken).ConfigureAwait(false);
             if (!response.Cancelled)
                 operation.Complete();
             else

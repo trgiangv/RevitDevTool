@@ -7,8 +7,9 @@ public interface ITestFrameworkProvider
 {
     TestFrameworkId FrameworkId { get; }
 
-    TestRunResponse Run(
+    Task<TestRunResponse> RunAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken);
 }

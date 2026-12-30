@@ -36,15 +36,16 @@ internal sealed class FakeProvider(TestFrameworkId frameworkId) : ITestFramework
 
     public Exception? RunException { get; set; }
 
-    public TestRunResponse Run(
+    public Task<TestRunResponse> RunAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken)
     {
         if (RunException is not null)
             throw RunException;
 
-        return OnRun?.Invoke(request)
+        return Task.FromResult(OnRun?.Invoke(request)
             ?? new TestRunResponse(
                 request.RunId,
                 FrameworkId,
@@ -52,6 +53,6 @@ internal sealed class FakeProvider(TestFrameworkId frameworkId) : ITestFramework
                 Results: [],
                 Cancelled: false,
                 DiagnosticCode: null,
-                DiagnosticMessage: null);
+                DiagnosticMessage: null));
     }
 }

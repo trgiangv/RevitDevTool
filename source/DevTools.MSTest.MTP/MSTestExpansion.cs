@@ -122,20 +122,29 @@ internal static class MSTestExpansion
         return !string.Equals(candidate.TestId, test.TestId, StringComparison.Ordinal);
     }
 
-    private static Dictionary<string, Type> IndexTypes(Assembly assembly)
+    /// <summary>
+    /// The types that load outside the host. A type that derives from a host type, or a closure
+    /// that holds a host enum, does not load there.
+    /// </summary>
+    public static Type[] LoadableTypes(Assembly assembly, out bool isComplete)
     {
-        Type[] loadable;
+        ArgumentNullException.ThrowIfNull(assembly);
         try
         {
-            loadable = assembly.GetTypes();
+            isComplete = true;
+            return assembly.GetTypes();
         }
         catch (ReflectionTypeLoadException ex)
         {
-            loadable = ex.Types.OfType<Type>().ToArray();
+            isComplete = false;
+            return ex.Types.OfType<Type>().ToArray();
         }
+    }
 
+    private static Dictionary<string, Type> IndexTypes(Assembly assembly)
+    {
         var index = new Dictionary<string, Type>(StringComparer.Ordinal);
-        foreach (var type in loadable)
+        foreach (var type in LoadableTypes(assembly, out _))
         {
             if (type.FullName is { } name)
                 index.TryAdd(Normalize(name), type);

@@ -3,7 +3,7 @@ using System.Reflection;
 
 namespace RevitDevTool.Adapters;
 
-internal sealed class RevitHostAssemblies : HostAssemblies
+internal class RevitHostAssemblies : HostAssemblies
 {
     protected override IEnumerable<Assembly> LoadedByType
     {
@@ -15,7 +15,6 @@ internal sealed class RevitHostAssemblies : HostAssemblies
             yield return typeof(UIFramework.ApplicationTheme).Assembly; // UIFramework.dll
             yield return typeof(Autodesk.Windows.ToolBars.QuickAccessRedoButton).Assembly; // AdWindows.dll
             yield return typeof(UIFrameworkServices.QuickAccessToolBarService).Assembly; // UIFrameworkServices.dll
-            yield return typeof(DevTools.UI.Theme.ThemeManager).Assembly; // DevTools.UI.dll
         }
     }
 
@@ -27,4 +26,10 @@ internal sealed class RevitHostAssemblies : HostAssemblies
         "RevitNET",
         "PackageContentParser"
     ];
+}
+
+internal sealed class AddinHostAssemblies : RevitHostAssemblies
+{
+    protected override IEnumerable<Assembly> LoadedByType =>
+        base.LoadedByType.Append(typeof(DevTools.UI.Theme.ThemeManager).Assembly);
 }

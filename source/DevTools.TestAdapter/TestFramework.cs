@@ -142,7 +142,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
                 filter,
                 cases,
                 assemblyPath,
-                new HashSet<string>(StringComparer.Ordinal));
+                new Dictionary<string, TestCaseResult>(StringComparer.Ordinal));
             var testCount = Math.Max(cases.Count, IdCount(filter));
             if (await TryPublishEmptyConstrainedAsync(publish, testCount).ConfigureAwait(false))
                 return;
@@ -183,7 +183,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
         TestSelection Filter,
         IReadOnlyList<TestDiscoveredTest> Cases,
         string AssemblyPath,
-        HashSet<string> StreamedIds);
+        Dictionary<string, TestCaseResult> Streamed);
 
     private async Task<bool> TryPublishEmptyConstrainedAsync(RunPublish publish, int testCount)
     {
@@ -245,7 +245,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
             .FirstOrDefault(result => discoveredIds.Contains(result.TestId));
         if (mapped is null)
             return;
-        if (!publish.StreamedIds.Add(mapped.TestId))
+        if (!publish.Streamed.TryAdd(mapped.TestId, mapped))
             return;
 
         publish.Context.MessageBus.PublishAsync(
@@ -259,7 +259,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
 
     private async Task PublishHostFailureAsync(RunPublish publish, Exception runError)
     {
-        var unreported = await PublishUnreportedAsync(publish, [], runError.ToString())
+        var unreported = await PublishUnreportedAsync(publish, publish.Streamed.Values.ToList(), runError.ToString())
             .ConfigureAwait(false);
         if (unreported == 0)
             await PublishRunErrorAsync(publish.Context, publish.Request, runError).ConfigureAwait(false);
@@ -279,7 +279,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
         }
 
         var published = publish.Bridge.RunMapper.FoldResults(publish.Filter, publish.Cases, response.Results);
-        await PublishResultNodesAsync(publish, NotYetPublished(published, publish.StreamedIds))
+        await PublishResultNodesAsync(publish, NotYetPublished(published, publish.Streamed))
             .ConfigureAwait(false);
         publish.Context.CancellationToken.ThrowIfCancellationRequested();
         var overlay = DiagnosticOverlay(response);
@@ -308,12 +308,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer
 
     private static IReadOnlyList<TestCaseResult> NotYetPublished(
         IReadOnlyList<TestCaseResult> folded,
-        HashSet<string> streamedIds)
+        Dictionary<string, TestCaseResult> streamed)
     {
-        if (streamedIds.Count == 0)
-            return folded;
-
-        return folded.Where(result => !streamedIds.Contains(result.TestId)).ToList();
+        return folded
+            .Where(result => !streamed.TryGetValue(result.TestId, out var early) || early.Outcome != result.Outcome)
+            .ToList();
     }
 
     private async Task PublishResultNodesAsync(RunPublish publish, IReadOnlyList<TestCaseResult> results)

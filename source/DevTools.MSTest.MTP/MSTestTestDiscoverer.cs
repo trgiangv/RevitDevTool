@@ -9,6 +9,8 @@ namespace DevTools.MSTest.MTP;
 [UsedImplicitly]
 public sealed class MSTestTestDiscoverer : ITestDiscoverer
 {
+    private static readonly HashSet<Assembly> Registered = [];
+
     /// <summary>
     /// A filtered discovery returns the selected tests plus the tests they <c>[DependsOn]</c>
     /// (transitively): MSTest only orders prerequisites that are part of the run, so the set
@@ -27,7 +29,7 @@ public sealed class MSTestTestDiscoverer : ITestDiscoverer
 
         using var load = DiscoveryAssemblyLoad.Open(fullPath);
         var testAssembly = load.Assembly;
-        RegisterWhenAnotherCopyIsLoaded(testAssembly);
+        Register(testAssembly);
         var listed = MSTestCatalog.Discover(testAssembly);
         var selected = Select(listed, selection);
         return selection.Kind == TestSelectionKind.All
@@ -35,27 +37,39 @@ public sealed class MSTestTestDiscoverer : ITestDiscoverer
             : WithPrerequisites(testAssembly, listed, selected);
     }
 
-    private static void RegisterWhenAnotherCopyIsLoaded(Assembly testAssembly)
+    /// <summary>
+    /// MSTest reads every type of an assembly and fails when one does not load. Registered types
+    /// replace that read. An empty list keeps it, and only ties the metadata to this copy.
+    /// MSTest adds up what is registered, so an assembly is registered once.
+    /// </summary>
+    private static void Register(Assembly testAssembly)
     {
-        var name = testAssembly.GetName().Name;
-        if (string.IsNullOrEmpty(name))
+        var types = MSTestExpansion.LoadableTypes(testAssembly, out var isComplete);
+        if (!isComplete)
+            UnloadedTestClasses.ThrowIfAny(testAssembly, types);
+        if (isComplete && !HasAnotherCopy(testAssembly))
             return;
 
-        foreach (var loaded in AppDomain.CurrentDomain.GetAssemblies())
+        lock (Registered)
         {
-            if (loaded.IsDynamic || ReferenceEquals(loaded, testAssembly))
-                continue;
-            if (!string.Equals(loaded.GetName().Name, name, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            ReflectionMetadataHook.Register(
-                testAssembly,
-                Type.EmptyTypes,
-                new Dictionary<Type, MethodInfo[]>());
-            return;
+            if (!Registered.Add(testAssembly))
+                return;
         }
+
+        ReflectionMetadataHook.Register(
+            testAssembly,
+            isComplete ? Type.EmptyTypes : types,
+            new Dictionary<Type, MethodInfo[]>());
     }
 
+    private static bool HasAnotherCopy(Assembly testAssembly)
+    {
+        var name = testAssembly.GetName().Name;
+        return AppDomain.CurrentDomain.GetAssemblies().Any(loaded =>
+            !loaded.IsDynamic
+            && !ReferenceEquals(loaded, testAssembly)
+            && string.Equals(loaded.GetName().Name, name, StringComparison.OrdinalIgnoreCase));
+    }
     private static List<TestDiscoveredTest> WithPrerequisites(
         Assembly testAssembly,
         IReadOnlyList<TestDiscoveredTest> listed,

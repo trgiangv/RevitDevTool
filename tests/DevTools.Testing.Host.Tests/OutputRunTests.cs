@@ -104,7 +104,8 @@ public sealed class OutputRunTests
         var handler = new TestingRequestHandler(
             new TestingProviderRegistry([new ManagerProvider(manager)]),
             "Revit",
-            "2025");
+            "2025",
+            new QueuedTurns());
         var manifest = File.ReadAllText(workspace.ManifestPath);
         File.Delete(workspace.ManifestPath);
 
@@ -155,8 +156,12 @@ public sealed class OutputRunTests
     {
         public TestFrameworkId FrameworkId => TestFrameworkId.MSTest;
 
-        public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, CancellationToken cancellationToken) =>
-            manager.Run(request, eventSink, cancellationToken);
+        public Task<TestRunResponse> RunAsync(
+            TestRunRequest request,
+            ITestEventSink eventSink,
+            IHostTurns turns,
+            CancellationToken cancellationToken) =>
+            manager.RunAsync(request, eventSink, turns, cancellationToken);
     }
 
     private sealed class RecordingLogger : ILogger
@@ -295,10 +300,10 @@ public sealed class OutputRunTests
                           {{constructorBody}}
                       }
 
-                      protected override TestRunResponse Execute(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken)
+                      protected override System.Threading.Tasks.Task<TestRunResponse> ExecuteAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns, System.Threading.CancellationToken cancellationToken)
                       {
                           {{runBody}}
-                          return new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, new TestCaseResult[0], false, null, Marker.Version());
+                          return System.Threading.Tasks.Task.FromResult(new TestRunResponse(request.RunId, request.FrameworkId, GenerationId, new TestCaseResult[0], false, null, Marker.Version()));
                       }
 
                       [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -336,17 +341,22 @@ public sealed class OutputRunTests
             {
                 using DevTools.Testing.Abstractions.Contracts;
                 public interface ITestEventSink { void Publish(TestEvent testingEvent); }
+                public interface IHostTurns
+                {
+                    string Refusal { get; }
+                    System.Threading.Tasks.Task NextAsync(System.Action turn);
+                }
                 public interface ITestingRuntimeSession : System.IDisposable
                 {
                     string GenerationId { get; }
-                    TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken);
+                    System.Threading.Tasks.Task<TestRunResponse> RunAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns, System.Threading.CancellationToken cancellationToken);
                 }
                 public abstract class CancellableRuntimeSession : ITestingRuntimeSession
                 {
                     protected CancellableRuntimeSession(string frameworkName, string assemblyPath, string generationId) => throw null;
                     public string GenerationId => throw null;
-                    public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken) => throw null;
-                    protected abstract TestRunResponse Execute(TestRunRequest request, ITestEventSink eventSink, System.Threading.CancellationToken cancellationToken);
+                    public System.Threading.Tasks.Task<TestRunResponse> RunAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns, System.Threading.CancellationToken cancellationToken) => throw null;
+                    protected abstract System.Threading.Tasks.Task<TestRunResponse> ExecuteAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns, System.Threading.CancellationToken cancellationToken);
                     public void Dispose() => throw null;
                 }
             }

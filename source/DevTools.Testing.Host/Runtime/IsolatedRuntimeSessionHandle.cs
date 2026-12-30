@@ -31,9 +31,10 @@ internal sealed class IsolatedRuntimeSessionHandle : ITestingRuntimeSession, ITe
 
     internal ITestingRuntimeSession RuntimeSession => Inner;
 
-    public TestRunResponse Run(
+    public async Task<TestRunResponse> RunAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -48,7 +49,7 @@ internal sealed class IsolatedRuntimeSessionHandle : ITestingRuntimeSession, ITe
 
         try
         {
-            return Inner.Run(request, eventSink, cancellationToken);
+            return await Inner.RunAsync(request, eventSink, turns, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (_explainFailure(ex) is { } sentence)
         {

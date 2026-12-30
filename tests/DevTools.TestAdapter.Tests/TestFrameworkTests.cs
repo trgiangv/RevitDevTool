@@ -687,7 +687,12 @@ internal sealed class FakeTestRunnerTransport : ITestRunnerTransport
         RunEntered?.Set();
         BlockRun?.Wait();
         if (RunException is not null)
+        {
+            foreach (var testingEvent in StreamedEvents ?? [])
+                onEvent(testingEvent);
             throw RunException;
+        }
+
         var response = Response ?? new TestRunResponse(
             request.RunId,
             request.FrameworkId,

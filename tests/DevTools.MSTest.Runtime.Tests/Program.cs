@@ -34,7 +34,7 @@ public static class Program
 
         var executable = Process.GetCurrentProcess().MainModule?.FileName
             ?? Assembly.GetExecutingAssembly().Location;
-        foreach (var check in new[] { "metadata", "identity", "generation", "output", "selection", "threads", "cancel" })
+        foreach (var check in new[] { "metadata", "identity", "generation", "output", "selection", "threads", "turns", "cancel" })
         {
             var code = RunChild(executable, check);
             if (code != 0)
@@ -104,6 +104,7 @@ public static class Program
         "output" => Output(),
         "selection" => Selection(),
         "threads" => Threads(),
+        "turns" => Turns(),
         "cancel" => Cancel(),
         _ => Fail("unknown check " + name),
     };
@@ -152,7 +153,7 @@ public static class Program
         var assemblyB = LoadFixture(pathB);
         // Another generation registered its copy last (MTP keeps ONE process-wide hook).
         // A session must still run the copy it was created for.
-        ThreadContext.Run(threadContext =>
+        _ = OnContext((threadContext, _) =>
         {
             MSTestAssemblyRegistration.Register(assemblyB, threadContext);
             return Task.FromResult(true);
@@ -403,17 +404,108 @@ public static class Program
         var path = FindFixture("Threads", "DevTools.MSTest.ThreadsProbe");
         var assembly = LoadFixture(path);
         using var session = new MSTestRuntimeSession(assembly, path, "threads");
-        var response = session.Run(Request(path, TestSelection.All), new Sink(), CancellationToken.None);
+        var turns = new QueuedTurns();
+        var sink = new Sink();
+        var response = turns.Complete(session.RunAsync(Request(path, TestSelection.All), sink, turns, CancellationToken.None));
         var marks = (ConcurrentDictionary<string, int>)GetField(assembly, "Threads")!;
         var elsewhere = marks.Where(mark => mark.Value != Environment.CurrentManagedThreadId).Select(mark => mark.Key).ToList();
         if (marks.Count != 11 || elsewhere.Count != 0)
             return Fail("threads marks=" + string.Join(",", marks.Keys) + " elsewhere=" + string.Join(",", elsewhere));
         var failed = response.Results.Single(result => result.Outcome != TestOutcomes.Passed);
-        if (response.Results.Count != 4 || failed.Message?.Contains("expected failure") != true)
+        if (response.Results.Count != 5 || failed.Message?.Contains("expected failure") != true)
             return Fail("threads results " + Describe(response));
+        if (sink.Cases.Count != 5 || sink.Cases.Count(result => result.Outcome != TestOutcomes.Passed) != 1)
+            return Fail("threads streamed " + string.Join(", ", sink.Cases.Select(result => result.DisplayName + "=" + result.Outcome)));
+
+        if (turns.Count != 2)
+            return Fail("threads turns " + turns.Count);
 
         Console.WriteLine("PASS threads");
         return 0;
+    }
+
+    private static int Turns()
+    {
+        var turns = new QueuedTurns();
+        if (OnContext(NoAwait, turns) != 0)
+            return Fail("turns without an await " + turns.Count);
+
+        turns = new QueuedTurns();
+        if (OnContext(TwoAwaits, turns) != 2)
+            return Fail("turns of two awaits " + turns.Count);
+
+        turns = new QueuedTurns();
+        if (OnContext(LeavesContext, turns) != 1)
+            return Fail("turns of a body that ends elsewhere " + turns.Count);
+
+        turns = new QueuedTurns { Refusal = "transaction is open" };
+        try
+        {
+            OnContext(TwoAwaits, turns);
+            return Fail("refused turn did not fail the test");
+        }
+        catch (InvalidOperationException exception) when (exception.Message == "transaction is open")
+        {
+            if (turns.Count != 0)
+                return Fail("refused turns " + turns.Count);
+        }
+
+        try
+        {
+            _ = ThreadContext.RunAsync(new NoTurns(), TwoAwaitsOn, CancellationToken.None).GetAwaiter().GetResult();
+            return Fail("a host without a next turn did not end the run");
+        }
+        catch (NotSupportedException)
+        {
+            Console.WriteLine("PASS turns");
+            return 0;
+        }
+    }
+
+    private static int OnContext(Func<ThreadContext, QueuedTurns, Task<bool>> engine, QueuedTurns? turns = null)
+    {
+        turns ??= new QueuedTurns();
+        turns.Complete(ThreadContext.RunAsync(turns, context => engine(context, turns), CancellationToken.None));
+        return turns.Count;
+    }
+
+    private static async Task<bool> NoAwait(ThreadContext context, QueuedTurns turns)
+    {
+        for (var step = 0; step < 3; step++)
+        {
+            context.Invoke(() => step);
+            await Task.Delay(5);
+        }
+
+        return true;
+    }
+
+    private static Task<bool> TwoAwaits(ThreadContext context, QueuedTurns turns) => TwoAwaitsOn(context);
+
+    private static async Task<bool> TwoAwaitsOn(ThreadContext context)
+    {
+        await (Task)context.InvokeMember(Body)!;
+        return true;
+
+        static async Task Body()
+        {
+            await Task.Yield();
+            await Task.Delay(5);
+        }
+    }
+
+    private static async Task<bool> LeavesContext(ThreadContext context, QueuedTurns turns)
+    {
+        await (Task)context.InvokeMember(() => Task.Run(() => Thread.Sleep(5)))!;
+        context.Invoke(() => true);
+        return true;
+    }
+
+    private sealed class NoTurns : IHostTurns
+    {
+        public string? Refusal => null;
+
+        public Task NextAsync(Action turn) => throw new NotSupportedException();
     }
 
     private static int Cancel()
@@ -427,7 +519,8 @@ public static class Program
             TestFrameworkId.NUnit,
             new TestAssemblyReference(path),
             TestSelection.All);
-        var run = Task.Run(() => session.Run(request, new Sink(), cancellation.Token));
+        var sink = new Sink();
+        var run = Task.Run(() => session.Run(request, sink, cancellation.Token));
         var started = SpinWait.SpinUntil(
             () => Equals(ReadStarted(assembly), 1),
             TimeSpan.FromSeconds(20));
@@ -437,6 +530,9 @@ public static class Program
                 "cancel test did not start. completed=" + run.IsCompleted
                 + " " + (run.IsFaulted ? run.Exception?.GetBaseException().Message : string.Empty));
         }
+
+        if (!SpinWait.SpinUntil(() => sink.Cases.Any(ended => ended.DisplayName == "Ahead"), TimeSpan.FromSeconds(10)))
+            return Fail("the result of a finished test did not come while the next test ran");
 
         cancellation.Cancel();
         if (!run.Wait(TimeSpan.FromSeconds(10)))
@@ -449,6 +545,8 @@ public static class Program
         var response = run.Result;
         if (!response.Results.Any(result => result.Outcome == TestOutcomes.Cancelled))
             return Fail("expected cancelled TestCaseResult " + Describe(response));
+        if (sink.Cases.GroupBy(ended => ended.TestId).Any(group => group.Count() != 1) || sink.Cases.Count != response.Results.Count)
+            return Fail("a result was sent twice or not at all " + Describe(response));
 
         Console.WriteLine("PASS cancel");
         return 0;
@@ -588,8 +686,14 @@ public static class Program
 
     private sealed class Sink : ITestEventSink
     {
+        private readonly ConcurrentQueue<TestCaseResult> _cases = new();
+
+        public IReadOnlyCollection<TestCaseResult> Cases => _cases;
+
         public void Publish(TestEvent testingEvent)
         {
+            if (testingEvent.Case is { } ended)
+                _cases.Enqueue(ended);
         }
     }
 

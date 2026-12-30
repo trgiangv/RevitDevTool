@@ -186,6 +186,62 @@ public sealed class TestFrameworkPublishRunTests
     }
 
     [TestMethod]
+    public async Task Late_failure_is_published_over_a_streamed_pass()
+    {
+        var known = new TestDiscoveredTest("known", "Known", "known");
+        var passed = new TestCaseResult(
+            "known", "Known", TestOutcomes.Passed, 1, null, null, null, null, [], []);
+        var transport = new FakeTestRunnerTransport
+        {
+            Response = new TestRunResponse(
+                Guid.NewGuid(),
+                TestFrameworkId.MSTest,
+                "gen",
+                [passed with { Outcome = TestOutcomes.Failed, Message = "cleanup" }],
+                false,
+                null,
+                null),
+            StreamedEvents = [new TestEvent(Guid.NewGuid(), TestEventKinds.Case, passed, null, null)],
+        };
+        var bus = new CapturingMessageBus();
+        await ExecuteRunAsync(
+            transport,
+            bus,
+            new SelectionAwareDiscoverer([known]),
+            PassThroughRunMapper.Instance,
+            new TestNodeUidListFilter([new TestNodeUid("known")]),
+            TestContext.CancellationToken);
+
+        Assert.HasCount(2, bus.Nodes);
+        Assert.IsNotNull(bus.Nodes[1].Properties.SingleOrDefault<FailedTestNodeStateProperty>());
+    }
+
+    [TestMethod]
+    public async Task Stopped_run_keeps_the_results_that_came()
+    {
+        var first = new TestDiscoveredTest("first", "First", "first");
+        var second = new TestDiscoveredTest("second", "Second", "second");
+        var passed = new TestCaseResult(
+            "first", "First", TestOutcomes.Passed, 1, null, null, null, null, [], []);
+        var transport = new FakeTestRunnerTransport
+        {
+            StreamedEvents = [new TestEvent(Guid.NewGuid(), TestEventKinds.Case, passed, null, null)],
+            RunException = new InvalidOperationException("The host sent nothing for 30s."),
+        };
+        var bus = new CapturingMessageBus();
+        await ExecuteRunAsync(
+            transport,
+            bus,
+            new SelectionAwareDiscoverer([first, second]),
+            DefaultRunMapper.Instance,
+            new TestNodeUidListFilter([new TestNodeUid("first"), new TestNodeUid("second")]),
+            TestContext.CancellationToken);
+
+        Assert.AreSequenceEqual(new[] { "first", "second" }, bus.Nodes.Select(node => node.Uid.Value).ToArray());
+        Assert.IsNotNull(bus.Nodes[0].Properties.SingleOrDefault<PassedTestNodeStateProperty>());
+    }
+
+    [TestMethod]
     public async Task Fold_still_publishes_when_the_case_was_not_streamed()
     {
         var known = new TestDiscoveredTest("known", "Known", "known");

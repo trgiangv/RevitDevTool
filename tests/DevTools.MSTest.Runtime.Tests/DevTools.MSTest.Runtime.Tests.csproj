@@ -40,4 +40,10 @@
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
   </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Shared\Testing\QueuedTurns.cs" Link="QueuedTurns.cs" />
+        <Using Include="DevTools.Testing.Shared" />
+    </ItemGroup>
+
 </Project>

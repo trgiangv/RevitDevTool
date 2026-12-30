@@ -35,6 +35,7 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
     private readonly Lock _stateLock = new();
     private readonly Dictionary<string, ManagedSession> _sessions = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly TaskCompletionSource<bool> _abandoned = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<TestingGenerationRetirementDiagnostic> _retainedDiagnostics = [];
     private TestingGenerationRetirementDiagnostic? _pendingRetirementDiagnostic;
     private bool _disposed;
@@ -47,7 +48,15 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
         get { lock (_stateLock) return _retainedDiagnostics.ToList(); }
     }
 
-    public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Runs on the calling host thread until the session gives it back. A run that is between two
+    /// turns when the manager is disposed is abandoned: its next turn would never come.
+    /// </summary>
+    public async Task<TestRunResponse> RunAsync(
+        TestRunRequest request,
+        ITestEventSink eventSink,
+        IHostTurns turns,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(eventSink);
@@ -59,7 +68,11 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
             TestRunResponse response;
             try
             {
-                response = session.Session.Run(request, eventSink, run.Token);
+                var running = session.Session.RunAsync(request, eventSink, turns, run.Token);
+                await Task.WhenAny(running, _abandoned.Task).ConfigureAwait(false);
+                response = running.IsCompleted
+                    ? await running.ConfigureAwait(false)
+                    : throw new OperationCanceledException(run.Token);
             }
             catch (Exception ex) when (IsSessionFailure(ex, run.Token))
             {
@@ -157,6 +170,7 @@ public sealed class TestingRuntimeSessionManager(TestingGenerationStore generati
         // A run in progress holds the operation lock; cancelling its token ends it
         // before the sessions are retired.
         _lifetime.Cancel();
+        _abandoned.TrySetResult(true);
         _operationLock.Wait();
         try
         {

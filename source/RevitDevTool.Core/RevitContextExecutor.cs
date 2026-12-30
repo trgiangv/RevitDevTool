@@ -83,6 +83,17 @@ public static class RevitContextExecutor
     }
 
     /// <summary>
+    ///     Queues <paramref name="action"/> like <see cref="RaiseNext"/> and returns a
+    ///     <see cref="Task"/> that completes when the delegate finishes.
+    /// </summary>
+    /// <param name="action">The delegate to execute.</param>
+    /// <exception cref="System.ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    public static Task RaiseNextAsync(Action action)
+    {
+        return Dispatcher.InvokeNextAsync(action);
+    }
+
+    /// <summary>
     ///     Queues <paramref name="handler"/> for execution on the Revit thread and returns a
     ///     <see cref="Task{T}"/> containing the result.
     /// </summary>

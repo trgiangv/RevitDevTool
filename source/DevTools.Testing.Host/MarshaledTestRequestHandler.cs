@@ -2,6 +2,7 @@ using DevTools.Execution.Abstractions;
 using DevTools.Hosting;
 using DevTools.Ipc;
 using DevTools.Telemetry;
+using DevTools.Testing.Abstractions.Runtime;
 using DevTools.Testing.Transport;
 using System.Text.Json;
 
@@ -17,11 +18,12 @@ public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler
         TestingProviderRegistry registry,
         IHostAppInfo hostInfo,
         IHostContextExecutor hostContext,
+        IHostTurns turns,
         ITelemetry? telemetry = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(hostInfo);
-        _inner = new TestingRequestHandler(registry, hostInfo.Host.ToString(), hostInfo.VersionNumber, telemetry);
+        _inner = new TestingRequestHandler(registry, hostInfo.Host.ToString(), hostInfo.VersionNumber, turns, telemetry);
         _hostContext = hostContext ?? throw new ArgumentNullException(nameof(hostContext));
     }
 
@@ -38,10 +40,10 @@ public sealed class MarshaledTestRequestHandler : IBridgeRequestHandler
     /// <c>ExecuteAsync</c>: cancelling the dispatcher Task while a test is frozen at a
     /// breakpoint leaves idle work running and parks later <c>testing/run</c> forever.
     /// </summary>
-    private Task<BridgeMessage> QueueOnHost(Func<BridgeMessage> run)
+    private Task<BridgeMessage> QueueOnHost(Func<Task<BridgeMessage>> run)
     {
         ExecutionGuardContext.Mode = ExecutionGuardMode.Suppress;
         // ReSharper disable once MethodSupportsCancellation
-        return _hostContext.ExecuteAsync(run);
+        return _hostContext.ExecuteAsync(run).Unwrap();
     }
 }

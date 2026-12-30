@@ -18,7 +18,7 @@ public static class TestingProtocol
     public const string UpdateAdapterMessage = "Update RevitDevTool.TestAdapter to the latest version.";
     public const string UpdateProductMessage = "Update RevitDevTool to the latest version.";
     public const string RestartHostMessage = "Restart the host app to load the latest RevitDevTool.";
-    public const string BusyMessage = "Host testing session is busy.";
+    public const string BusyMessage = "Host testing session is busy. Wait for the other run to end, or close the host.";
 
     public static ProtocolRange Range { get; } = new(CurrentVersion, MinVersion);
 

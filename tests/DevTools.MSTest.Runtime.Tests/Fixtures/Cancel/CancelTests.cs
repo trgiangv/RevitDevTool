@@ -12,6 +12,11 @@ public class CancelTests
     public TestContext? TestContext { get; set; }
 
     [TestMethod]
+    public void Ahead()
+    {
+    }
+
+    [TestMethod]
     public void Blocks()
     {
         Interlocked.Exchange(ref Probe.Started, 1);

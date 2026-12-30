@@ -1,3 +1,4 @@
+using DevTools.Testing.Abstractions.Runtime;
 using Microsoft.Extensions.Logging;
 using RevitDevTool.Core;
 using RevitDevTool.Core.Execution;
@@ -6,8 +7,16 @@ namespace RevitDevTool.Adapters;
 
 public sealed class RevitHostContextExecutor(
     IExecutionGuard executionGuard,
-    ILogger<RevitHostContextExecutor> logger) : IHostContextExecutor
+    ILogger<RevitHostContextExecutor> logger) : IHostContextExecutor, IHostTurns
 {
+    public string? Refusal =>
+        RevitContext.Application.Documents.Cast<Document>().Any(document => document.IsModifiable)
+            ? "The test left a transaction open across an await. Close the transaction before the await."
+            : null;
+
+    public Task NextAsync(Action turn) =>
+        RevitContextExecutor.RaiseNextAsync(() => Guarded(turn, ExecutionGuardMode.Suppress));
+
     public Task<T> ExecuteAsync<T>(Func<T> handler, CancellationToken token = default)
     {
         var mode = ExecutionGuardContext.Mode;
@@ -28,18 +37,20 @@ public sealed class RevitHostContextExecutor(
     public Task ExecuteAsync(Action action, CancellationToken token = default)
     {
         var mode = ExecutionGuardContext.Mode;
-        return RevitContextExecutor.RaiseAsync(() =>
+        return RevitContextExecutor.RaiseAsync(() => Guarded(action, mode), token);
+    }
+
+    private void Guarded(Action action, ExecutionGuardMode mode)
+    {
+        using var scope = executionGuard.Begin(mode);
+        try
         {
-            using var scope = executionGuard.Begin(mode);
-            try
-            {
-                action();
-            }
-            finally
-            {
-                PublishGuardResult();
-            }
-        }, token);
+            action();
+        }
+        finally
+        {
+            PublishGuardResult();
+        }
     }
 
     private void PublishGuardResult()

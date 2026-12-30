@@ -23,9 +23,10 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
         _testAssembly = testAssembly;
     }
 
-    protected override TestRunResponse Execute(
+    protected override async Task<TestRunResponse> ExecuteAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -40,11 +41,12 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
             default:
                 {
                     var selection = WithDependencies(request.Selection);
-                    return ThreadContext.Run(threadContext =>
-                        RunApplication(request, selection, eventSink, threadContext, cancellationToken));
+                    return await ThreadContext.RunAsync(
+                        turns,
+                        threadContext => RunApplication(request, selection, eventSink, threadContext, cancellationToken),
+                        cancellationToken).ConfigureAwait(false);
                 }
         }
-
     }
 
     /// <summary>
@@ -92,7 +94,10 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
                     })
                 .ConfigureAwait(false);
             builder.AddMSTest(() => [_testAssembly]);
-            var consumer = new MSTestNodeConsumer(traceScope, consoleCapture);
+            var consumer = new MSTestNodeConsumer(
+                traceScope,
+                consoleCapture,
+                ended => PublishResults(request.RunId, ended, eventSink));
             builder.TestHost.AddDataConsumer(_ => consumer);
             application = await builder.BuildAsync().ConfigureAwait(false);
 
@@ -108,7 +113,8 @@ public sealed class MSTestRuntimeSession : CancellableRuntimeSession
                     "MSTest TestApplication.RunAsync returned " + exitCode + " without test results.");
             }
 
-            PublishResults(request.RunId, results, eventSink);
+            var published = consumer.CapturedByUid;
+            PublishResults(request.RunId, results.Where(result => !published.ContainsKey(result.TestId)).ToList(), eventSink);
             return CreateCompletedResponse(
                 request,
                 results,

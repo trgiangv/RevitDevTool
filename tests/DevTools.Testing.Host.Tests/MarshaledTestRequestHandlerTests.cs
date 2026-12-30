@@ -21,7 +21,8 @@ public sealed class MarshaledTestRequestHandlerTests
         var handler = new MarshaledTestRequestHandler(
             new TestingProviderRegistry([provider]),
             new StubHostInfo(),
-            executor);
+            executor,
+            new QueuedTurns());
 
         var hello = JsonSerializer.SerializeToElement(
             new TestHelloRequest(provider.FrameworkId, TestingProtocol.Sender),
@@ -74,12 +75,12 @@ public sealed class MarshaledTestRequestHandlerTests
         public TestFrameworkId FrameworkId => TestFrameworkId.NUnit;
         public Guid? LastRunId { get; private set; }
 
-        public TestRunResponse Run(TestRunRequest request, ITestEventSink eventSink,
+        public Task<TestRunResponse> RunAsync(TestRunRequest request, ITestEventSink eventSink, IHostTurns turns,
             CancellationToken cancellationToken)
         {
             LastRunId = request.RunId;
-            return new TestRunResponse(request.RunId, FrameworkId, "generation", [],
-                false, null, null);
+            return Task.FromResult(new TestRunResponse(request.RunId, FrameworkId, "generation", [],
+                false, null, null));
         }
 
         public bool Cancel(Guid runId) => false;

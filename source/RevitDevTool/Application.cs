@@ -10,6 +10,7 @@ using RevitDevTool.Commands;
 using RevitDevTool.Controllers;
 using RevitDevTool.Tools.CommandBrowser;
 using System.IO;
+using System.Runtime.CompilerServices;
 using ZLogger;
 
 namespace RevitDevTool;
@@ -41,11 +42,14 @@ public class Application : IExternalApplication
             _assemblyLoader ??= new AssemblyLoader(new AddinAssemblyIsolationDiagnosticSink());
             startup.Mark("AssemblyLoader.Register");
             _assemblyLoader.Register(addinContentsDirectory);
-            startup.Mark("Host.Start");
-            Host.Start();
-            startup.Mark("AddButtons");
-            AddButtons(application);
-            application.ControlledApplication.ApplicationInitialized += OnApplicationInitialized;
+            if (TestingHost.IsRequested)
+            {
+                startup.Mark("TestingHost.Start");
+                TestingHost.Start();
+                return Result.Succeeded;
+            }
+
+            StartAddin(application, startup);
             return Result.Succeeded;
         }
         catch (Exception ex)
@@ -61,9 +65,10 @@ public class Application : IExternalApplication
         _startup = null;
         try
         {
-            Host.GetService<PanelController>().Shutdown();
-            Host.GetService<CommandBrowserController>().Shutdown();
-            Host.Stop();
+            if (TestingHost.IsRequested)
+                TestingHost.Stop();
+            else
+                StopAddin();
         }
         catch
         {
@@ -73,6 +78,24 @@ public class Application : IExternalApplication
         _assemblyLoader?.Dispose();
         _assemblyLoader = null;
         return Result.Succeeded;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void StartAddin(UIControlledApplication application, StartupTrace startup)
+    {
+        startup.Mark("Host.Start");
+        Host.Start();
+        startup.Mark("AddButtons");
+        AddButtons(application);
+        application.ControlledApplication.ApplicationInitialized += OnApplicationInitialized;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StopAddin()
+    {
+        Host.GetService<PanelController>().Shutdown();
+        Host.GetService<CommandBrowserController>().Shutdown();
+        Host.Stop();
     }
 
     private void OnApplicationInitialized(object? sender, ApplicationInitializedEventArgs e)

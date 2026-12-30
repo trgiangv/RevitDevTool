@@ -99,17 +99,7 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
     {
         ArgumentNullException.ThrowIfNull(action);
 
-        lock (_gate)
-        {
-            if (_disposed != 0)
-                return;
-
-            _next.Enqueue(new Request(action));
-            if (_insideExecute)
-                return;
-        }
-
-        RaiseExternalEvent();
+        Enqueue(new Request(action), _next);
     }
 
     public Task InvokeAsync(Action<UIApplication> action, CancellationToken token = default)
@@ -202,6 +192,15 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
         return request.Task;
     }
 
+    public Task InvokeNextAsync(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        var request = new ActionRequest(_ => action());
+        Enqueue(request, _next);
+        return request.Task;
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -236,7 +235,9 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
             return _insideExecute || _queue.Count == 0;
     }
 
-    private void Enqueue(IRevitRequest request)
+    private void Enqueue(IRevitRequest request) => Enqueue(request, _queue);
+
+    private void Enqueue(IRevitRequest request, Queue<IRevitRequest> queue)
     {
         var shouldRaise = false;
 
@@ -248,7 +249,7 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
                 return;
             }
 
-            _queue.Enqueue(request);
+            queue.Enqueue(request);
             shouldRaise = !_insideExecute;
         }
 

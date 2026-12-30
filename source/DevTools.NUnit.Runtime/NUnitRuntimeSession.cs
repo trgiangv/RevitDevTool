@@ -27,7 +27,15 @@ public sealed class NUnitRuntimeSession : CancellableRuntimeSession
         _runner = new NUnitTestAssemblyRunner(new NUnitAssemblyBuilder());
     }
 
-    protected override TestRunResponse Execute(
+    /// <summary>NUnit runs on the calling thread and keeps it for the whole run.</summary>
+    protected override Task<TestRunResponse> ExecuteAsync(
+        TestRunRequest request,
+        ITestEventSink eventSink,
+        IHostTurns turns,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Execute(request, eventSink, cancellationToken));
+
+    private TestRunResponse Execute(
         TestRunRequest request,
         ITestEventSink eventSink,
         CancellationToken cancellationToken)

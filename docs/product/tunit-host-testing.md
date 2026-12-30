@@ -126,7 +126,7 @@ those Engine UIDs. The adapter does not parse Engine UID strings.
 
 ### In-host Engine
 
-`TUnitRuntimeSession.Run` is one `TUnit.Engine` library call per
+`TUnitRuntimeSession.RunAsync` is one `TUnit.Engine` library call per
 `testing/run`. Engine owns `[Before]/[After]`, Retry, DependsOn,
 Skip/Explicit, and timeout. Nested `TestApplication` / `AddTUnit()` is not
 used.
@@ -137,9 +137,9 @@ used.
 `testHostWorkingDirectory`. Those keys are Engine/MTP, not DevTools
 config.
 
-The engine itself runs on the thread pool. `ThreadContext.Run` keeps the host API
-thread as a work queue until the engine ends, and test bodies, their code after an
-`await`, and every hook run there. So do the test class constructor, property
+The engine itself runs on the thread pool. `ThreadContext.RunAsync` sends test bodies,
+their code after an `await`, and every hook to the host API thread. An unfinished
+`await` gives that thread back to the host ([host-testing.md](host-testing.md#run)). So do the test class constructor, property
 injection, `IAsyncInitializer` and disposal. The adapter compiles
 `ThreadExecutorAttribute` into the test assembly, and TUnit gets the
 executor from it. A test's own executor attribute wins. Data sources and shared

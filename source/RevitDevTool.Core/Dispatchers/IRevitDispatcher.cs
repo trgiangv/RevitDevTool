@@ -47,4 +47,10 @@ public interface IRevitDispatcher
     /// Exceptions are propagated through the task.
     /// </summary>
     Task<T> InvokeAsync<T>(Func<T> handler, CancellationToken token = default);
+
+    /// <summary>
+    /// Queues an action like <see cref="PostNext"/>. The returned task completes when the action finishes.
+    /// Exceptions are propagated through the task.
+    /// </summary>
+    Task InvokeNextAsync(Action action);
 }

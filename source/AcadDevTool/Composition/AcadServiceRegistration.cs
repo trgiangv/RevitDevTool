@@ -20,6 +20,7 @@ using DevTools.Presentation;
 using DevTools.Presentation.Interfaces;
 using DevTools.Settings;
 using DevTools.Telemetry;
+using DevTools.Testing.Abstractions.Runtime;
 using DevTools.Testing.Host;
 using DevTools.Utilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,7 +89,9 @@ internal static class AcadServiceRegistration
         {
             var services = builder.Services;
 
-            services.AddSingleton<IHostContextExecutor, AcadHostContextExecutor>();
+            services.AddSingleton<AcadHostContextExecutor>();
+            services.AddSingleton<IHostContextExecutor>(sp => sp.GetRequiredService<AcadHostContextExecutor>());
+            services.AddSingleton<IHostTurns>(sp => sp.GetRequiredService<AcadHostContextExecutor>());
             services.AddSingleton<HostAssemblies, AcadHostAssemblies>();
             services.AddSingleton<ICommandRunner, AcadCommandRunner>();
             services.AddSingleton<ICommandDiscovery, AcadCommandDiscovery>();

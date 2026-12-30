@@ -5,8 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- In TUnit and MSTest every unfinished `await` in a test gives the host its thread back, so the host can draw a view, raise events, or run an external event before the test goes on. A test that leaves a transaction open across an `await` fails.
+- This adapter and the RevitDevTool add-in must be updated together. An older one on either side stops the run with one sentence that names the one to update.
+
 ### Fixed
 
+- TUnit and MSTest report each result when its test ends, as NUnit does. They reported all results after the last test, so `PerTestTimeout` limited the whole run and one hanging test lost every other result.
+- When a run stops early, a selected test that had already ended keeps its own result.
+- An MSTest project whose types use host types (a class that implements a host interface, a lambda that holds a host enum) lists its tests. Discovery outside the host stopped with `Test discovery failed`.
+- An MSTest test class that cannot load outside the host fails the listing with its name and the missing DLL. MSTest left it out without a message.
 - The init setter repair of a net8 WPF test project no longer stops the build with `Failed to resolve System.Windows.Threading.DispatcherPriority`.
 
 ## [0.5.0]

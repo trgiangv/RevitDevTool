@@ -32,9 +32,10 @@ internal sealed class FrameworkProvider : ITestFrameworkProvider, IDisposable
 
     public TestFrameworkId FrameworkId { get; }
 
-    public TestRunResponse Run(
+    public Task<TestRunResponse> RunAsync(
         TestRunRequest request,
         ITestEventSink eventSink,
+        IHostTurns turns,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -48,7 +49,7 @@ internal sealed class FrameworkProvider : ITestFrameworkProvider, IDisposable
 
         var assemblyPath = TestingGenerationFiles.RequireManagedAssembly(request.Assembly.Path);
         var resolved = request with { Assembly = new TestAssemblyReference(Path: assemblyPath) };
-        return _sessions.Run(resolved, eventSink, cancellationToken);
+        return _sessions.RunAsync(resolved, eventSink, turns, cancellationToken);
     }
 
     public void Dispose()

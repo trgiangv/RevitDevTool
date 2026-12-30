@@ -75,7 +75,7 @@ public sealed class AdapterArchitectureTests
         Assert.DoesNotContain("AddTUnit()", session, StringComparison.Ordinal);
         Assert.DoesNotContain("AddTUnit()", host, StringComparison.Ordinal);
         Assert.DoesNotContain("TestApplication", host, StringComparison.Ordinal);
-        Assert.Contains("TUnitEngineHost.Run(_testAssembly", session, StringComparison.Ordinal);
+        Assert.Contains("TUnitEngineHost.RunAsync(_testAssembly", session, StringComparison.Ordinal);
         Assert.Contains("CancellableRuntimeSession", session, StringComparison.Ordinal);
         var lifecycle = File.ReadAllText(Path.Combine(
             RepositoryRoot, "source", "DevTools.Testing.Abstractions", "Runtime", "CancellableRuntimeSession.cs"));
@@ -85,7 +85,7 @@ public sealed class AdapterArchitectureTests
         Assert.Contains("SourceRegistrar.IsEnabled", host, StringComparison.Ordinal);
         Assert.Contains("TUnitSourceCatalog.Retain", host, StringComparison.Ordinal);
         Assert.Contains("TUnitSourceCatalog.Retain", catalog, StringComparison.Ordinal);
-        Assert.Contains("ThreadContext.Run", host, StringComparison.Ordinal);
+        Assert.Contains("ThreadContext.RunAsync", host, StringComparison.Ordinal);
         Assert.Contains("TUnit.Engine", project, StringComparison.Ordinal);
         Assert.Contains("TUnit.Core", project, StringComparison.Ordinal);
         Assert.DoesNotContain("PackageReference Include=\"System.Text.Json\"", project, StringComparison.Ordinal);
@@ -102,7 +102,7 @@ public sealed class AdapterArchitectureTests
         Assert.Contains("InheritanceDepth", identity, StringComparison.Ordinal);
         Assert.Contains("_Deferred", identity, StringComparison.Ordinal);
         Assert.Contains("TestRunTraceScope", host, StringComparison.Ordinal);
-        Assert.Contains("TUnitEngineMessageBus(traceScope)", host, StringComparison.Ordinal);
+        Assert.Contains("TUnitEngineMessageBus(traceScope, publish)", host, StringComparison.Ordinal);
         Assert.Contains("TestRunTraceScope", File.ReadAllText(Path.Combine(runtimeDir, "TUnitEnginePlatform.cs")), StringComparison.Ordinal);
         Assert.Contains("TestRunTraceScope.Merge", File.ReadAllText(Path.Combine(runtimeDir, "TUnitEngineResults.cs")), StringComparison.Ordinal);
         Assert.Contains("TestEventKinds.Output", lifecycle, StringComparison.Ordinal);
