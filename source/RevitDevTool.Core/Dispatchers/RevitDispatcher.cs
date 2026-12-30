@@ -11,6 +11,7 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
 {
     private readonly Lock _gate = new();
     private readonly Queue<IRevitRequest> _queue = new();
+    private readonly Queue<IRevitRequest> _next = new();
     private readonly ExternalEvent? _event;
     private bool _insideExecute;
     private int _disposed;
@@ -26,6 +27,8 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
         lock (_gate)
         {
             _insideExecute = true;
+            while (_next.Count > 0)
+                _queue.Enqueue(_next.Dequeue());
         }
 
         try
@@ -52,7 +55,7 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
             lock (_gate)
             {
                 _insideExecute = false;
-                raiseAgain = _queue.Count > 0;
+                raiseAgain = _queue.Count + _next.Count > 0;
             }
 
             if (raiseAgain)
@@ -90,6 +93,23 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
         }
 
         Enqueue(request);
+    }
+
+    public void PostNext(Action<UIApplication> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        lock (_gate)
+        {
+            if (_disposed != 0)
+                return;
+
+            _next.Enqueue(new Request(action));
+            if (_insideExecute)
+                return;
+        }
+
+        RaiseExternalEvent();
     }
 
     public Task InvokeAsync(Action<UIApplication> action, CancellationToken token = default)
@@ -190,8 +210,9 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
         IRevitRequest[] pending;
         lock (_gate)
         {
-            pending = _queue.ToArray();
+            pending = [.. _queue, .. _next];
             _queue.Clear();
+            _next.Clear();
             _insideExecute = false;
         }
 
@@ -258,8 +279,9 @@ internal sealed class RevitDispatcher : IExternalEventHandler, IRevitDispatcher,
 
         lock (_gate)
         {
-            pending = _queue.ToArray();
+            pending = [.. _queue, .. _next];
             _queue.Clear();
+            _next.Clear();
         }
 
         foreach (var request in pending)

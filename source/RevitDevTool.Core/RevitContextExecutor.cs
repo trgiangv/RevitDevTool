@@ -48,6 +48,19 @@ public static class RevitContextExecutor
     }
 
     /// <summary>
+    ///     Queues <paramref name="action"/> for the next turn of the external event. It never runs inline,
+    ///     so Revit has left the current API call, or event handler, before it starts.
+    /// </summary>
+    /// <param name="action">
+    ///     The delegate to execute. Receives the current <see cref="UIApplication"/>.
+    /// </param>
+    /// <exception cref="System.ArgumentNullException"><paramref name="action"/> is <see langword="null"/>.</exception>
+    public static void RaiseNext(Action<UIApplication> action)
+    {
+        Dispatcher.PostNext(action);
+    }
+
+    /// <summary>
     ///     Queues <paramref name="action"/> for execution on the Revit thread and returns a
     ///     <see cref="Task"/> that completes when the delegate finishes.
     /// </summary>

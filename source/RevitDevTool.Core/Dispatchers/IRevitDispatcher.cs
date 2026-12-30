@@ -15,6 +15,12 @@ public interface IRevitDispatcher
     void Post(Action action);
 
     /// <summary>
+    /// Queues an action for the next turn of the external event. It never runs inside the caller's
+    /// call, nor in the turn that is running now. Exceptions are traced but not propagated.
+    /// </summary>
+    void PostNext(Action<UIApplication> action);
+
+    /// <summary>
     /// Queues an action for execution in the Revit API context.
     /// The returned task completes when the action finishes.
     /// Exceptions are propagated through the task.
