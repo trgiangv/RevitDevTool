@@ -87,6 +87,8 @@ public class Application : IExternalApplication
         Host.Start();
         startup.Mark("AddButtons");
         AddButtons(application);
+        startup.Mark("PanelController.Register");
+        Host.GetService<PanelController>().RegisterOnStartup(application);
         application.ControlledApplication.ApplicationInitialized += OnApplicationInitialized;
     }
 

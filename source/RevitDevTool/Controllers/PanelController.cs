@@ -28,14 +28,8 @@ public sealed class PanelController(LogViewModel logViewModel, ILogger<PanelCont
 
     public static bool HasUiDocument => RevitContext.UiApplication.HasActiveUiDocument();
 
-    public void Initialize(UIControlledApplication application)
+    public void RegisterOnStartup(UIControlledApplication application)
     {
-        if (_paneRegistered) return;
-
-        _application = application;
-        _mainPage = Host.GetService<MainPage>();
-        _paneProxy.Content = _mainPage;
-
         DockablePaneProvider
             .Register(application, PaneGuid, DevToolsCommand.Title)
             .SetConfiguration(data =>
@@ -51,6 +45,15 @@ public sealed class PanelController(LogViewModel logViewModel, ILogger<PanelCont
             });
 
         _paneRegistered = true;
+    }
+
+    public void Initialize(UIControlledApplication application)
+    {
+        if (_application is not null) return;
+
+        _application = application;
+        _mainPage = Host.GetService<MainPage>();
+        _paneProxy.Content = _mainPage;
 
         NotifyListener.TraceReceived += OnTraceReceived;
         logViewModel.Subscribe();
