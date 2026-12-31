@@ -20,7 +20,7 @@ public abstract class VisualizationServer<Tg> : IDirectContext3DServer, IVisuali
     public int GeometryCount => VisualizeGeometries.Count;
 
     public string GetVendorId() => "RevitDevTool";
-    public bool CanExecute(Autodesk.Revit.DB.View dBView) => true;
+    public bool CanExecute(Autodesk.Revit.DB.View dBView) => GeometryCount > 0;
     public string GetApplicationId() => string.Empty;
     public string GetSourceId() => string.Empty;
     public bool UsesHandles() => false;
