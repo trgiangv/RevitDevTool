@@ -92,119 +92,21 @@ internal static class VisualizationController
         RevitContext.ActiveUiDocument?.UpdateAllOpenViews();
     }
 
-    public static void Add<T>(T? geometry)
+    public static void Add(IReadOnlyCollection<object> geometries)
     {
-        switch (geometry)
-        {
-            case BoundingBoxXYZ boundingBox:
-                BoundingBoxVisualizationServer.AddGeometry(boundingBox);
-                return;
-            case Outline outline:
-                BoundingBoxVisualizationServer.AddGeometry(new BoundingBoxXYZ
-                {
-                    Min = outline.MinimumPoint,
-                    Max = outline.MaximumPoint
-                });
-                return;
-            case Mesh mesh:
-                MeshVisualizationServer.AddGeometry(mesh);
-                return;
-            case Solid solid:
-                SolidVisualizationServer.AddGeometry(solid);
-                return;
-            case XYZ xyz:
-                XyzVisualizationServer.AddGeometry(xyz);
-                return;
-            case Curve curve:
-                PolylineVisualizationServer.AddGeometry(curve);
-                return;
-            case Edge edge:
-                PolylineVisualizationServer.AddGeometry(edge);
-                return;
-            case PolyLine polyline:
-                PolylineVisualizationServer.AddGeometry(polyline);
-                return;
-            case Face face:
-                FaceVisualizationServer.AddGeometry(face);
-                return;
-            case Plane plane:
-                PlaneVisualizationServer.AddGeometry(plane);
-                return;
-        }
-    }
-
-    public static void Add<T>(IEnumerable<T> geometries)
-    {
-        if (geometries is ICollection<T> collection)
-        {
-            switch (collection.Count)
-            {
-                case 0:
-                    return;
-                case 1:
-                    Add(collection.First());
-                    return;
-            }
-        }
-
-        var grouped = geometries
-            .GroupBy(GetGeometryType)
-            .Where(g => g.Key is not null);
-
-        foreach (var group in grouped)
-        {
-            AddGroupedGeometries(group.Key!, group);
-        }
-
+        BoundingBoxVisualizationServer.AddGeometries(geometries.OfType<BoundingBoxXYZ>().Concat(geometries.OfType<Outline>().Select(ToBox)));
+        MeshVisualizationServer.AddGeometries(geometries.OfType<Mesh>());
+        SolidVisualizationServer.AddGeometries(geometries.OfType<Solid>());
+        XyzVisualizationServer.AddGeometries(geometries.OfType<XYZ>());
+        FaceVisualizationServer.AddGeometries(geometries.OfType<Face>());
+        PlaneVisualizationServer.AddGeometries(geometries.OfType<Plane>());
+        PolylineVisualizationServer.AddGeometries(geometries.OfType<GeometryObject>().Where(geometry => geometry is Curve or Edge or PolyLine));
         NotifyGeometryCountChanged();
     }
 
-    private static Type? GetGeometryType<T>(T geometry) => geometry switch
+    private static BoundingBoxXYZ ToBox(Outline outline) => new()
     {
-        BoundingBoxXYZ => typeof(BoundingBoxXYZ),
-        Outline => typeof(Outline),
-        Mesh => typeof(Mesh),
-        Solid => typeof(Solid),
-        XYZ => typeof(XYZ),
-        Face => typeof(Face),
-        Plane => typeof(Plane),
-        Curve => typeof(Curve),
-        Edge => typeof(Edge),
-        PolyLine => typeof(PolyLine),
-        _ => null
+        Min = outline.MinimumPoint,
+        Max = outline.MaximumPoint
     };
-
-    private static void AddGroupedGeometries<T>(Type geometryType, IEnumerable<T> geometries)
-    {
-        if (geometryType == typeof(BoundingBoxXYZ))
-            BoundingBoxVisualizationServer.AddGeometries(geometries.Cast<BoundingBoxXYZ>());
-        else if (geometryType == typeof(Outline))
-            AddOutlines(geometries.Cast<Outline>());
-        else if (geometryType == typeof(Mesh))
-            MeshVisualizationServer.AddGeometries(geometries.Cast<Mesh>());
-        else if (geometryType == typeof(Solid))
-            SolidVisualizationServer.AddGeometries(geometries.Cast<Solid>());
-        else if (geometryType == typeof(XYZ))
-            XyzVisualizationServer.AddGeometries(geometries.Cast<XYZ>());
-        else if (geometryType == typeof(Face))
-            FaceVisualizationServer.AddGeometries(geometries.Cast<Face>());
-        else if (geometryType == typeof(Plane))
-            PlaneVisualizationServer.AddGeometries(geometries.Cast<Plane>());
-        else if (geometryType == typeof(Curve))
-            PolylineVisualizationServer.AddGeometries(geometries.Cast<Curve>());
-        else if (geometryType == typeof(Edge))
-            PolylineVisualizationServer.AddGeometries(geometries.Cast<Edge>());
-        else if (geometryType == typeof(PolyLine))
-            PolylineVisualizationServer.AddGeometries(geometries.Cast<PolyLine>());
-    }
-
-    private static void AddOutlines(IEnumerable<Outline> outlines)
-    {
-        var boxes = outlines.Select(outline => new BoundingBoxXYZ
-        {
-            Min = outline.MinimumPoint,
-            Max = outline.MaximumPoint
-        });
-        BoundingBoxVisualizationServer.AddGeometries(boxes);
-    }
 }

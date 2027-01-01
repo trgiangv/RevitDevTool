@@ -152,7 +152,6 @@ source/RevitDevTool/Adapters/RevitCompiledScriptBridge.cs | silent-catch | 1 | e
 source/RevitDevTool/Application.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Composition/RevitServiceRegistration.cs::RevitServiceRegistration..AddApplicationServices | method-lines | 50 | existed when the check began | ADR 0096
 source/RevitDevTool/Controllers/HostBackgroundController.cs::HostBackgroundController | ctor-params | 6 | existed when the check began | ADR 0096
-source/RevitDevTool/Controllers/VisualizationController.cs::VisualizationController.AddGroupedGeometries | complexity | 10 | existed when the check began | ADR 0096
 source/RevitDevTool/Execution/PyRevit/PyRevitAssemblyLoader.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Execution/PyRevit/PyRevitReflectionCache.cs::PyRevitReflectionCache | type-lines | 286 | existed when the check began | ADR 0096
 source/RevitDevTool/Execution/PyRevit/PyRevitReflectionCache.cs::PyRevitReflectionCache.RuntimeBinding | ctor-params | 6 | existed when the check began | ADR 0096
@@ -161,7 +160,6 @@ source/RevitDevTool/Execution/RevitIPyExecutionStrategy.cs::RevitIPyExecutionStr
 source/RevitDevTool/Execution/RevitScriptExecutionStrategyFactory.cs::RevitScriptExecutionStrategyFactory | ctor-params | 6 | existed when the check began | ADR 0096
 source/RevitDevTool/Logging/Enrichers/RevitContextProvider.cs | silent-catch | 4 | existed when the check began | ADR 0096
 source/RevitDevTool/Logging/Linkify/RevitLinkifier.cs | silent-catch | 1 | existed when the check began | ADR 0096
-source/RevitDevTool/Logging/Listeners/GeometryListener.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Logging/LoggingService.cs::LoggingService | ctor-params | 7 | existed when the check began | ADR 0096
 source/RevitDevTool/Settings/SettingsService.cs::SettingsService | type-lines | 211 | existed when the check began | ADR 0096
 source/RevitDevTool/View/Settings/VisualizationSettingsView.xaml.cs | code-behind-lines | 55 | existed when the check began | ADR 0096

@@ -139,7 +139,7 @@ public sealed class LoggingService(
         var logger = loggerFactory.CreateLogger("");
         _loggerTraceListener = new LoggerTraceListener(logger, config.TraceListener);
 
-        _geometryListener ??= new GeometryListener();
+        _geometryListener ??= new GeometryListener(loggerFactory.CreateLogger<GeometryListener>());
         _notifyListener ??= new NotifyListener();
         RegisterTraceListeners();
     }

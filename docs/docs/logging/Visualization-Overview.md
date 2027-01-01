@@ -85,9 +85,11 @@ RevitDevTool renders recognized geometry transiently; the model is not modified 
 - `Solid` objects and their edges/faces
 - `Mesh` objects
 - `XYZ` points
-- `BoundingBoxXYZ`
+- `BoundingBoxXYZ` and `Outline`
+- `Plane`
+- The result of `element.get_Geometry(...)`, family instances included
 
-Collections of supported geometry can also be traced when each item is supported.
+Collections of supported geometry can also be traced. Items of other types are skipped.
 
 ### Examples by type
 

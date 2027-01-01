@@ -78,13 +78,14 @@ public abstract class VisualizationServer<Tg> : IDirectContext3DServer, IVisuali
 
     internal void AddGeometries(IEnumerable<Tg> geometries)
     {
+        var added = geometries.ToList();
         var uiDocument = RevitContext.ActiveUiDocument;
-        if (uiDocument is null) return;
+        if (added.Count == 0 || uiDocument is null) return;
         lock (RenderLock)
         {
             try
             {
-                VisualizeGeometries.AddRange(geometries);
+                VisualizeGeometries.AddRange(added);
                 HasGeometryUpdates = true;
                 HasEffectsUpdates = true;
                 uiDocument.UpdateAllOpenViews();
@@ -92,27 +93,6 @@ public abstract class VisualizationServer<Tg> : IDirectContext3DServer, IVisuali
             catch (Exception ex)
             {
                 ReportError("AddGeometries", ex);
-            }
-        }
-    }
-
-    public void AddGeometry(Tg geometry)
-    {
-        var uiDocument = RevitContext.ActiveUiDocument;
-        if (uiDocument is null) return;
-        lock (RenderLock)
-        {
-            try
-            {
-                VisualizeGeometries.Add(geometry);
-                HasGeometryUpdates = true;
-                HasEffectsUpdates = true;
-                uiDocument.UpdateAllOpenViews();
-                VisualizationController.NotifyGeometryCountChanged();
-            }
-            catch (Exception ex)
-            {
-                ReportError("AddGeometry", ex);
             }
         }
     }

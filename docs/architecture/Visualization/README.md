@@ -26,7 +26,7 @@ Last updated: 2026-09-18
 flowchart TB
     Script["Script / command\nTrace.Write(geometry)"]
     Listener["GeometryListener\nRevit host"]
-    Router["Type routing"]
+    Router["VisualizationController.Add\ntype routing"]
     Servers["Visualization servers\nCurve, Face, Solid, Mesh, XYZ, BoundingBox"]
     Buffer["RenderingBufferStorage"]
     DC3D["Revit DirectContext3D"]
@@ -53,8 +53,10 @@ Geometry visualization is coupled to Revit API types and DirectContext3D. Other 
 | `SolidVisualizationServer` | Revit `Solid` |
 | `MeshVisualizationServer` | Revit `Mesh` |
 | `XyzVisualizationServer` | Revit `XYZ` |
-| `BoundingBoxVisualizationServer` | Revit `BoundingBoxXYZ` |
+| `BoundingBoxVisualizationServer` | Revit `BoundingBoxXYZ` and `Outline` |
 | `PlaneVisualizationServer` | Revit plane-like data |
+
+`GeometryListener` only flattens what was traced (collections, Python values, `GeometryElement`, `GeometryInstance`); `VisualizationController.Add` alone chooses the server.
 
 Servers are registered as concrete singletons in Revit host DI. Keep new Revit geometry types aligned with this pattern.
 
