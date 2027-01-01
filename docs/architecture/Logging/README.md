@@ -148,7 +148,7 @@ AutoCAD has its own context provider/enricher path and does not share Revit geom
 | ------- | -------------------- | ------------------------------------------------- |
 | Monitor | `MonitorLogTarget` (Presentation) | UI monitor through Scintilla/ZLogger integration. |
 | File    | `FileLogProcessor` | Rolling `log_{app}_{ver}_{pid}_{timestamp}_{seq}` when file logging is enabled. |
-| Startup | `StartupTrace`     | Pre-DI. Buffer in RAM; create `crash_{app}_{ver}_{pid}.log` only if `Fail` runs (catch or unhandled while trace is active). Milestone lines use `+seconds` elapsed, not ZLogger `[HH:mm:ss LVL]`. AutoClean ignores `crash_*`. |
+| Startup | `StartupTrace`     | Pre-DI. Buffer in RAM; create `crash_{app}_{ver}_{pid}.log` only if `Fail` runs (catch or unhandled while trace is active). Milestone lines use `+seconds` elapsed, not ZLogger `[HH:mm:ss LVL]`. AutoClean runs when a host closes: it removes the `log_*` files of ended sessions, keeps those of the closing and the running ones, and ignores `crash_*`. |
 | HTTP    | `HttpLogProcessor` | Remote sink path.                                 |
 | Notify  | `NotifyListener`   | UI update notifications (bridge path only).       |
 
@@ -203,9 +203,10 @@ private static ServiceProvider CreateServiceProvider()
 
 - The third-party addin does **not** need a dependency on DevTools libraries.
 - Only `System.Diagnostics.Trace` and `ZLogger` are required.
-- The `NotifyListener.TraceReceived` event fires for every bridged entry, triggering auto-show of the DevTools dockable pane or floating window. The pane is registered in `OnStartup` (`PanelController.RegisterOnStartup`): Revit 2024 creates panes with the first model window, which comes before `ApplicationInitialized` when Revit starts with a file.
+- The `NotifyListener.TraceReceived` event fires for every bridged entry, triggering auto-show of the DevTools dockable pane or floating window. The pane is registered in `OnStartup` (`PanelController.RegisterOnStartup`): Revit 2024 creates panes with the first model window, which comes before `ApplicationInitialized` when Revit starts with a file. The pane is shown only when it is not shown already: `DockablePane.Show()` on a shown pane takes the keyboard focus.
 - For addins that already use `Trace.Write`, no ZLogger setup is needed — `LoggerTraceListener` captures `Trace` output directly.
 - The `[level]` prefix in the formatter (`${0:short}`) is required: `Trace.WriteLine` does not carry level information, so `LogLevelDetector` scans the message for level prefixes like `[DBG]`, `[ERR]`, `[WRN]` to determine the correct MEL log level.
+- A log line may come from any thread and never waits for the UI: the auto-show is posted to the UI thread for its next idle moment, one post at a time, and a failure there is logged instead of thrown to the caller.
 
 ---
 

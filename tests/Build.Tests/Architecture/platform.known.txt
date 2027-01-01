@@ -1,6 +1,5 @@
 source/AcadDevTool.Core/AcadHistoryNavigator.cs | silent-catch | 3 | existed when the check began | ADR 0096
 source/AcadDevTool/Adapters/AcadCompiledScriptBridge.cs | silent-catch | 1 | existed when the check began | ADR 0096
-source/AcadDevTool/Controllers/HostBackgroundController.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/AcadDevTool/Controllers/HostBackgroundController.cs::HostBackgroundController | ctor-params | 6 | existed when the check began | ADR 0096
 source/AcadDevTool/Logging/Enrichers/AcadContextProvider.cs | silent-catch | 3 | existed when the check began | ADR 0096
 source/AcadDevTool/Logging/LoggingService.cs::LoggingService | ctor-params | 6 | existed when the check began | ADR 0096
@@ -156,7 +155,6 @@ source/RevitDevTool.Tools/Selection/ElementSelector.cs::ElementSelector | type-l
 source/RevitDevTool/Adapters/RevitCompiledScriptBridge.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Application.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Composition/RevitServiceRegistration.cs::RevitServiceRegistration..AddApplicationServices | method-lines | 50 | existed when the check began | ADR 0096
-source/RevitDevTool/Controllers/HostBackgroundController.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/RevitDevTool/Controllers/HostBackgroundController.cs::HostBackgroundController | ctor-params | 6 | existed when the check began | ADR 0096
 source/RevitDevTool/Controllers/VisualizationController.cs::VisualizationController.AddGroupedGeometries | complexity | 10 | existed when the check began | ADR 0096
 source/RevitDevTool/Execution/PyRevit/PyRevitAssemblyLoader.cs | silent-catch | 1 | existed when the check began | ADR 0096

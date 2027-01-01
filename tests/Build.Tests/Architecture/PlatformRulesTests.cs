@@ -1,4 +1,5 @@
 using DevTools.Tests.Architecture;
+using System.Text.RegularExpressions;
 
 namespace Build.Tests.Architecture;
 
@@ -25,6 +26,17 @@ public sealed class PlatformRulesTests
     public void No_new_silent_catch() =>
         Assert.AreEqual(string.Empty, Known.Value.Check(Catches.Value, "silent-catch", 0,
             "catch the exception types you expect, or log or return the exception"));
+
+    [TestMethod]
+    public void No_thread_waits_for_dispatcher()
+    {
+        var blocking = Platform.Projects
+            .SelectMany(project => ProjectFiles.Of(Platform.Root, project, "*.cs"))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file.Full), @"Dispatcher\??\.Invoke\("))
+            .Select(file => file.Relative);
+
+        Assert.AreEqual(string.Empty, string.Join(Environment.NewLine, blocking), "A host that closes waits for its workers on the UI thread; post with BeginInvoke or InvokeAsync.");
+    }
 
     [TestMethod]
     [DataRow("try { A(); } catch { }", 1)]

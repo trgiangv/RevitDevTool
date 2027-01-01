@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using ZLogger.Providers;
 
@@ -20,4 +22,27 @@ public class FileLoggingOptions
 
     [JsonPropertyName("autoClean")]
     public bool AutoClean { get; set; } = true;
+
+    public void RemoveEndedSessions()
+    {
+        if (!Enabled || !AutoClean || !Directory.Exists(LogFolder)) return;
+
+        var running = Process.GetProcesses().Select(process => process.Id.ToString(CultureInfo.InvariantCulture)).ToHashSet();
+        var ended = Directory.EnumerateFiles(LogFolder, "log_*")
+            .Where(file => Path.GetExtension(file) is ".log" or ".json")
+            .Where(file => Path.GetFileName(file).Split('_') is not [_, _, _, var id, ..] || !running.Contains(id))
+            .ToList();
+
+        foreach (var file in ended)
+        {
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // ignore
+            }
+        }
+    }
 }

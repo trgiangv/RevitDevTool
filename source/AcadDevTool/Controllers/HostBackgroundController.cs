@@ -10,7 +10,6 @@ using DevTools.UI;
 using DevTools.UI.Theme;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System.IO;
 using ZLogger;
 
 namespace AcadDevTool.Controllers;
@@ -47,7 +46,7 @@ public sealed class HostBackgroundController(
             await _runtimeInit.ConfigureAwait(false);
 
         settingsService.SaveSettings();
-        CleanLogFolder();
+        settingsService.LogConfig.FileLogging.RemoveEndedSessions();
         await pythonInitializer.ShutdownAsync().ConfigureAwait(false);
         await ironPythonInitializer.ShutdownAsync().ConfigureAwait(false);
     }
@@ -72,24 +71,6 @@ public sealed class HostBackgroundController(
         catch (Exception ex)
         {
             logger.ZLogError($"Runtime init failed: {ex.Message}\n{ex.StackTrace}");
-        }
-    }
-
-    private void CleanLogFolder()
-    {
-        var fileConfig = settingsService.LogConfig.FileLogging;
-        if (!fileConfig.Enabled || !fileConfig.AutoClean) return;
-
-        var logFolder = fileConfig.LogFolder;
-        if (string.IsNullOrEmpty(logFolder) || !Directory.Exists(logFolder)) return;
-
-        var logFiles = Directory.EnumerateFiles(logFolder, "log_*.log");
-        var jsonFiles = Directory.EnumerateFiles(logFolder, "log_*.json");
-
-        foreach (var file in logFiles.Concat(jsonFiles))
-        {
-            try { File.Delete(file); }
-            catch { /* best-effort cleanup */ }
         }
     }
 }

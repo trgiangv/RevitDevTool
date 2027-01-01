@@ -1,16 +1,20 @@
 using AcadDevTool.View;
 using Autodesk.AutoCAD.Windows;
 using DevTools.Logging.Listeners;
+using DevTools.UI;
 using DevTools.Utilities;
+using Microsoft.Extensions.Logging;
 using System.Windows.Forms.Integration;
+using ZLogger;
 namespace AcadDevTool.Controllers;
 
-public sealed class PanelController
+public sealed class PanelController(ILogger<PanelController> logger)
 {
     private static readonly Guid PaletteGuid = new("B7F3E2A1-4C8D-4F5E-9A1B-2D3E4F5A6B7C");
 
     private PaletteSet? _paletteSet;
     private MainPage? _mainPage;
+    private int _showPending;
 
     public void Initialize()
     {
@@ -61,7 +65,29 @@ public sealed class PanelController
 
     private void OnTraceReceived()
     {
-        if (_paletteSet is null || _paletteSet.Visible) return;
-        _paletteSet.Visible = true;
+        if (_paletteSet is null) return;
+        if (Interlocked.Exchange(ref _showPending, 1) == 1) return;
+
+        HostUiHelper.PostWhenIdle(ShowForTrace);
+    }
+
+    /// <summary>
+    /// Shows the palette.
+    /// Must run on the UI thread. A failure is logged here and never reaches the code that wrote the log line.
+    /// </summary>
+    private void ShowForTrace()
+    {
+        try
+        {
+            if (_paletteSet is { Visible: false }) _paletteSet.Visible = true;
+        }
+        catch (Exception ex)
+        {
+            logger.ZLogError($"Show on log line failed: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _showPending, 0);
+        }
     }
 }

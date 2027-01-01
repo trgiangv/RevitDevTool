@@ -39,6 +39,20 @@ public static class HostUiHelper
     }
 
     /// <summary>
+    /// Posts an action to the main UI thread for its next idle moment and never waits, also when called there.
+    /// Without a host dispatcher it runs inline.
+    /// </summary>
+    public static void PostWhenIdle(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (HostDispatcher is null)
+            action();
+        else
+            HostDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, action);
+    }
+
+    /// <summary>
     /// Runs an async action on the main UI thread and completes when it does.
     /// If already on the UI thread, runs inline.
     /// </summary>

@@ -165,7 +165,7 @@ public sealed partial class McpRegistryViewModel : ObservableObject, IBusyViewMo
     {
         if (!_searchDebounceTimer.Dispatcher.CheckAccess())
         {
-            _searchDebounceTimer.Dispatcher.Invoke(RebuildToolList);
+            _searchDebounceTimer.Dispatcher.BeginInvoke(RebuildToolList);
             return;
         }
         RebuildToolList();
@@ -250,7 +250,7 @@ public sealed partial class McpRegistryViewModel : ObservableObject, IBusyViewMo
     {
         if (!_searchDebounceTimer.Dispatcher.CheckAccess())
         {
-            _searchDebounceTimer.Dispatcher.Invoke(() => OnBridgeStateChanged(sender, e));
+            _searchDebounceTimer.Dispatcher.BeginInvoke(() => OnBridgeStateChanged(sender, e));
             return;
         }
 

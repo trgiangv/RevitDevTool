@@ -16,7 +16,7 @@ Example (Revit 2025, PID 12345):
 
 Check this file first when the ribbon tab is missing, MCP lists no hosts after a rebuild, or pytest cannot connect immediately after launch.
 
-Rolling session logs use the `log_*` pattern in the same folder. AutoClean removes `log_*` only — `crash_*` files are kept.
+Rolling session logs use the `log_*` pattern in the same folder. When a host closes, AutoClean removes the `log_*` files of earlier sessions. The log of the session that just closed and all `crash_*` files are kept.
 
 ## Python Dependencies Do Not Install
 

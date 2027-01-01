@@ -22,6 +22,7 @@ public sealed class PanelController(LogViewModel logViewModel, ILogger<PanelCont
 
     private bool _paneRegistered;
     private bool _userHidePane;
+    private int _showPending;
     private UIControlledApplication? _application;
     private MainWindow? _floatingWindow;
     private MainPage? _mainPage;
@@ -111,16 +112,38 @@ public sealed class PanelController(LogViewModel logViewModel, ILogger<PanelCont
         if (!logViewModel.IsStarted) return;
         if (_userHidePane) return;
 
-        if (HasUiDocument)
+        if (Interlocked.Exchange(ref _showPending, 1) == 1) return;
+
+        HostUiHelper.PostWhenIdle(ShowForTrace);
+    }
+
+    /// <summary>
+    /// Shows the pane, or the floating window when no document is open.
+    /// Must run on the UI thread. A failure is logged here and never reaches the code that wrote the log line.
+    /// </summary>
+    private void ShowForTrace()
+    {
+        try
         {
-            if (!TryGetDockablePane(out var pane)) return;
-            HostUiHelper.RunOnMainThread(() => pane.Show());
-            return;
+            if (_userHidePane) return;
+
+            if (!HasUiDocument)
+            {
+                if (_mainPage is not null) ShowFloatingWindow();
+            }
+            else if (TryGetDockablePane(out var pane) && !pane.IsShown())
+            {
+                pane.Show();
+            }
         }
-
-        if (_floatingWindow != null || _mainPage is null) return;
-
-        HostUiHelper.RunOnMainThread(ShowFloatingWindow);
+        catch (Exception ex)
+        {
+            logger.ZLogError($"Show on log line failed: {ex.Message}");
+        }
+        finally
+        {
+            Volatile.Write(ref _showPending, 0);
+        }
     }
 
     private void OnDocumentOpened(object? sender, DocumentOpenedEventArgs args)
