@@ -17,6 +17,12 @@
         "~/AppData/Roaming/pyRevit-Master/site-packages"
     ],
     "python.testing.pytestEnabled": true,
+    "python.defaultInterpreterPath": "${workspaceFolder}/source/RevitDevTool.PyTest/.pixi/envs/default/python.exe",
+    "python.testing.cwd": "${workspaceFolder}/source/RevitDevTool.PyTest",
+    "python.testing.pytestArgs": [
+        "-c",
+        "tests/live.ini"
+    ],
     "cursorpyright.analysis.extraPaths": [
         "~/AppData/Roaming/RevitDevTool/2025/Stubs",
         "~/AppData/Roaming/pyRevit-Master/pyrevitlib",
@@ -28,5 +34,5 @@
         "~/AppData/Roaming/pyRevit-Master/site-packages"
     ],
     "basedpyright.importStrategy": "useBundled",
-    "basedpyright.analysis.typeCheckingMode": "off"
+    "basedpyright.analysis.typeCheckingMode": "off",
 }

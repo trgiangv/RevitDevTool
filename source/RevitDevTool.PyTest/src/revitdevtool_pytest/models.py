@@ -8,11 +8,14 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import asdict, dataclass, field, fields
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from .protocol import SENDER
 
-_T = TypeVar("_T")
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
+
+_T = TypeVar("_T", bound="DataclassInstance")
 
 
 def _deserialize(cls: type[_T], data: dict[str, Any]) -> _T:
@@ -21,7 +24,7 @@ def _deserialize(cls: type[_T], data: dict[str, Any]) -> _T:
     Maps dict keys to dataclass fields by name. Missing keys use field defaults.
     Only works for flat dataclasses (no nested types).
     """
-    return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})  # type: ignore[arg-type]
+    return cls(**{f.name: data[f.name] for f in fields(cls) if f.name in data})
 
 
 @dataclass(slots=True)
@@ -58,9 +61,6 @@ class BridgeResponse:
         )
 
 
-# -- Request contracts --------------------------------------------------------
-
-
 @dataclass(slots=True)
 class RunRequest:
     workspace_root: str = ""
@@ -71,9 +71,6 @@ class RunRequest:
 
     def to_params(self) -> dict[str, Any]:
         return asdict(self)
-
-
-# -- Response contracts -------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,9 +131,7 @@ class RunResponse:
             exit_code=data.get("exit_code", 1),
             summary=RunSummary.from_dict(data.get("summary", {})),
             results=tuple(CaseResult.from_dict(r) for r in data.get("results", [])),
-            collection_errors=tuple(
-                CollectionError.from_dict(e) for e in data.get("collection_errors", [])
-            ),
+            collection_errors=tuple(CollectionError.from_dict(e) for e in data.get("collection_errors", [])),
             rootdir=data.get("rootdir", ""),
             engine=str(engine) if engine is not None else None,
         )

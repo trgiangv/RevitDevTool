@@ -7,7 +7,7 @@ import winreg
 from pathlib import Path
 from typing import Final
 
-from ..constants import (
+from revitdevtool_pytest.constants import (
     ACAD_ARCH,
     ACAD_ELEC,
     ACAD_MAP3D,
@@ -18,6 +18,7 @@ from ..constants import (
     PLANT3D,
     HostConfig,
 )
+
 from .version import is_autodesk_version, version_from_install_dir
 from .winreg import open_hklm, subkey_count
 
@@ -49,17 +50,17 @@ def find_acad_executable(host_name: str, cfg: HostConfig, version: str) -> str |
     fall back to ``AutoCAD {version}`` on disk.
     """
     code = product_code(host_name)
-    if code is None or not is_autodesk_version(version):
+    if code is None or cfg.exe_name is None or not is_autodesk_version(version):
         return None
-    exe = _from_registry(code, cfg, version)
+    exe = _from_registry(code, cfg.exe_name, version)
     if exe:
         return exe
     if host_name != AUTOCAD:
         return None
-    return _from_filesystem(cfg, version)
+    return _from_filesystem(cfg.exe_name, version)
 
 
-def _from_registry(code: str, cfg: HostConfig, version: str) -> str | None:
+def _from_registry(code: str, exe_name: str, version: str) -> str | None:
     try:
         root = open_hklm(ACAD_REGISTRY_ROOT)
     except OSError:
@@ -73,7 +74,7 @@ def _from_registry(code: str, cfg: HostConfig, version: str) -> str | None:
             except OSError:
                 continue
             try:
-                result = _scan_installed_products(release_key, code, cfg, version)
+                result = _scan_installed_products(release_key, code, exe_name, version)
                 if result is not None:
                     return result
             finally:
@@ -83,9 +84,7 @@ def _from_registry(code: str, cfg: HostConfig, version: str) -> str | None:
     return None
 
 
-def _scan_installed_products(
-    release_key: winreg.HKEYType, code: str, cfg: HostConfig, version: str
-) -> str | None:
+def _scan_installed_products(release_key: winreg.HKEYType, code: str, exe_name: str, version: str) -> str | None:
     try:
         products = winreg.OpenKey(release_key, ACAD_INSTALLED_PRODUCTS)
     except OSError:
@@ -104,24 +103,21 @@ def _scan_installed_products(
         except OSError:
             return None
         winreg.CloseKey(sub)
-        assert cfg.exe_name is not None
-        exe = os.path.join(install_dir.rstrip("\\/"), cfg.exe_name)
-        return exe if os.path.isfile(exe) else None
+        exe = Path(install_dir.rstrip("\\/")) / exe_name
+        return str(exe) if exe.is_file() else None
     finally:
         winreg.CloseKey(products)
 
 
-def _from_filesystem(cfg: HostConfig, version: str) -> str | None:
-    program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
-    autodesk_dir = os.path.join(program_files, "Autodesk")
-    if not os.path.isdir(autodesk_dir):
+def _from_filesystem(exe_name: str, version: str) -> str | None:
+    autodesk_dir = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Autodesk"
+    if not autodesk_dir.is_dir():
         return None
 
     patterns = [f"AutoCAD {version}", f"AutoCAD {version} *"]
     for pattern in patterns:
-        for entry in sorted(Path(autodesk_dir).glob(pattern)):
-            assert cfg.exe_name is not None
-            exe = entry / cfg.exe_name
+        for entry in sorted(autodesk_dir.glob(pattern)):
+            exe = entry / exe_name
             if exe.is_file():
                 return str(exe)
     return None

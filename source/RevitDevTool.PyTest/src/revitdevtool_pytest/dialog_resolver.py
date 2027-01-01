@@ -9,16 +9,22 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes
 import threading
+import warnings
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+import pytest
+
+if TYPE_CHECKING:
+    from typing_extensions import Self
 
 _BM_CLICK = 0x00F5
 _DIALOG_CLASS = "#32770"
 _BUTTON_CLASS = "button"
 
-_user32: Any = ctypes.windll.user32  # type: ignore[attr-defined]
+_user32: Any = ctypes.windll.user32
 
-_EnumWindowsProc = ctypes.WINFUNCTYPE(  # type: ignore[misc]
+_EnumWindowsProc = ctypes.WINFUNCTYPE(
     ctypes.wintypes.BOOL,
     ctypes.wintypes.HWND,
     ctypes.wintypes.LPARAM,
@@ -35,13 +41,13 @@ def _get_window_text(hwnd: int) -> str:
         return ""
     buf = ctypes.create_unicode_buffer(length + 1)
     _user32.GetWindowTextW(hwnd, buf, len(buf))
-    return buf.value
+    return str(buf.value)
 
 
 def _get_class_name(hwnd: int) -> str:
     buf = ctypes.create_unicode_buffer(256)
     _user32.GetClassNameW(hwnd, buf, 256)
-    return buf.value
+    return str(buf.value)
 
 
 def _get_window_pid(hwnd: int) -> int:
@@ -95,20 +101,25 @@ class DialogResolverOptions:
 class StartupDialogResolver:
     """Poll for host startup dialogs and auto-click whitelisted buttons."""
 
-    def __init__(self, process_id: int, options: DialogResolverOptions | None = None):
+    def __init__(self, process_id: int, options: DialogResolverOptions | None = None) -> None:
         self._pid = process_id
         self._opts = options or DialogResolverOptions()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._clicked: set[int] = set()
 
+    def __enter__(self) -> Self:
+        self.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.stop()
+
     def start(self) -> None:
         if self._thread is not None:
             return
         self._stop.clear()
-        self._thread = threading.Thread(
-            target=self._run, daemon=True, name="host-dialog-resolver"
-        )
+        self._thread = threading.Thread(target=self._run, daemon=True, name="host-dialog-resolver")
         self._thread.start()
 
     def stop(self) -> None:
@@ -118,8 +129,18 @@ class StartupDialogResolver:
             self._thread = None
 
     def _run(self) -> None:
+        reported = False
         while not self._stop.is_set():
-            self._scan()
+            try:
+                self._scan()
+            except Exception as exc:
+                if not reported:
+                    reported = True
+                    warnings.warn(
+                        f"Startup dialog scan failed: {exc!r}",
+                        pytest.PytestWarning,
+                        stacklevel=1,
+                    )
             self._stop.wait(self._opts.poll_interval_s)
 
     def _scan(self) -> None:
@@ -168,9 +189,7 @@ class StartupDialogResolver:
         return windows
 
 
-def _get_button_score(
-    hwnd: int, keywords: list[str], blocked_keywords: list[str]
-) -> int | None:
+def _get_button_score(hwnd: int, keywords: list[str], blocked_keywords: list[str]) -> int | None:
     if _get_class_name(hwnd).lower() != _BUTTON_CLASS:
         return None
 

@@ -33,12 +33,12 @@ class SuiteMutex:
             return True
 
         mutex_name = f"Global\\RevitDevTool_PyTest_{suite_key}"
-        handle = ctypes.windll.kernel32.CreateMutexW(None, True, mutex_name)  # type: ignore[attr-defined]
+        handle = ctypes.windll.kernel32.CreateMutexW(None, 1, mutex_name)
         if handle == 0:
             return False
 
-        if ctypes.windll.kernel32.GetLastError() == _ERROR_ALREADY_EXISTS:  # type: ignore[attr-defined]
-            ctypes.windll.kernel32.CloseHandle(handle)  # type: ignore[attr-defined]
+        if ctypes.windll.kernel32.GetLastError() == _ERROR_ALREADY_EXISTS:
+            ctypes.windll.kernel32.CloseHandle(handle)
             return False
 
         self._handle = handle
@@ -47,8 +47,8 @@ class SuiteMutex:
     def release(self) -> None:
         if self._handle is None:
             return
-        ctypes.windll.kernel32.ReleaseMutex(self._handle)  # type: ignore[attr-defined]
-        ctypes.windll.kernel32.CloseHandle(self._handle)  # type: ignore[attr-defined]
+        ctypes.windll.kernel32.ReleaseMutex(self._handle)
+        ctypes.windll.kernel32.CloseHandle(self._handle)
         self._handle = None
 
 
@@ -64,10 +64,7 @@ def resolve_suite_context(
     A single pytest process still cannot mix two conftest trees (fixtures).
     """
     root_path = Path(str(session.config.rootpath)).resolve()
-    conftest_paths = {
-        nearest_conftest(Path(str(item.path)).resolve(), root_path)
-        for item in session.items
-    }
+    conftest_paths = {nearest_conftest(Path(str(item.path)).resolve(), root_path) for item in session.items}
     if len(conftest_paths) > 1:
         formatted = ", ".join(sorted(str(path) for path in conftest_paths))
         pytest.exit(
@@ -86,7 +83,7 @@ def nearest_conftest(file_path: Path, root_path: Path) -> Path:
         candidate = current / "conftest.py"
         if candidate.is_file():
             return candidate.resolve()
-        if current == normalized_root or current.parent == current:
+        if current in {normalized_root, current.parent}:
             return normalized_root
         current = current.parent
 
@@ -95,4 +92,4 @@ def host_lease_key(host_name: str, version: str | None, workspace_root: str) -> 
     version_part = (version or "").strip() or "*"
     root = str(Path(workspace_root).resolve()).lower()
     material = f"{host_name.strip().lower()}|{version_part}|{root}"
-    return hashlib.sha1(material.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha1(material.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]

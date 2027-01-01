@@ -11,15 +11,16 @@ is that year. ``AutoCAD 2026`` and ``Civil 3D 2026`` both yield ``2026``.
 
 from __future__ import annotations
 
-import os
+from pathlib import Path
 from typing import Final
 
 AUTODESK_VERSION_MINIMAL: Final = 2022
+_YEAR_DIGITS: Final = 4
 
 
 def is_autodesk_version(version: str) -> bool:
     """Return True when *version* is an Autodesk calendar-year token."""
-    if len(version) != 4 or not version.isdigit():
+    if len(version) != _YEAR_DIGITS or not version.isdigit():
         return False
     return int(version) >= AUTODESK_VERSION_MINIMAL
 
@@ -35,5 +36,5 @@ def version_from_folder(folder: str) -> str | None:
 
 def version_from_install_dir(install_dir: str) -> str | None:
     """Return the Autodesk year of an install directory."""
-    folder = os.path.basename(install_dir.rstrip("\\/"))
+    folder = Path(install_dir.rstrip("\\/")).name
     return version_from_folder(folder)

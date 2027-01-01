@@ -14,29 +14,29 @@ def _load(name: str) -> dict[str, Any]:
     return json.loads((GOLDEN / name).read_text(encoding="utf-8"))
 
 
-def _wire(value: Any) -> Any:
+def _wire(value: object) -> object:
     return json.loads(json.dumps(value))
 
 
-def test_run_request_roundtrips():
+def test_run_request_roundtrips() -> None:
     data = _load("run_request.json")
 
     assert _wire(RunRequest(**data).to_params()) == data
 
 
-def test_run_response_roundtrips():
+def test_run_response_roundtrips() -> None:
     data = _load("run_response.json")
 
     assert _wire(asdict(RunResponse.from_dict(data))) == data
 
 
-def test_progress_roundtrips():
+def test_progress_roundtrips() -> None:
     data = _load("progress_notification.json")
 
     assert _wire(asdict(CaseResult.from_dict(data))) == data
 
 
-def test_instance_info_reads_range():
+def test_instance_info_reads_range() -> None:
     info = _load("instance_info.json")
 
     assert _host_range(info) == (PROTOCOL_CURRENT, PROTOCOL_MIN)
@@ -44,7 +44,7 @@ def test_instance_info_reads_range():
     assert explain_mismatch(info) is None
 
 
-def test_missing_engine_is_none():
+def test_missing_engine_is_none() -> None:
     data = _load("run_response.json")
     del data["engine"]
 

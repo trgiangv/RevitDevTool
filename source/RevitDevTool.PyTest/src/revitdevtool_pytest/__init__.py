@@ -1,4 +1,4 @@
-"""RevitDevTool.PyTest: Run pytest tests inside a live Autodesk host (Revit, AutoCAD, Civil3D, etc.) via Named Pipe bridge."""
+"""RevitDevTool.PyTest: pytest inside a live Autodesk host (Revit, AutoCAD, Civil3D, etc.) over a Named Pipe bridge."""
 
 from importlib.metadata import version
 

@@ -31,7 +31,8 @@ from .hosts import find_executable
 from .protocol import explain_mismatch
 
 if TYPE_CHECKING:
-    from .dialog_resolver import StartupDialogResolver
+    import subprocess
+
     from .discovery import HostInstance
     from .suite_leasing import SuiteLeaseStore
 
@@ -39,12 +40,12 @@ log = logging.getLogger(PLUGIN_NAME)
 
 CONNECT_RETRIES = 3
 CONNECT_RETRY_DELAY_S = 1.0
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
 @dataclass
 class ConnectionResult:
     bridge: HostBridge | None = None
-    dialog_resolver: StartupDialogResolver | None = None
     error: ConnectionError | None = None
 
     @property
@@ -52,50 +53,41 @@ class ConnectionResult:
         return self.bridge is not None and self.bridge.connected
 
 
+@dataclass(frozen=True, slots=True)
+class HostRequest:
+    host_name: str
+    version: str | None
+    explicit_pipe: str | None
+    suite_key: str
+    launch_timeout_s: float
+    force_launch: bool = False
+
+
 def ensure_bridge(
     *,
+    request: HostRequest,
     current_bridge: HostBridge | None,
     lease_store: SuiteLeaseStore | None,
-    launch_timeout_s: float,
-    host_name: str,
-    version: str | None,
-    explicit_pipe: str | None,
-    suite_key: str,
-    force_launch: bool = False,
 ) -> ConnectionResult:
     """Main entry point: return a connected bridge or an error.
 
-    When *force_launch* is True, skip reusing existing instances and always
-    spawn a fresh host process (requires --host-version).
+    A forced launch skips reusing existing instances and always spawns a fresh host process
+    (requires --host-version).
     """
-    if not force_launch and current_bridge is not None and current_bridge.connected:
+    if not request.force_launch and current_bridge is not None and current_bridge.connected:
         return ConnectionResult(bridge=current_bridge)
 
-    if explicit_pipe and not force_launch:
-        return _connect_explicit_pipe_or_exit(explicit_pipe)
+    if request.explicit_pipe and not request.force_launch:
+        return _connect_explicit_pipe_or_exit(request.explicit_pipe)
 
-    return _connect_discovered_or_launched(
-        host_name=host_name,
-        suite_key=suite_key,
-        lease_store=lease_store,
-        version=version,
-        launch_timeout_s=launch_timeout_s,
-        force_launch=force_launch,
-    )
+    return _connect_discovered_or_launched(request, lease_store)
 
 
-def _connect_discovered_or_launched(
-    *,
-    host_name: str,
-    suite_key: str,
-    lease_store: SuiteLeaseStore | None,
-    version: str | None,
-    launch_timeout_s: float,
-    force_launch: bool,
-) -> ConnectionResult:
+def _connect_discovered_or_launched(request: HostRequest, lease_store: SuiteLeaseStore | None) -> ConnectionResult:
+    host_name, version, suite_key = request.host_name, request.version, request.suite_key
     instances = instances_for_version(host_name, version)
 
-    if not force_launch:
+    if not request.force_launch:
         if lease_store is not None:
             bridge = _try_reconnect_leased(host_name, lease_store, suite_key, instances)
             if bridge is not None:
@@ -103,34 +95,23 @@ def _connect_discovered_or_launched(
             instances = instances_for_version(host_name, version)
 
         free = lease_store.find_free(suite_key, instances) if lease_store else instances
-        bridge, error = _connect_and_lease(
-            free, suite_key, lease_store, "Assigned free instance"
-        )
+        bridge, error = _connect_and_lease(free, suite_key, lease_store, "Assigned free instance")
         if bridge is not None:
             return ConnectionResult(bridge=bridge)
         if error is not None:
             return ConnectionResult(error=error)
 
     launch_version = _resolve_launch_version(host_name, version, instances)
-    result = auto_launch(host_name, launch_version, launch_timeout_s)
-    bridge, error = _connect_and_lease(
-        [result.launched_instance],
-        suite_key,
-        lease_store,
-        "Spawned and leased",
-    )
-    return ConnectionResult(
-        bridge=bridge, dialog_resolver=result.dialog_resolver, error=error
-    )
+    from .dialog_resolver import StartupDialogResolver
+
+    process = _start(host_name, launch_version)
+    with StartupDialogResolver(process.pid):
+        instance = _wait_until_ready(process, host_name, launch_version, request.launch_timeout_s)
+        bridge, error = _connect_and_lease([instance], suite_key, lease_store, "Spawned and leased")
+    return ConnectionResult(bridge=bridge, error=error)
 
 
-@dataclass
-class LaunchResult:
-    launched_instance: HostInstance
-    dialog_resolver: StartupDialogResolver | None = None
-
-
-def auto_launch(host_name: str, version: str, launch_timeout_s: float) -> LaunchResult:
+def _start(host_name: str, version: str) -> subprocess.Popen[bytes]:
     if find_executable(host_name, version) is None:
         pytest.exit(
             f"{PLUGIN_NAME}: {host_name} {version} is not installed on this machine.",
@@ -138,39 +119,29 @@ def auto_launch(host_name: str, version: str, launch_timeout_s: float) -> Launch
         )
 
     log.info("Launching %s %s...", host_name, version)
-    process_id = start_host(host_name, version)
+    return start_host(host_name, version)
 
-    dialog_resolver: StartupDialogResolver | None = None
-    try:
-        from .dialog_resolver import StartupDialogResolver
 
-        resolver = StartupDialogResolver(process_id)
-        resolver.start()
-        dialog_resolver = resolver
-    except ImportError:
-        pass
-
-    instance = wait_for_host_pipe(
-        host_name, version, timeout_s=launch_timeout_s, process_id=process_id
-    )
+def _wait_until_ready(
+    process: subprocess.Popen[bytes], host_name: str, version: str, launch_timeout_s: float
+) -> HostInstance:
+    instance = wait_for_host_pipe(host_name, version, timeout_s=launch_timeout_s, process=process)
     if instance is None:
+        code = process.poll()
+        reason = (
+            f"launched but Named Pipe did not appear within {launch_timeout_s}s"
+            if code is None
+            else f"exited with code {code} before its Named Pipe appeared"
+        )
         pytest.exit(
-            f"{PLUGIN_NAME}: {host_name} {version} launched but Named Pipe did not appear within {launch_timeout_s}s.",
+            f"{PLUGIN_NAME}: {host_name} {version} {reason}.",
             returncode=EXIT_CODE_CONFIG_ERROR,
         )
 
-    # Pipe availability can precede full UI/API readiness during cold start.
     time.sleep(2.0)
-
-    log.info(
-        "Connected to %s %s (pid=%d)", host_name, instance.version, instance.process_id
-    )
-    return LaunchResult(launched_instance=instance, dialog_resolver=dialog_resolver)
+    return instance
 
 
-# ---------------------------------------------------------------------------
-# Discovery helpers
-# ---------------------------------------------------------------------------
 def instances_for_version(host_name: str, version: str | None) -> list[HostInstance]:
     instances = find_host_pipes(host_name)
     if version is not None:
@@ -197,10 +168,9 @@ def is_process_alive(process_id: int, host_name: str = DEFAULT_HOST) -> bool:
     cfg = get_host_config(host_name)
     expected_name = cfg.exe_name
 
-    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
-    handle = ctypes.windll.kernel32.OpenProcess(  # type: ignore[attr-defined]
-        PROCESS_QUERY_LIMITED_INFORMATION,
-        False,
+    handle = ctypes.windll.kernel32.OpenProcess(
+        _PROCESS_QUERY_LIMITED_INFORMATION,
+        0,
         int(process_id),
     )
     if handle == 0:
@@ -210,22 +180,19 @@ def is_process_alive(process_id: int, host_name: str = DEFAULT_HOST) -> bool:
             return True
         buf = ctypes.create_unicode_buffer(260)
         size = ctypes.wintypes.DWORD(260)
-        ok = ctypes.windll.kernel32.QueryFullProcessImageNameW(  # type: ignore[attr-defined]
+        ok = ctypes.windll.kernel32.QueryFullProcessImageNameW(
             handle,
             0,
             buf,
             ctypes.byref(size),
         )
         if not ok:
-            return True  # can't verify name — assume alive conservatively
-        return buf.value.lower().endswith(f"\\{expected_name.lower()}")
+            return True
+        return str(buf.value).lower().endswith(f"\\{expected_name.lower()}")
     finally:
-        ctypes.windll.kernel32.CloseHandle(handle)  # type: ignore[attr-defined]
+        ctypes.windll.kernel32.CloseHandle(handle)
 
 
-# ---------------------------------------------------------------------------
-# Lease + connect internals
-# ---------------------------------------------------------------------------
 def _try_reconnect_leased(
     host_name: str,
     store: SuiteLeaseStore,
@@ -311,14 +278,17 @@ def connect_pipe(pipe_name: str) -> HostBridge:
         try:
             bridge.connect()
             _exit_if_incompatible(bridge)
-            return bridge
+        except TimeoutError as exc:
+            raise ConnectionError(f"{pipe_name}: {exc}") from exc
         except ConnectionError as exc:
             bridge.disconnect()
             last_exc = exc
             if attempt < CONNECT_RETRIES - 1:
                 log.debug("Pipe connect attempt %d failed, retrying...", attempt + 1)
                 time.sleep(CONNECT_RETRY_DELAY_S)
-    raise last_exc  # type: ignore[misc]
+        else:
+            return bridge
+    raise last_exc or ConnectionError(pipe_name)
 
 
 def _exit_if_incompatible(bridge: HostBridge) -> None:

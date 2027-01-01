@@ -19,6 +19,6 @@ def subkey_count(key: winreg.HKEYType) -> int:
     """Return the subkey count. QueryInfoKey is (subkeys, values, mtime)."""
     try:
         count, _, _ = winreg.QueryInfoKey(key)
-        return count
     except OSError:
         return 0
+    return count

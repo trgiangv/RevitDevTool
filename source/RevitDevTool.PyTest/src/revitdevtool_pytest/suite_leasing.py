@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .discovery import HostInstance
+import pytest
+
+if TYPE_CHECKING:
+    from .discovery import HostInstance
 
 _STATE_DIR = Path.home() / ".revitdevtool_pytest"
 _STATE_FILE = _STATE_DIR / "suite-leases.json"
@@ -54,21 +59,17 @@ class SuiteLeaseStore:
         suite_key: str,
         instances: list[HostInstance],
     ) -> list[HostInstance]:
-        occupied = {
-            lease.process_id for key, lease in self._leases.items() if key != suite_key
-        }
-        free = [
-            instance for instance in instances if instance.process_id not in occupied
-        ]
-        return sorted(
-            free, key=lambda item: (item.version, item.process_id), reverse=True
-        )
+        self._leases = self._load_leases()
+        occupied = {lease.pipe_name for key, lease in self._leases.items() if key != suite_key}
+        free = [instance for instance in instances if instance.pipe_name not in occupied]
+        return sorted(free, key=lambda item: (item.version, item.process_id), reverse=True)
 
     def assign(
         self,
         suite_key: str,
         instance: HostInstance,
     ) -> None:
+        self._leases = self._load_leases()
         self._leases[suite_key] = SuiteLease(
             suite_key=suite_key,
             pipe_name=instance.pipe_name,
@@ -80,56 +81,46 @@ class SuiteLeaseStore:
         return self._leases.get(suite_key)
 
     def clear_suite(self, suite_key: str) -> None:
-        if suite_key not in self._leases:
-            return
-        self._leases.pop(suite_key, None)
-        self._save_leases()
+        self._leases = self._load_leases()
+        if self._leases.pop(suite_key, None) is not None:
+            self._save_leases()
 
     def _load_leases(self) -> dict[str, SuiteLease]:
         if not self._state_file.is_file():
             return {}
         try:
             payload = json.loads(self._state_file.read_text(encoding="utf-8"))
-        except Exception:  # noqa
+            if int(payload.get("version", 0)) != _STATE_VERSION:
+                return {}
+            leases = {key: SuiteLease.from_dict(value) for key, value in payload["suite_leases"].items()}
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            _warn(f"Ignoring unreadable lease file {self._state_file}: {exc}")
             return {}
-
-        if not isinstance(payload, dict):
-            return {}
-        if int(payload.get("version", 0)) != _STATE_VERSION:
-            return {}
-
-        raw = payload.get("suite_leases")
-        if not isinstance(raw, dict):
-            return {}
-
-        leases: dict[str, SuiteLease] = {}
-        for suite_key, value in raw.items():
-            if not isinstance(suite_key, str) or not isinstance(value, dict):
-                continue
-            lease = SuiteLease.from_dict(value)
-            if lease.suite_key:
-                leases[suite_key] = lease
-        return leases
+        return {key: lease for key, lease in leases.items() if lease.suite_key}
 
     def _save_leases(self) -> None:
-        self._state_file.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "version": _STATE_VERSION,
-            "suite_leases": {
-                key: lease.to_dict() for key, lease in self._leases.items()
-            },
+            "suite_leases": {key: lease.to_dict() for key, lease in self._leases.items()},
         }
         content = json.dumps(payload, ensure_ascii=False, indent=2)
         encoded = content.encode("utf-8")
         delays: tuple[float | None, ...] = (*_SAVE_RETRY_DELAYS_S, None)
         for delay in delays:
             try:
+                self._state_file.parent.mkdir(parents=True, exist_ok=True)
                 _atomic_write(self._state_file, encoded)
-                return
-            except PermissionError:
-                if delay is None:
-                    raise
+            except OSError as exc:
+                if delay is None or not isinstance(exc, PermissionError):
+                    _warn(f"Cannot save lease file {self._state_file}: {exc}")
+                    return
                 time.sleep(delay)
+            else:
+                return
+
+
+def _warn(message: str) -> None:
+    warnings.warn(message, pytest.PytestWarning, stacklevel=2)
 
 
 def _atomic_write(path: Path, encoded: bytes) -> None:
@@ -140,18 +131,10 @@ def _atomic_write(path: Path, encoded: bytes) -> None:
     )
     tmp_file = Path(tmp_name)
     try:
-        os.write(fd, encoded)
-        os.close(fd)
-        fd = -1
-        os.replace(tmp_file, path)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(encoded)
+        tmp_file.replace(path)
     except BaseException:
-        if fd >= 0:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
-        try:
+        with contextlib.suppress(OSError):
             tmp_file.unlink(missing_ok=True)
-        except Exception:  # noqa
-            pass
         raise

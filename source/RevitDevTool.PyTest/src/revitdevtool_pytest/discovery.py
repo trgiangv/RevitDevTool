@@ -23,9 +23,7 @@ from .hosts import find_executable
 
 _PIPE_RE = re.compile(PIPE_PATTERN)
 
-_PREFIX_TO_HOST: dict[str, str] = {
-    cfg.pipe_prefix.lower(): name for name, cfg in HOST_REGISTRY.items()
-}
+_PREFIX_TO_HOST: dict[str, str] = {cfg.pipe_prefix.lower(): name for name, cfg in HOST_REGISTRY.items()}
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,18 +66,17 @@ def find_host_pipes(host_name: str | None = None) -> list[HostInstance]:
     return instances
 
 
-def start_host(host_name: str, version: str) -> int:
-    """Start the host application and return the spawned process id."""
+def start_host(host_name: str, version: str) -> subprocess.Popen[bytes]:
+    """Start the host application and return the spawned process."""
     cfg = get_host_config(host_name)
     exe_path = find_executable(host_name, version)
     if exe_path is None:
         raise FileNotFoundError(f"{host_name} {version} installation not found.")
 
-    process = subprocess.Popen(
+    return subprocess.Popen(
         [exe_path, *cfg.launch_args],
         creationflags=subprocess.DETACHED_PROCESS,
     )
-    return int(process.pid)
 
 
 def wait_for_host_pipe(
@@ -87,17 +84,18 @@ def wait_for_host_pipe(
     version: str | None = None,
     timeout_s: float = DEFAULT_LAUNCH_TIMEOUT_S,
     poll_interval_s: float = DEFAULT_POLL_INTERVAL_S,
-    process_id: int | None = None,
+    process: subprocess.Popen[bytes] | None = None,
 ) -> HostInstance | None:
     """Block until a host pipe appears.
 
-    When *process_id* is given, wait for that exact process to register its pipe.
+    When *process* is given, wait for that exact process to register its pipe,
+    and stop waiting when it exits.
     """
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         instances = find_host_pipes(host_name)
-        if process_id is not None:
-            match = next((i for i in instances if i.process_id == process_id), None)
+        if process is not None:
+            match = next((i for i in instances if i.process_id == process.pid), None)
         elif not instances:
             match = None
         elif version is not None:
@@ -107,6 +105,8 @@ def wait_for_host_pipe(
             match = max(instances, key=lambda i: (i.version, i.process_id))
         if match is not None:
             return match
+        if process is not None and process.poll() is not None:
+            return None
         time.sleep(poll_interval_s)
     return None
 

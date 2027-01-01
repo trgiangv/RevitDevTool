@@ -5,6 +5,7 @@ Frame: ``[4-byte LE body length][UTF-8 JSON body]``.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import struct
@@ -34,6 +35,7 @@ log = logging.getLogger(PLUGIN_NAME)
 _MAX_FRAME_SIZE = 16 * 1024 * 1024
 _HEADER_FMT = "<I"
 _HEADER_LEN = struct.calcsize(_HEADER_FMT)
+_READ_POLL_S = 0.01
 
 NotificationCallback = Callable[[str, Any], None]
 
@@ -51,11 +53,9 @@ class HostBridge:
         self._connect_timeout_ms = connect_timeout_ms
         self._handle: Any = None
 
-    # -- Connection lifecycle -----------------------------------------------
-
     def connect(self) -> None:
-        import win32file  # type: ignore[import-untyped]
-        import win32pipe  # type: ignore[import-untyped]
+        import win32file
+        import win32pipe
 
         pipe_path = rf"\\.\pipe\{self._pipe_name}"
         deadline = time.monotonic() + self._connect_timeout_ms / 1000.0
@@ -72,107 +72,77 @@ class HostBridge:
                     None,
                 )
                 win32pipe.SetNamedPipeHandleState(
-                    self._handle,
+                    int(self._handle),
                     win32pipe.PIPE_READMODE_BYTE,
                     None,
                     None,
                 )
-                return
-            except Exception:  # noqa
+            except Exception as exc:
                 if time.monotonic() >= deadline:
                     raise ConnectionError(
-                        f"Cannot connect to pipe '{self._pipe_name}' "
-                        f"within {self._connect_timeout_ms}ms"
-                    )
+                        f"Cannot connect to pipe '{self._pipe_name}' within {self._connect_timeout_ms}ms: {exc}"
+                    ) from exc
                 time.sleep(0.2)
+            else:
+                return
 
     def disconnect(self) -> None:
         handle, self._handle = self._handle, None
         if handle is None:
             return
-        import win32file  # type: ignore[import-untyped]
+        import pywintypes
+        import win32file
 
-        try:
-            win32file.FlushFileBuffers(handle)
-        except Exception:  # noqa
-            pass
-        try:
+        with contextlib.suppress(pywintypes.error):
             win32file.CloseHandle(handle)
-        except Exception:  # noqa
-            pass
 
     @property
     def connected(self) -> bool:
         if self._handle is None:
             return False
-        try:
-            import win32pipe  # type: ignore[import-untyped]
+        import pywintypes
+        import win32pipe
 
+        try:
             win32pipe.PeekNamedPipe(self._handle, 0)
-            return True
-        except Exception:  # noqa
+        except pywintypes.error:
             log.debug("Pipe health check failed, marking as disconnected")
             return False
+        return True
 
-    # -- Public RPC methods -------------------------------------------------
-
-    def instance_info(
-        self, timeout_s: float = DEFAULT_CONNECT_TIMEOUT_MS / 1000.0
-    ) -> dict[str, Any]:
-        response = self._request(
-            BridgeRequest(method=BRIDGE_METHOD_INSTANCE_INFO), timeout_s
-        )
+    def instance_info(self, timeout_s: float = DEFAULT_CONNECT_TIMEOUT_MS / 1000.0) -> dict[str, Any]:
+        response = self._request(BridgeRequest(method=BRIDGE_METHOD_INSTANCE_INFO), timeout_s)
+        if response.is_error:
+            raise ConnectionError(f"instance/info failed: {response.error_message}")
         return response.result
 
     def run_tests(
         self,
-        workspace_root: str,
-        test_root: str,
-        nodeids: list[str],
+        request: RunRequest,
         *,
-        pytest_args: list[str] | None = None,
         timeout_s: float = DEFAULT_TEST_TIMEOUT_S,
         on_notification: NotificationCallback | None = None,
     ) -> RunResponse:
-        request = RunRequest(
-            workspace_root=workspace_root,
-            test_root=test_root,
-            nodeids=nodeids,
-            pytest_args=pytest_args or [],
-        )
-        response: BridgeResponse = self._request(
-            BridgeRequest(method=BRIDGE_METHOD_TESTS_RUN, params=request.to_params()),
-            timeout_s,
-            on_notification=on_notification,
-        )
-        return _parse_run_response(response)
+        return self._run(BRIDGE_METHOD_TESTS_RUN, request, timeout_s, on_notification)
 
     def run_ipy_tests(
         self,
-        workspace_root: str,
-        test_root: str,
-        nodeids: list[str],
+        request: RunRequest,
         *,
-        pytest_args: list[str] | None = None,
         timeout_s: float = DEFAULT_TEST_TIMEOUT_S,
         on_notification: NotificationCallback | None = None,
     ) -> RunResponse:
-        request = RunRequest(
-            workspace_root=workspace_root,
-            test_root=test_root,
-            nodeids=nodeids,
-            pytest_args=pytest_args or [],
-        )
-        response: BridgeResponse = self._request(
-            BridgeRequest(
-                method=BRIDGE_METHOD_IPY_TESTS_RUN, params=request.to_params()
-            ),
-            timeout_s,
-            on_notification=on_notification,
-        )
-        return _parse_run_response(response)
+        return self._run(BRIDGE_METHOD_IPY_TESTS_RUN, request, timeout_s, on_notification)
 
-    # -- Wire protocol ------------------------------------------------------
+    def _run(
+        self,
+        method: str,
+        request: RunRequest,
+        timeout_s: float,
+        on_notification: NotificationCallback | None,
+    ) -> RunResponse:
+        message = BridgeRequest(method=method, params=request.to_params())
+        return _parse_run_response(self._request(message, timeout_s, on_notification=on_notification))
 
     def _request(
         self,
@@ -181,50 +151,56 @@ class HostBridge:
         *,
         on_notification: NotificationCallback | None = None,
     ) -> BridgeResponse:
-        self._write_frame(req.to_json_bytes())
+        import pywintypes
+
         deadline = time.monotonic() + timeout_s
-        while time.monotonic() < deadline:
-            data = self._read_frame(deadline - time.monotonic())
-            parsed = json.loads(data)
-
-            if parsed.get("type") == BRIDGE_MSG_TYPE_NOTIFICATION:
+        try:
+            self._write_frame(req.to_json_bytes())
+            while True:
+                parsed = json.loads(self._read_frame(deadline))
+                if parsed.get("type") != BRIDGE_MSG_TYPE_NOTIFICATION:
+                    return BridgeResponse.from_json(parsed)
                 _dispatch_notification(parsed, on_notification)
-                continue
-
-            return BridgeResponse.from_json(parsed)
-
-        raise TimeoutError(f"Timed out waiting for response to {req.id}")
+        except pywintypes.error as exc:
+            self.disconnect()
+            raise ConnectionError(f"The host closed the pipe: {exc.strerror}") from exc
+        except TimeoutError as exc:
+            self.disconnect()
+            raise TimeoutError(
+                f"No response from the host within {timeout_s:g}s. It may be busy or showing a dialog."
+            ) from exc
+        except BaseException:
+            self.disconnect()
+            raise
 
     def _write_frame(self, body: bytes) -> None:
-        import win32file  # type: ignore[import-untyped]
+        import win32file
 
         win32file.WriteFile(self._handle, struct.pack(_HEADER_FMT, len(body)) + body)
 
-    def _read_frame(self, timeout_s: float) -> bytes:
-        header = self._read_exact(_HEADER_LEN, timeout_s)
+    def _read_frame(self, deadline: float) -> bytes:
+        header = self._read_exact(_HEADER_LEN, deadline)
         (body_len,) = struct.unpack(_HEADER_FMT, header)
         if body_len <= 0 or body_len > _MAX_FRAME_SIZE:
             raise RuntimeError(f"Invalid frame length: {body_len}")
-        return self._read_exact(body_len, timeout_s)
+        return self._read_exact(body_len, deadline)
 
-    def _read_exact(self, count: int, timeout_s: float) -> bytes:
-        import win32file  # type: ignore[import-untyped]
+    def _read_exact(self, count: int, deadline: float) -> bytes:
+        import win32file
+        import win32pipe
 
         buf = bytearray()
-        deadline = time.monotonic() + timeout_s
         while len(buf) < count:
-            if time.monotonic() >= deadline:
-                raise TimeoutError(f"Timed out reading {count} bytes (got {len(buf)})")
-            _, data = win32file.ReadFile(self._handle, count - len(buf))  # type: ignore[call-overload]
-            if not data:
-                raise ConnectionError("Pipe closed while reading")
-            buf.extend(data)  # type: ignore[arg-type]
+            available = win32pipe.PeekNamedPipe(self._handle, 0)[1]
+            if available:
+                size = min(available, count - len(buf))
+                _, data = win32file.ReadFile(self._handle, size)
+                buf.extend(data)
+            elif time.monotonic() >= deadline:
+                raise TimeoutError
+            else:
+                time.sleep(_READ_POLL_S)
         return bytes(buf)
-
-
-# ---------------------------------------------------------------------------
-# Response parsing helpers
-# ---------------------------------------------------------------------------
 
 
 def _parse_run_response(response: BridgeResponse) -> RunResponse:
@@ -237,9 +213,7 @@ def _parse_run_response(response: BridgeResponse) -> RunResponse:
         return RunResponse.from_dict(response.result)
     return RunResponse(
         exit_code=1,
-        collection_errors=(
-            CollectionError(message=f"Unexpected response: {response.result}"),
-        ),
+        collection_errors=(CollectionError(message=f"Unexpected response: {response.result}"),),
     )
 
 

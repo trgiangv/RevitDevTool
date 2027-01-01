@@ -7,6 +7,7 @@ from _pytest.outcomes import Exit
 from revitdevtool_pytest.constants import DEFAULT_LAUNCH_TIMEOUT_S
 from revitdevtool_pytest.models import CaseResult, RunResponse
 from revitdevtool_pytest.reporting import (
+    RemoteRun,
     emit_item_reports,
     host_pytest_args,
     make_report,
@@ -16,7 +17,7 @@ from revitdevtool_pytest.reporting import (
 from revitdevtool_pytest.suite_lock import host_lease_key, resolve_suite_context
 
 
-def test_make_report_wires_stdout_section():
+def test_make_report_wires_stdout_section() -> None:
     item = MagicMock()
     item.nodeid = "tests/Revit_Ipy/test_document_ipy.py::TestActiveDocument::test_title"
     item.location = ("test_document_ipy.py", 13, "test_title")
@@ -35,20 +36,14 @@ def test_make_report_wires_stdout_section():
     assert report.capstderr == ""
 
 
-def test_host_lease_key_shared_across_conftest_trees(tmp_path: Path):
+def test_host_lease_key_shared_across_conftest_trees(tmp_path: Path) -> None:
     root = str(tmp_path)
-    assert host_lease_key("revit", "2025", root) == host_lease_key(
-        "revit", "2025", root
-    )
-    assert host_lease_key("revit", "2025", root) != host_lease_key(
-        "civil3d", "2025", root
-    )
-    assert host_lease_key("revit", "2025", root) != host_lease_key(
-        "revit", "2026", root
-    )
+    assert host_lease_key("revit", "2025", root) == host_lease_key("revit", "2025", root)
+    assert host_lease_key("revit", "2025", root) != host_lease_key("civil3d", "2025", root)
+    assert host_lease_key("revit", "2025", root) != host_lease_key("revit", "2026", root)
 
 
-def test_resolve_suite_context_uses_workspace_not_conftest(tmp_path: Path):
+def test_resolve_suite_context_uses_workspace_not_conftest(tmp_path: Path) -> None:
     suite = tmp_path / "tests" / "Revit"
     suite.mkdir(parents=True)
     (suite / "conftest.py").write_text("")
@@ -66,7 +61,7 @@ def test_resolve_suite_context_uses_workspace_not_conftest(tmp_path: Path):
     assert key == host_lease_key("revit", "2025", str(tmp_path))
 
 
-def test_resolve_suite_context_rejects_mixed_conftest(tmp_path: Path):
+def test_resolve_suite_context_rejects_mixed_conftest(tmp_path: Path) -> None:
     left = tmp_path / "Revit"
     right = tmp_path / "Revit_Ipy"
     left.mkdir()
@@ -86,11 +81,11 @@ def test_resolve_suite_context_rejects_mixed_conftest(tmp_path: Path):
     item_b.path = right_test
     session.items = [item_a, item_b]
 
-    with pytest.raises(Exit, match="one conftest.py suite"):
+    with pytest.raises(Exit, match=r"one conftest\.py suite"):
         resolve_suite_context(session, "revit", "2025")
 
 
-def test_make_report_skipped_setup():
+def test_make_report_skipped_setup() -> None:
     item = MagicMock()
     item.nodeid = "tests/Revit/test_a.py::test_a"
     item.location = ("test_a.py", 1, "test_a")
@@ -107,7 +102,7 @@ def test_make_report_skipped_setup():
     assert not report.failed
 
 
-def test_emit_item_reports_skipped_setup_not_missing():
+def test_emit_item_reports_skipped_setup_not_missing() -> None:
     item = MagicMock()
     item.nodeid = "tests/Revit/test_a.py::test_a"
     item.location = ("test_a.py", 1, "test_a")
@@ -138,23 +133,23 @@ def test_emit_item_reports_skipped_setup_not_missing():
     assert "No result received" not in str(logged.longrepr)
 
 
-def test_run_response_from_dict_keeps_engine():
+def test_run_response_from_dict_keeps_engine() -> None:
     response = RunResponse.from_dict(
         {
             "exit_code": 0,
             "summary": {},
             "results": [],
             "collection_errors": [],
-            "rootdir": "/tmp",
+            "rootdir": "C:/work",
             "engine": "pyrevit",
         }
     )
     assert response.engine == "pyrevit"
 
 
-def test_run_remote_session_ipy_uses_batch_only():
+def test_run_remote_session_ipy_uses_batch_only() -> None:
     session = MagicMock()
-    session.config.rootdir = "/workspace"
+    session.config.rootpath = Path("/workspace")
     session.items = []
     bridge = MagicMock()
     bridge.run_ipy_tests.return_value = RunResponse(exit_code=0, engine="pyrevit")
@@ -162,39 +157,31 @@ def test_run_remote_session_ipy_uses_batch_only():
     results, streamed, failed, error = run_remote_session(
         session,
         bridge,
-        60.0,
-        items=[],
-        ipy=True,
-        pytest_args=["--maxfail=1"],
+        RemoteRun(items=[], timeout_per_test=60.0, ipy=True, pytest_args=["--maxfail=1"]),
     )
 
     bridge.run_ipy_tests.assert_called_once()
     call_kwargs = bridge.run_ipy_tests.call_args.kwargs
     assert call_kwargs["on_notification"] is None
     assert call_kwargs["timeout_s"] == 60.0
-    assert call_kwargs["pytest_args"] == ["--maxfail=1"]
+    assert bridge.run_ipy_tests.call_args.args[0].pytest_args == ["--maxfail=1"]
     assert results == {}
-    assert streamed == set()
+    assert not streamed
     assert not failed
     assert error is None
 
 
-def test_pipe_wait_timeout_cpython_adds_prepare_ipy_does_not():
-    assert pipe_wait_timeout_s(
-        60.0, 2, ipy=False, prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S
-    ) == (120.0 + DEFAULT_LAUNCH_TIMEOUT_S)
-    assert (
-        pipe_wait_timeout_s(
-            60.0, 2, ipy=True, prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S
-        )
-        == 120.0
+def test_pipe_wait_timeout_cpython_adds_prepare_ipy_does_not() -> None:
+    assert pipe_wait_timeout_s(60.0, 2, ipy=False, prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S) == (
+        120.0 + DEFAULT_LAUNCH_TIMEOUT_S
     )
+    assert pipe_wait_timeout_s(60.0, 2, ipy=True, prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S) == 120.0
     assert pipe_wait_timeout_s(60.0, 0, ipy=True) == 60.0
 
 
-def test_run_remote_session_cpython_pipe_wait_includes_prepare():
+def test_run_remote_session_cpython_pipe_wait_includes_prepare() -> None:
     session = MagicMock()
-    session.config.rootdir = "/workspace"
+    session.config.rootpath = Path("/workspace")
     item = MagicMock()
     item.nodeid = "tests/test_a.py::test_a"
     session.items = [item]
@@ -204,21 +191,20 @@ def test_run_remote_session_cpython_pipe_wait_includes_prepare():
     run_remote_session(
         session,
         bridge,
-        60.0,
-        items=[item],
-        prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S,
-        pytest_args=["--maxfail=1"],
+        RemoteRun(
+            items=[item],
+            timeout_per_test=60.0,
+            prepare_timeout_s=DEFAULT_LAUNCH_TIMEOUT_S,
+            pytest_args=["--maxfail=1"],
+        ),
     )
 
-    assert (
-        bridge.run_tests.call_args.kwargs["timeout_s"]
-        == 60.0 + DEFAULT_LAUNCH_TIMEOUT_S
-    )
-    assert bridge.run_tests.call_args.kwargs["pytest_args"] == ["--maxfail=1"]
+    assert bridge.run_tests.call_args.kwargs["timeout_s"] == 60.0 + DEFAULT_LAUNCH_TIMEOUT_S
+    assert bridge.run_tests.call_args.args[0].pytest_args == ["--maxfail=1"]
     bridge.run_ipy_tests.assert_not_called()
 
 
-def test_host_pytest_args_forwards_maxfail_not_ipy():
+def test_host_pytest_args_forwards_maxfail_not_ipy() -> None:
     config = MagicMock()
     config.option.maxfail = 2
     assert host_pytest_args(config) == ["--maxfail=2"]

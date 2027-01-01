@@ -9,11 +9,12 @@ Thin hook orchestrator. Delegates to:
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import pytest
 
-from .connection import ensure_bridge
+from .connection import HostRequest, ensure_bridge
 from .constants import (
     DEFAULT_HOST,
     DEFAULT_LAUNCH_TIMEOUT_S,
@@ -31,46 +32,49 @@ from .constants import (
 from .ipy_collect import IpyTestFile, IpyTestItem, is_ipy_test_path
 from .models import CaseResult
 from .reporting import (
+    RemoteRun,
+    Streamed,
     emit_item_reports,
+    emit_unstreamed_reports,
     fan_suite_results,
     host_pytest_args,
     run_remote_session,
-    skip_all,
 )
 from .suite_leasing import SuiteLeaseStore
 from .suite_lock import SuiteMutex, resolve_suite_context
 
 if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
+    from pathlib import Path
+
     from .bridge import HostBridge
-    from .dialog_resolver import StartupDialogResolver
 
-# ---------------------------------------------------------------------------
-# Session state — only this file owns mutable globals
-# ---------------------------------------------------------------------------
 
-_bridge: HostBridge | None = None
-_dialog_resolver: StartupDialogResolver | None = None
-_lease_store: SuiteLeaseStore | None = None
-_suite_mutex = SuiteMutex()
+@dataclass
+class _State:
+    bridge: HostBridge | None = None
+    lease_store: SuiteLeaseStore | None = None
+    suite_mutex: SuiteMutex = field(default_factory=SuiteMutex)
 
-# Stash keys for cross-hook communication
+
+@dataclass
+class _Outcomes:
+    results: dict[str, list[CaseResult]] = field(default_factory=dict)
+    streamed: Streamed = field(default_factory=dict)
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+_state = _State()
+
 _remote_results_key = pytest.StashKey[dict[str, list[CaseResult]]]()
-_streamed_nodeids_key = pytest.StashKey[set[str]]()
-_remote_collection_failed_key = pytest.StashKey[bool]()
-_remote_collection_error_key = pytest.StashKey[str | None]()
+_streamed_key = pytest.StashKey[Streamed]()
+_remote_errors_key = pytest.StashKey[dict[str, str]]()
 
 _SUPPORTED_HOSTS = ", ".join(sorted(HOST_REGISTRY))
 
 
-# ---------------------------------------------------------------------------
-# Hooks — option registration
-# ---------------------------------------------------------------------------
-
-
 def pytest_addoption(parser: pytest.Parser) -> None:
-    grp = parser.getgroup(
-        "host", "Host application testing (Revit, AutoCAD, Civil3D, etc.)"
-    )
+    grp = parser.getgroup("host", "Host application testing (Revit, AutoCAD, Civil3D, etc.)")
     grp.addoption(
         "--host",
         dest=OPT_HOST,
@@ -114,12 +118,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help=f"Seconds to wait for host pipe after launch (default: {DEFAULT_LAUNCH_TIMEOUT_S}).",
     )
 
-    parser.addini(
-        OPT_HOST, "Host application name", type="string", default=DEFAULT_HOST
-    )
-    parser.addini(
-        OPT_VERSION, "Host version (e.g. 2025, 8.0)", type="string", default=None
-    )
+    parser.addini(OPT_HOST, "Host application name", type="string", default=DEFAULT_HOST)
+    parser.addini(OPT_VERSION, "Host version (e.g. 2025, 8.0)", type="string", default=None)
     parser.addini(
         OPT_PER_TEST_TIMEOUT,
         "Per-test execution budget (seconds); tests/run wait is this times collected tests",
@@ -141,11 +141,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     )
 
 
-# ---------------------------------------------------------------------------
-# Hooks — session lifecycle
-# ---------------------------------------------------------------------------
-
-
 def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "revit: mark test to run inside host process")
 
@@ -153,12 +148,11 @@ def pytest_configure(config: pytest.Config) -> None:
     if "P" not in reportchars:
         config.option.reportchars = reportchars + "P"
 
-    global _lease_store
-    _lease_store = SuiteLeaseStore()
+    _state.lease_store = SuiteLeaseStore()
 
 
 @pytest.hookimpl(wrapper=True)
-def pytest_collect_file(file_path, parent):
+def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> Generator[None, object, object]:
     collected = yield
     if not is_ipy_test_path(file_path):
         return collected
@@ -167,118 +161,122 @@ def pytest_collect_file(file_path, parent):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
-    # firstresult=True: any non-None return suppresses pytest's default loop.
     if getattr(session.config.option, "collectonly", False):
         return True
     if os.environ.get("REVITDEVTOOL_PYTEST_DISABLE") == "1":
         return None
 
     host_name = _resolve_host_name(session.config)
-    if not _ensure_bridge(session, host_name):
-        skip_all(session, f"Not connected to {host_name}")
-    elif session.items:
-        _dispatch_remote_run(session)
+    bridge = _ensure_bridge(session, host_name)
+    if session.items:
+        _dispatch_remote_run(session, bridge)
     return True
 
 
 @pytest.hookimpl(tryfirst=True)
-def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None) -> bool:
+def pytest_runtest_protocol(item: pytest.Item) -> bool | None:
     results_by_nodeid = item.session.stash.get(_remote_results_key, None)
     if results_by_nodeid is None:
-        # firstresult: None lets pytest's own protocol run. False would swallow it.
         return None
 
-    streamed = item.session.stash.get(_streamed_nodeids_key, set())
-    if item.nodeid in streamed:
+    results = results_by_nodeid.get(item.nodeid, [])
+    sent = item.session.stash.get(_streamed_key, {}).get(item.nodeid)
+    if sent is not None:
+        emit_unstreamed_reports(item, results, sent)
         return True
 
-    results = results_by_nodeid.get(item.nodeid, [])
+    error = item.session.stash.get(_remote_errors_key, {}).get(item.nodeid)
     emit_item_reports(
         item,
         results,
-        collection_failed=item.session.stash.get(_remote_collection_failed_key, False),
-        collection_error_message=item.session.stash.get(
-            _remote_collection_error_key, None
-        ),
+        collection_failed=error is not None,
+        collection_error_message=error,
     )
     return True
 
 
-def pytest_unconfigure(config: pytest.Config) -> None:
-    global _bridge, _dialog_resolver, _lease_store
-    _suite_mutex.release()
-    if _dialog_resolver is not None:
-        _dialog_resolver.stop()
-        _dialog_resolver = None
-    if _bridge is not None:
-        _bridge.disconnect()
-        _bridge = None
-    _lease_store = None
+def pytest_unconfigure() -> None:
+    _state.suite_mutex.release()
+    if _state.bridge is not None:
+        _state.bridge.disconnect()
+        _state.bridge = None
+    _state.lease_store = None
 
 
-# ---------------------------------------------------------------------------
-# Internal — orchestration
-# ---------------------------------------------------------------------------
-
-
-def _dispatch_remote_run(session: pytest.Session) -> None:
-    assert _bridge is not None
-    per_test_timeout = (
-        _opt_float(session.config, OPT_PER_TEST_TIMEOUT, OPT_PER_TEST_TIMEOUT)
-        or DEFAULT_TEST_TIMEOUT_S
-    )
-
+def _dispatch_remote_run(session: pytest.Session, bridge: HostBridge) -> None:
     ipy_items = [item for item in session.items if isinstance(item, IpyTestItem)]
     py_items = [item for item in session.items if not isinstance(item, IpyTestItem)]
 
-    results_by_nodeid: dict[str, list[CaseResult]] = {}
-    streamed_nodeids: set[str] = set()
-    collection_failed = False
-    collection_error: str | None = None
+    outcomes = _Outcomes()
+    py_error = _run_py_items(session, bridge, py_items, outcomes) if py_items else None
+    if py_error is not None:
+        outcomes.errors.update(dict.fromkeys((item.nodeid for item in ipy_items), py_error))
+    elif ipy_items and not session.shouldfail and not session.shouldstop:
+        _run_ipy_items(session, bridge, ipy_items, outcomes)
 
-    if py_items:
-        prepare_timeout_s = (
-            _opt_float(session.config, OPT_LAUNCH_TIMEOUT, OPT_LAUNCH_TIMEOUT)
-            or DEFAULT_LAUNCH_TIMEOUT_S
-        )
-        py_results, py_streamed, py_failed, py_error = run_remote_session(
-            session,
-            _bridge,
-            per_test_timeout,
-            items=py_items,
-            prepare_timeout_s=prepare_timeout_s,
-            pytest_args=host_pytest_args(session.config),
-        )
-        results_by_nodeid.update(py_results)
-        streamed_nodeids.update(py_streamed)
-        collection_failed = collection_failed or py_failed
-        collection_error = collection_error or py_error
+    _note_unknown_results(session, outcomes)
+    session.stash[_remote_results_key] = outcomes.results
+    session.stash[_streamed_key] = outcomes.streamed
+    session.stash[_remote_errors_key] = outcomes.errors
+    _replay_items(session)
 
-    if (
-        ipy_items
-        and not collection_failed
-        and not session.shouldfail
-        and not session.shouldstop
-    ):
-        ipy_results, ipy_streamed, ipy_failed, ipy_error = run_remote_session(
-            session,
-            _bridge,
-            per_test_timeout,
-            items=ipy_items,
-            ipy=True,
-            pytest_args=host_pytest_args(session.config),
-        )
-        ipy_results = fan_suite_results(ipy_items, ipy_results)
-        results_by_nodeid.update(ipy_results)
-        streamed_nodeids.update(ipy_streamed)
-        collection_failed = collection_failed or ipy_failed
-        collection_error = collection_error or ipy_error
 
-    session.stash[_remote_results_key] = results_by_nodeid
-    session.stash[_streamed_nodeids_key] = streamed_nodeids
-    session.stash[_remote_collection_failed_key] = collection_failed
-    session.stash[_remote_collection_error_key] = collection_error
+def _run_py_items(
+    session: pytest.Session,
+    bridge: HostBridge,
+    items: Sequence[pytest.Item],
+    outcomes: _Outcomes,
+) -> str | None:
+    prepare_timeout_s = _opt_float(session.config, OPT_LAUNCH_TIMEOUT, OPT_LAUNCH_TIMEOUT) or DEFAULT_LAUNCH_TIMEOUT_S
+    run = RemoteRun(
+        items=items,
+        timeout_per_test=_per_test_timeout(session.config),
+        prepare_timeout_s=prepare_timeout_s,
+        pytest_args=host_pytest_args(session.config),
+    )
+    results, streamed, failed, message = run_remote_session(session, bridge, run)
+    outcomes.results.update(results)
+    outcomes.streamed.update(streamed)
+    if not failed:
+        return None
+    error = message or ""
+    outcomes.errors.update(dict.fromkeys((item.nodeid for item in items), error))
+    return error
 
+
+def _run_ipy_items(
+    session: pytest.Session,
+    bridge: HostBridge,
+    items: Sequence[pytest.Item],
+    outcomes: _Outcomes,
+) -> None:
+    run = RemoteRun(
+        items=items,
+        timeout_per_test=_per_test_timeout(session.config),
+        ipy=True,
+        pytest_args=host_pytest_args(session.config),
+    )
+    results, streamed, failed, message = run_remote_session(session, bridge, run)
+    outcomes.results.update(fan_suite_results(items, results))
+    outcomes.streamed.update(streamed)
+    if failed:
+        outcomes.errors.update(dict.fromkeys((item.nodeid for item in items), message or ""))
+
+
+def _note_unknown_results(session: pytest.Session, outcomes: _Outcomes) -> None:
+    unknown = outcomes.results.keys() - {item.nodeid for item in session.items}
+    if not unknown:
+        return
+    note = (
+        f"{PLUGIN_NAME}: No result received from host for this test. "
+        f"The host returned results for other node ids: {', '.join(sorted(unknown)[:5])}"
+    )
+    for item in session.items:
+        if item.nodeid not in outcomes.results:
+            outcomes.errors.setdefault(item.nodeid, note)
+
+
+def _replay_items(session: pytest.Session) -> None:
     for index, item in enumerate(session.items):
         if session.shouldstop or session.shouldfail:
             break
@@ -286,53 +284,49 @@ def _dispatch_remote_run(session: pytest.Session) -> None:
         session.config.hook.pytest_runtest_protocol(item=item, nextitem=nextitem)
 
 
-def _ensure_bridge(session: pytest.Session, host_name: str) -> bool:
-    global _bridge, _dialog_resolver
+def _per_test_timeout(config: pytest.Config) -> float:
+    return _opt_float(config, OPT_PER_TEST_TIMEOUT, OPT_PER_TEST_TIMEOUT) or DEFAULT_TEST_TIMEOUT_S
 
+
+def _ensure_bridge(session: pytest.Session, host_name: str) -> HostBridge:
     config = session.config
-    suite_key, _ = resolve_suite_context(
-        session,
-        host_name,
-        _opt(config, OPT_VERSION, OPT_VERSION),
-    )
+    version = _opt(config, OPT_VERSION, OPT_VERSION)
+    suite_key, _ = resolve_suite_context(session, host_name, version)
 
     explicit_pipe = _opt(config, OPT_PIPE, OPT_PIPE)
-    if not explicit_pipe and not _suite_mutex.acquire(suite_key):
+    if not explicit_pipe and not _state.suite_mutex.acquire(suite_key):
         pytest.exit(
             f"{PLUGIN_NAME}: Suite is already running in another pytest process (suite={suite_key}).",
             returncode=EXIT_CODE_CONFIG_ERROR,
         )
 
     force_launch = _opt_bool(config, OPT_FORCE_LAUNCH, OPT_FORCE_LAUNCH)
-    if force_launch and _bridge is not None:
-        _bridge.disconnect()
-        _bridge = None
+    if force_launch and _state.bridge is not None:
+        _state.bridge.disconnect()
+        _state.bridge = None
 
-    result = ensure_bridge(
-        current_bridge=_bridge,
-        lease_store=_lease_store,
-        launch_timeout_s=_opt_float(config, OPT_LAUNCH_TIMEOUT, OPT_LAUNCH_TIMEOUT)
-        or DEFAULT_LAUNCH_TIMEOUT_S,
+    launch_timeout_s = _opt_float(config, OPT_LAUNCH_TIMEOUT, OPT_LAUNCH_TIMEOUT) or DEFAULT_LAUNCH_TIMEOUT_S
+    request = HostRequest(
         host_name=host_name,
-        version=_opt(config, OPT_VERSION, OPT_VERSION),
+        version=version,
         explicit_pipe=explicit_pipe,
         suite_key=suite_key,
+        launch_timeout_s=launch_timeout_s,
         force_launch=force_launch,
     )
-    if result.dialog_resolver is not None:
-        _dialog_resolver = result.dialog_resolver
+    result = ensure_bridge(request=request, current_bridge=_state.bridge, lease_store=_state.lease_store)
     if result.error is not None and result.bridge is None:
         pytest.exit(
             f"{PLUGIN_NAME}: Could not connect to {host_name}: {result.error}",
             returncode=EXIT_CODE_CONFIG_ERROR,
         )
-    _bridge = result.bridge
-    return result.ok
-
-
-# ---------------------------------------------------------------------------
-# Internal — config helpers
-# ---------------------------------------------------------------------------
+    _state.bridge = result.bridge
+    if result.bridge is None or not result.bridge.connected:
+        pytest.exit(
+            f"{PLUGIN_NAME}: Lost the connection to {host_name} right after connecting.",
+            returncode=EXIT_CODE_CONFIG_ERROR,
+        )
+    return result.bridge
 
 
 def _resolve_host_name(config: pytest.Config) -> str:

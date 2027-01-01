@@ -10,10 +10,14 @@ from __future__ import annotations
 import re
 from collections import OrderedDict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from .constants import IPY_TEST_PREFIX, IPY_TEST_SUFFIX, NODEID_SEP, SUITE_ITEM_NAME
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _CLASS = re.compile(r"^class\s+([A-Za-z_]\w*)\s*\(([^)]*)\)")
 _DEF = re.compile(r"^([ \t]*)def\s+(test[A-Za-z0-9_]*)\s*\(")
@@ -41,7 +45,7 @@ def scan_ipy_tests(path: Path) -> tuple[bool, list[tuple[str, str]]]:
             indent = len(raw) - len(raw.lstrip())
             if "TestCase" in match.group(2):
                 has_case = True
-                current_class = match.group(1)
+                current_class = str(match.group(1))
                 class_indent = indent
             else:
                 current_class = None
@@ -55,7 +59,7 @@ def scan_ipy_tests(path: Path) -> tuple[bool, list[tuple[str, str]]]:
 
 
 class IpyTestFile(pytest.File):
-    def collect(self):
+    def collect(self) -> Iterator[IpyTestItem | IpyTestClass]:
         has_case, tests = scan_ipy_tests(Path(self.path))
         if not has_case:
             raise pytest.Collector.CollectError(
@@ -76,7 +80,7 @@ class IpyTestFile(pytest.File):
 class IpyTestClass(pytest.Collector):
     methods: list[str]
 
-    def collect(self):
+    def collect(self) -> Iterator[IpyTestItem]:
         for method in getattr(self, "methods", []):
             yield IpyTestItem.from_parent(self, name=method)
 
@@ -85,7 +89,7 @@ class IpyTestItem(pytest.Item):
     def runtest(self) -> None:
         pass
 
-    def reportinfo(self):
+    def reportinfo(self) -> tuple[Path, None, str]:
         parent = self.parent.name if self.parent is not None else ""
         label = f"{parent}{NODEID_SEP}{self.name}" if parent else self.name
         return self.path, None, label

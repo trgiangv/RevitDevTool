@@ -7,7 +7,8 @@ import winreg
 from pathlib import Path
 from typing import Final
 
-from ..constants import REVIT
+from revitdevtool_pytest.constants import REVIT
+
 from .version import is_autodesk_version
 from .winreg import open_hklm
 
@@ -37,22 +38,21 @@ def _from_registry(version: str) -> str | None:
             install_dir, _ = winreg.QueryValueEx(key, _REGISTRY_VALUE)
         if not isinstance(install_dir, str):
             return None
-        exe = os.path.join(install_dir, _EXE)
-        return exe if os.path.isfile(exe) else None
+        exe = Path(install_dir) / _EXE
+        return str(exe) if exe.is_file() else None
     except OSError:
         return None
 
 
 def _from_filesystem(version: str) -> str | None:
-    program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
-    autodesk_dir = os.path.join(program_files, "Autodesk")
+    autodesk_dir = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Autodesk"
     folder = _FOLDER.format(version=version)
-    exact = os.path.join(autodesk_dir, folder, _EXE)
-    if os.path.isfile(exact):
-        return exact
-    if not os.path.isdir(autodesk_dir):
+    exact = autodesk_dir / folder / _EXE
+    if exact.is_file():
+        return str(exact)
+    if not autodesk_dir.is_dir():
         return None
-    for entry in sorted(Path(autodesk_dir).glob(f"{folder}*")):
+    for entry in sorted(autodesk_dir.glob(f"{folder}*")):
         exe = entry / _EXE
         if exe.is_file():
             return str(exe)
