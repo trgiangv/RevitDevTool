@@ -48,6 +48,21 @@ public sealed class PackageService(
         }
     }
 
+    private async Task ChangePythonAsync(Package package, Func<IPythonPackageStore, Task> change)
+    {
+        if (PythonStore is not { } store)
+            return;
+
+        try
+        {
+            await change(store).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.ZLogError($"{store.Backend} could not change '{package.PackageId}'. {ex.Message}");
+        }
+    }
+
     public Task RemovePackageAsync(Package package, CancellationToken cancellationToken = default)
     {
         if (package.IsProtected)
@@ -55,7 +70,7 @@ public sealed class PackageService(
 
         return package.Marketplace == Marketplace.NuGet
             ? nugetStore.RemoveAsync(package, cancellationToken)
-            : PythonStore?.RemoveAsync(package, cancellationToken) ?? Task.CompletedTask;
+            : ChangePythonAsync(package, store => store.RemoveAsync(package, cancellationToken));
     }
 
     public async Task RemoveAllAsync(Marketplace marketplace, CancellationToken cancellationToken = default)
@@ -78,13 +93,13 @@ public sealed class PackageService(
     {
         return package.Marketplace == Marketplace.NuGet
             ? nugetStore.UpdateAsync(package, cancellationToken)
-            : PythonStore?.UpdateAsync(package, cancellationToken) ?? Task.CompletedTask;
+            : ChangePythonAsync(package, store => store.UpdateAsync(package, cancellationToken));
     }
 
     public Task RepairAsync(Package package, CancellationToken cancellationToken = default)
     {
         return package.Marketplace == Marketplace.NuGet
             ? nugetStore.RepairAsync(package, cancellationToken)
-            : PythonStore?.RepairAsync(package, cancellationToken) ?? Task.CompletedTask;
+            : ChangePythonAsync(package, store => store.RepairAsync(package, cancellationToken));
     }
 }

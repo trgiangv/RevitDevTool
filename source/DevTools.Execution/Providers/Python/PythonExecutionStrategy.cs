@@ -37,32 +37,7 @@ public sealed class PythonExecutionStrategy(
 
             progress?.Report($"Running {scriptName}...");
             var result = await hostContext
-                .ExecuteAsync(() =>
-                {
-                    PythonExecutor.Execute(
-                        pythonInitializer,
-                        scriptPath,
-                        rootPath,
-                        scope =>
-                        {
-                            scope.Set(PythonInstances.Source, new PyString(scriptContent));
-                            try
-                            {
-                                scope.Exec("""
-                                           compiled_code = compile(__source__, __file__, 'exec')
-                                           exec(compiled_code, globals())
-                                           """);
-                            }
-                            catch (PythonException ex)
-                            {
-                                TelemetryReporter.MarkExternal(ex);
-                                throw;
-                            }
-                            return 0;
-                        });
-                    stopwatch.Stop();
-                    return ExecutionResult.Succeeded("Python script completed successfully.", stopwatch.ElapsedMilliseconds);
-                }, cancellationToken)
+                .ExecuteAsync(() => PythonExecutor.Execute(pythonInitializer, scriptPath, rootPath, scope => Run(scope, scriptContent, stopwatch)), cancellationToken)
                 .ConfigureAwait(false);
 
             progress?.Report(result.Success
@@ -81,6 +56,21 @@ public sealed class PythonExecutionStrategy(
             stopwatch.Stop();
             logger.ZLogError($"Python execution pipeline failed: {ex.Message}{Environment.NewLine}{ex.StackTrace}");
             return ExecutionResult.Failed($"Python execution pipeline failed: {ex.Message}", ex, stopwatch.ElapsedMilliseconds);
+        }
+    }
+
+    private ExecutionResult Run(PyModule scope, string source, Stopwatch stopwatch)
+    {
+        try
+        {
+            PythonExecutor.RunSource(scope, source);
+            return ExecutionResult.Succeeded("Python script completed successfully.", stopwatch.ElapsedMilliseconds);
+        }
+        catch (PythonException ex)
+        {
+            var traceback = ex.Format().Trim();
+            logger.ZLogError($"{traceback}");
+            return ExecutionResult.Failed(traceback, TelemetryReporter.MarkExternal(ex), stopwatch.ElapsedMilliseconds);
         }
     }
 

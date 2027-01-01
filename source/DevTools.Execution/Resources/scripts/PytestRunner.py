@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
 import traceback
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, NamedTuple, TextIO
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     import pytest
 
 _REQUEST_JSON = "__pytest_request_json__"
@@ -27,10 +31,15 @@ _OUTCOME_XPASSED = "xpassed"
 _OUTCOME_ERRORS = "errors"
 
 _FAILURE_OUTCOMES = frozenset({_OUTCOME_FAILED, _OUTCOME_ERROR})
-_SUMMARY_OUTCOMES = frozenset({
-    _OUTCOME_PASSED, _OUTCOME_FAILED, _OUTCOME_SKIPPED,
-    _OUTCOME_XFAILED, _OUTCOME_XPASSED,
-})
+_SUMMARY_OUTCOMES = frozenset(
+    {
+        _OUTCOME_PASSED,
+        _OUTCOME_FAILED,
+        _OUTCOME_SKIPPED,
+        _OUTCOME_XFAILED,
+        _OUTCOME_XPASSED,
+    }
+)
 
 _EMPTY_SUMMARY: dict[str, int] = {
     _OUTCOME_PASSED: 0,
@@ -42,63 +51,28 @@ _EMPTY_SUMMARY: dict[str, int] = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Data containers
-# ---------------------------------------------------------------------------
-
-
-class _CollectError:
-    __slots__ = ("message", "nodeid", "path", "traceback")
-
-    def __init__(self, nodeid: str, path: str, message: str, traceback: str) -> None:
-        self.nodeid = nodeid
-        self.path = path
-        self.message = message
-        self.traceback = traceback
+class _CollectError(NamedTuple):
+    nodeid: str
+    path: str
+    message: str
+    traceback: str
 
     def to_dict(self) -> dict[str, Any]:
-        return {name: getattr(self, name) for name in self.__slots__}
+        return self._asdict()
 
 
-class _CaseResult:
-    __slots__ = (
-        "duration_ms",
-        "message",
-        "nodeid",
-        "outcome",
-        "phase",
-        "stderr",
-        "stdout",
-        "traceback",
-    )
-
-    def __init__(
-        self,
-        nodeid: str,
-        outcome: str,
-        phase: str,
-        duration_ms: float,
-        stdout: str,
-        stderr: str,
-        message: str,
-        traceback: str,
-    ) -> None:
-        self.nodeid = nodeid
-        self.outcome = outcome
-        self.phase = phase
-        self.duration_ms = duration_ms
-        self.stdout = stdout
-        self.stderr = stderr
-        self.message = message
-        self.traceback = traceback
+class _CaseResult(NamedTuple):
+    nodeid: str
+    outcome: str
+    phase: str
+    duration_ms: float
+    stdout: str
+    stderr: str
+    message: str
+    traceback: str
 
     def to_dict(self) -> dict[str, Any]:
-        return {name: getattr(self, name) for name in self.__slots__}
-
-
-# ---------------------------------------------------------------------------
-# Outcome helpers
-# ---------------------------------------------------------------------------
+        return self._asdict()
 
 
 def _extract_outcome(report: pytest.TestReport) -> str:
@@ -130,7 +104,7 @@ def _build_case_result(report: pytest.TestReport) -> _CaseResult:
     return _CaseResult(
         nodeid=report.nodeid,
         outcome=_extract_outcome(report),
-        phase=report.when,
+        phase=report.when or _PHASE_CALL,
         duration_ms=float(report.duration or 0.0) * 1000.0,
         stdout=getattr(report, "capstdout", "") or "",
         stderr=getattr(report, "capstderr", "") or "",
@@ -139,40 +113,41 @@ def _build_case_result(report: pytest.TestReport) -> _CaseResult:
     )
 
 
-# ---------------------------------------------------------------------------
-# pytest plugin
-# ---------------------------------------------------------------------------
+def _log(message: str) -> None:
+    import builtins
+
+    log_func = getattr(builtins, _LOG_FUNC, None)
+    if log_func is not None:
+        log_func(message)
 
 
 def _echo_to_log_viewer(result: _CaseResult) -> None:
     """Replay test result to Revit's Log Viewer via __log_func__."""
-    import builtins
-
-    log_func = getattr(builtins, _LOG_FUNC, None)
-    if log_func is None:
-        return
-
     if result.phase != _PHASE_CALL:
         if result.outcome in _FAILURE_OUTCOMES and result.traceback:
-            log_func(f"[{result.nodeid}] {result.phase} FAILED:\n{result.traceback}")
+            _log(f"[{result.nodeid}] {result.phase} FAILED:\n{result.traceback}")
         return
 
-    log_func(f"[{result.nodeid}] {result.outcome.upper()} ({result.duration_ms:.0f}ms)")
+    _log(f"[{result.nodeid}] {result.outcome.upper()} ({result.duration_ms:.0f}ms)")
     if result.stdout:
-        log_func(result.stdout)
+        _log(result.stdout)
     if result.stderr:
-        log_func(result.stderr)
+        _log(result.stderr)
     if result.traceback and result.outcome in _FAILURE_OUTCOMES:
-        log_func(result.traceback)
+        _log(result.traceback)
 
 
 class _BridgePlugin:
-    def __init__(self, progress_callback: Any | None = None) -> None:
+    def __init__(self, progress_callback: Callable[[str], object] | None = None) -> None:
         self.results: list[_CaseResult] = []
         self.collection_errors: list[_CollectError] = []
         self.summary: dict[str, int] = {
-            _OUTCOME_PASSED: 0, _OUTCOME_FAILED: 0, _OUTCOME_SKIPPED: 0,
-            _OUTCOME_ERRORS: 0, _OUTCOME_XFAILED: 0, _OUTCOME_XPASSED: 0,
+            _OUTCOME_PASSED: 0,
+            _OUTCOME_FAILED: 0,
+            _OUTCOME_SKIPPED: 0,
+            _OUTCOME_ERRORS: 0,
+            _OUTCOME_XFAILED: 0,
+            _OUTCOME_XPASSED: 0,
         }
         self._progress = progress_callback
 
@@ -209,13 +184,8 @@ class _BridgePlugin:
             return
         try:
             self._progress(json.dumps(result.to_dict(), ensure_ascii=False))
-        except Exception:  # noqa: BLE001, S110
-            pass
-
-
-# ---------------------------------------------------------------------------
-# Request / arg parsing
-# ---------------------------------------------------------------------------
+        except Exception as ex:
+            _log(f"[{result.nodeid}] progress was not delivered: {ex}")
 
 
 def _load_request() -> dict[str, Any]:
@@ -234,62 +204,40 @@ def _build_args(request: dict[str, Any]) -> list[str]:
         raise RuntimeError("test_root is required.")
 
     args: list[str] = [
-        "-p", "no:faulthandler",
+        "-p",
+        "no:faulthandler",
         "--disable-plugin-autoload",
         "--capture=sys",
-        "-W", "ignore::pytest.PytestConfigWarning",
+        "-W",
+        "ignore::pytest.PytestConfigWarning",
     ]
-    args.extend(
-        str(arg) for arg in request.get("pytest_args", [])
-        if isinstance(arg, str) and arg
-    )
-    args.extend(
-        str(nid) for nid in request.get("nodeids", [])
-        if isinstance(nid, str) and nid
-    )
+    args.extend(str(arg) for arg in request.get("pytest_args", []) if isinstance(arg, str) and arg)
+    args.extend(str(nid) for nid in request.get("nodeids", []) if isinstance(nid, str) and nid)
     if not request.get("nodeids"):
         args.append(test_root)
     return args
 
 
-# ---------------------------------------------------------------------------
-# Path setup (with cwd restore)
-# ---------------------------------------------------------------------------
-
-
-def _prepare_paths(request: dict[str, Any]) -> tuple[str, str, list[str]]:
+def _prepare_paths(request: dict[str, Any]) -> tuple[str, str]:
     """Configure sys.path for the test run.
 
-    Returns ``(test_root, saved_cwd, inserted_paths)`` so the caller can restore.
+    Returns ``(test_root, saved_cwd)``. The caller restores the whole ``sys.path``.
     """
-    workspace_root = (
-        request.get("workspace_root") or request.get("test_root") or os.getcwd()
-    )
+    workspace_root = request.get("workspace_root") or request.get("test_root") or str(Path.cwd())
     test_root = request.get("test_root") or workspace_root
     workspace_root = os.path.abspath(str(workspace_root))
     test_root = os.path.abspath(str(test_root))
 
-    saved_cwd = os.getcwd()
+    saved_cwd = str(Path.cwd())
     os.chdir(workspace_root)
-    inserted: list[str] = []
     if workspace_root not in sys.path:
         sys.path.insert(0, workspace_root)
-        inserted.append(workspace_root)
     if test_root not in sys.path:
         sys.path.insert(0, test_root)
-        inserted.append(test_root)
-    return test_root, saved_cwd, inserted
+    return test_root, saved_cwd
 
 
-def _restore_paths(inserted: list[str]) -> None:
-    for path in reversed(inserted):
-        try:
-            sys.path.remove(path)
-        except ValueError:
-            pass
-
-
-def _enable_pytest_streams() -> tuple[Any, Any, Any]:
+def _enable_pytest_streams() -> tuple[TextIO, TextIO, Callable[..., object]]:
     """Route ``print()`` through ``sys.stdout`` so pytest ``--capture=sys`` is per-test.
 
     Setup scripts replace ``builtins.print`` with Trace. Leave stdout/stderr as
@@ -302,39 +250,29 @@ def _enable_pytest_streams() -> tuple[Any, Any, Any]:
     saved_stderr = sys.stderr
     saved_print = builtins.print
 
-    def _real_print(*args: Any, sep: str = " ", end: str = "\n", file: Any = None, flush: bool = False) -> None:
-        target = file if file is not None else sys.stdout
-        text = sep.join(str(a) for a in args) + end
-        target.write(text)
-        if flush:
-            target.flush()
-
-    builtins.print = _real_print  # type: ignore[assignment]
+    builtins.print = vars(sys)["__devtool__"]["print"]
     return saved_stdout, saved_stderr, saved_print
 
 
-def _disable_pytest_streams(saved_stdout: Any, saved_stderr: Any, saved_print: Any) -> None:
+def _disable_pytest_streams(saved_stdout: TextIO, saved_stderr: TextIO, saved_print: Callable[..., object]) -> None:
     """Restore Trace-backed streams."""
     import builtins
 
     sys.stdout = saved_stdout
     sys.stderr = saved_stderr
-    builtins.print = saved_print
-
-
-# ---------------------------------------------------------------------------
-# Response builders
-# ---------------------------------------------------------------------------
+    vars(builtins)["print"] = saved_print
 
 
 def _success_response(exit_code: int, plugin: _BridgePlugin, test_root: str) -> str:
-    return json.dumps({
-        "exit_code": int(exit_code),
-        "summary": plugin.summary,
-        "results": [r.to_dict() for r in plugin.results],
-        "collection_errors": [e.to_dict() for e in plugin.collection_errors],
-        "rootdir": test_root,
-    })
+    return json.dumps(
+        {
+            "exit_code": int(exit_code),
+            "summary": plugin.summary,
+            "results": [r.to_dict() for r in plugin.results],
+            "collection_errors": [e.to_dict() for e in plugin.collection_errors],
+            "rootdir": test_root,
+        }
+    )
 
 
 def _stopped_error(exit_code: int, request: dict[str, Any], test_root: str) -> _CollectError:
@@ -347,23 +285,18 @@ def _stopped_error(exit_code: int, request: dict[str, Any], test_root: str) -> _
 
 
 def _error_response(test_root: str, ex: Exception) -> str:
-    return json.dumps({
-        "exit_code": 1,
-        "summary": _EMPTY_SUMMARY,
-        "results": [],
-        "collection_errors": [
-            _CollectError("", test_root, str(ex), traceback.format_exc()).to_dict()
-        ],
-        "rootdir": test_root,
-    })
+    return json.dumps(
+        {
+            "exit_code": 1,
+            "summary": _EMPTY_SUMMARY,
+            "results": [],
+            "collection_errors": [_CollectError("", test_root, str(ex), traceback.format_exc()).to_dict()],
+            "rootdir": test_root,
+        }
+    )
 
 
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
-
-
-def _guard_pluggy_annotations():
+def _guard_pluggy_annotations() -> Callable[..., object] | None:
     """Keep hook annotations as strings while pytest starts.
 
     pluggy 1.6 calls ``inspect.signature``, which on Python 3.14 evaluates
@@ -377,33 +310,28 @@ def _guard_pluggy_annotations():
     import annotationlib
 
     original = inspect.signature
-
-    def signature(obj, *args, **kwargs):
-        kwargs.setdefault("annotation_format", annotationlib.Format.STRING)
-        return original(obj, *args, **kwargs)
-
-    inspect.signature = signature
+    vars(inspect)["signature"] = functools.partial(original, annotation_format=annotationlib.Format.STRING)
     return original
 
 
-def _restore_pluggy_annotations(original) -> None:
+def _restore_pluggy_annotations(original: Callable[..., object] | None) -> None:
     if original is None:
         return
     import inspect
 
-    inspect.signature = original
+    vars(inspect)["signature"] = original
 
 
 def _run() -> str:
     request: dict[str, Any] = {}
     test_root = ""
-    saved_cwd = os.getcwd()
-    inserted_paths: list[str] = []
-    saved_streams: tuple[Any, Any, Any] | None = None
+    saved_cwd = str(Path.cwd())
+    saved_path = list(sys.path)
+    saved_streams: tuple[TextIO, TextIO, Callable[..., object]] | None = None
     saved_signature = None
     try:
         request = _load_request()
-        test_root, saved_cwd, inserted_paths = _prepare_paths(request)
+        test_root, saved_cwd = _prepare_paths(request)
         saved_streams = _enable_pytest_streams()
         saved_signature = _guard_pluggy_annotations()
 
@@ -416,7 +344,7 @@ def _run() -> str:
         if exit_code in (pytest.ExitCode.USAGE_ERROR, pytest.ExitCode.INTERNAL_ERROR) and not plugin.collection_errors:
             plugin.collection_errors.append(_stopped_error(exit_code, request, test_root))
         return _success_response(exit_code, plugin, test_root)
-    except Exception as ex:  # noqa: BLE001
+    except Exception as ex:
         return _error_response(
             test_root or request.get("test_root", ""),
             ex,
@@ -425,7 +353,7 @@ def _run() -> str:
         _restore_pluggy_annotations(saved_signature)
         if saved_streams is not None:
             _disable_pytest_streams(*saved_streams)
-        _restore_paths(inserted_paths)
+        sys.path[:] = saved_path
         os.chdir(saved_cwd)
 
 

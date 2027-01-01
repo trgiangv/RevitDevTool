@@ -49,9 +49,9 @@ internal sealed class PixiPackageStore(ILogger<PixiPackageStore> logger) : IPyth
         if (string.IsNullOrWhiteSpace(packageId) || !IsAvailable())
             return;
 
-        await PixiEnvironmentProvider.RunPixiAsync(
+        await ChangeAsync(
                 PixiEnvironmentProvider.PixiArgs.Add([BuildSpec(packageId, declaredVersion)], pypi),
-                cancellationToken: cancellationToken)
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -62,9 +62,9 @@ internal sealed class PixiPackageStore(ILogger<PixiPackageStore> logger) : IPyth
 
         if (package.IsProtected)
         {
-            await PixiEnvironmentProvider.RunPixiAsync(
+            await ChangeAsync(
                     PixiEnvironmentProvider.PixiArgs.Update(package.PackageId),
-                    cancellationToken: cancellationToken)
+                    cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -77,11 +77,15 @@ internal sealed class PixiPackageStore(ILogger<PixiPackageStore> logger) : IPyth
         if (string.IsNullOrWhiteSpace(packageId) || !IsAvailable())
             return;
 
-        await PixiEnvironmentProvider.RunPixiAsync(
+        await ChangeAsync(
                 PixiEnvironmentProvider.PixiArgs.Remove(packageId, pypi),
-                cancellationToken: cancellationToken)
+                cancellationToken)
             .ConfigureAwait(false);
     }
+
+    private static async Task ChangeAsync(IReadOnlyList<string> args, CancellationToken cancellationToken) =>
+        PyEnvironmentProvider.EnsureSucceeded(
+            await PixiEnvironmentProvider.RunPixiBufferedAsync(args, cancellationToken).ConfigureAwait(false));
 
     private static bool IsPypi(Package package) => package.Marketplace == Marketplace.PyPi;
 

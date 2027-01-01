@@ -51,18 +51,15 @@ public static class IronPythonDebugger
                                                          return full == base or full.startswith(base + sep)
                                                      dead = []
                                                      for name, mod in list(sys.modules.items()):
-                                                         path = getattr(mod, '{PythonInstances.File}', None)
-                                                         if not path:
-                                                             continue
                                                          try:
-                                                             full = os.path.normcase(os.path.abspath(path))
+                                                             path = getattr(mod, '{PythonInstances.File}', None)
+                                                             full = os.path.normcase(os.path.abspath(path)) if path else None
                                                          except Exception:
                                                              continue
-                                                         if any(under(base, full) for base in known):
+                                                         if not full or any(under(base, full) for base in known):
                                                              continue
-                                                         if not os.path.exists(full):
-                                                             continue
-                                                         dead.append(name)
+                                                         if os.path.exists(full):
+                                                             dead.append(name)
                                                      for name in dead:
                                                          sys.modules.pop(name, None)
                                                      """;

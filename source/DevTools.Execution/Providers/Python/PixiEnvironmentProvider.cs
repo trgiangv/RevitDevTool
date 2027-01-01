@@ -249,28 +249,15 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
         if (packages.Count == 0)
             return [];
 
-        var batchExit = await RunPixiAsync(
-                PixiArgs.Add(packages, pypi),
-                line => progress.Report($"  {line}"),
-                line => progress.Report($"  {line}"),
-                cancellationToken)
-            .ConfigureAwait(false);
-
-        if (batchExit == 0)
+        void Report(string line) => progress.Report($"  {line}");
+        if (await RunPixiAsync(PixiArgs.Add(packages, pypi), Report, Report, cancellationToken).ConfigureAwait(false) == 0)
             return [];
 
         var failed = new List<string>();
         foreach (var pkg in packages)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var exit = await RunPixiAsync(
-                    PixiArgs.Add([pkg], pypi),
-                    line => progress.Report($"  {line}"),
-                    line => progress.Report($"  {line}"),
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (exit != 0)
+            if (await RunPixiAsync(PixiArgs.Add([pkg], pypi), Report, Report, cancellationToken).ConfigureAwait(false) != 0)
                 failed.Add(pkg);
         }
 
@@ -298,6 +285,9 @@ public sealed class PixiEnvironmentProvider(ILogger<PixiEnvironmentProvider> log
         IReadOnlyList<string> args,
         CancellationToken cancellationToken = default)
     {
+        using var project = args[0] is "list" or "search"
+            ? null
+            : await FileLock.HoldAsync(Path.Combine(PixiProjectDir, "changes.lock"), cancellationToken).ConfigureAwait(false);
         return await Cli.Wrap(PixiInstaller.PixiExePath)
             .WithArguments(args)
             .WithWorkingDirectory(PixiProjectDir)

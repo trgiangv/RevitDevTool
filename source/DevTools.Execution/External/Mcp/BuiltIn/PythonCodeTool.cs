@@ -14,7 +14,6 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
 {
     private readonly PythonInitializer _initializer;
     private readonly IHostContextExecutor _hostContext;
-    private string? _lastDepError;
 
     public PythonCodeTool(
         PythonInitializer initializer,
@@ -52,16 +51,10 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
         await _initializer.InitializeAsync().ConfigureAwait(false);
 
         if (!_initializer.IsInitialized)
-            return ToolHelpers.ErrorResult("Python runtime not initialized.");
+            return ToolHelpers.ErrorResult(_initializer.NotReadyMessage);
 
-        if (!await ResolveDepsAsync(code, cancellationToken).ConfigureAwait(false))
-        {
-            var detail = _lastDepError is not null
-                ? $"{McpSpecKeys.Result.Dependency} {_lastDepError}"
-                : $"{McpSpecKeys.Result.Dependency} Failed to resolve or install PEP 723 dependencies.";
-            _lastDepError = null;
-            return ToolHelpers.ErrorResult(detail);
-        }
+        if (await InstallDepsAsync(code, cancellationToken).ConfigureAwait(false) is { } failure)
+            return ToolHelpers.ErrorResult($"{McpSpecKeys.Result.Dependency} {failure}");
 
         var result = await _hostContext.ExecuteAsync(() => RunCode(code), cancellationToken).ConfigureAwait(false);
 
@@ -76,27 +69,26 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
         return ToolHelpers.Result(output);
     }
 
-    private async Task<bool> ResolveDepsAsync(string code, CancellationToken ct)
+    private async Task<string?> InstallDepsAsync(string code, CancellationToken ct)
     {
         var provider = _initializer.Provider;
-        if (provider is null) return true;
+        if (provider is null) return null;
 
         try
         {
             var deps = await PythonDepsManager.ResolveDependenciesAsync(
                 provider, code, ct).ConfigureAwait(false);
-            if (deps.Count == 0) return true;
+            if (deps.Count == 0) return null;
 
             await PythonDepsManager.InstallDependenciesAsync(
                 provider, deps, new Progress<string>(_ => { }), ct).ConfigureAwait(false);
 
             PythonDepsManager.RefreshImportCache(_initializer);
-            return true;
+            return null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _lastDepError = ex.Message;
-            return false;
+            return ex.Message;
         }
     }
 
@@ -104,28 +96,24 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
     {
         return PythonExecutor.Execute(_initializer, McpSpecKeys.Tool.ExecutePython, rootFolder: null, scope =>
         {
-            scope.Set(PythonInstances.Source, new PyString(code));
             scope.Exec(StdoutCaptureBegin);
             try
             {
-                scope.Exec("exec(compile(__source__, __file__, 'exec'), globals())");
+                PythonExecutor.RunSource(scope, code);
             }
             catch (PythonException ex)
             {
-                var captured = EndCapture(scope);
-                var error = string.IsNullOrEmpty(captured) ? ex.Message : $"{captured}\n{ex.Message}";
-                return new PythonExecutionOutcome(false, error);
+                return new PythonExecutionOutcome(false, $"{ReadCapture(scope)}\n{ex.Format()}".Trim());
             }
 
-            return new PythonExecutionOutcome(true, EndCapture(scope));
+            return new PythonExecutionOutcome(true, ReadCapture(scope));
         });
     }
 
-    private static string EndCapture(PyModule scope)
+    private static string ReadCapture(PyModule scope)
     {
         try
         {
-            scope.Exec("sys.stdout, sys.stderr = __orig_out__, __orig_err__\nbuiltins.print = __orig_print__");
             return scope.Eval("__buf__.getvalue().strip()").As<string>();
         }
         catch (PythonException ex)
@@ -137,11 +125,8 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
     private const string StdoutCaptureBegin = """
         import sys, io, builtins
         __buf__ = io.StringIO()
-        __orig_out__, __orig_err__ = sys.stdout, sys.stderr
-        __orig_print__ = builtins.print
         sys.stdout = sys.stderr = __buf__
-        builtins.print = lambda *a, **kw: __buf__.write(
-            kw.get('sep', ' ').join(str(x) for x in a) + kw.get('end', '\n'))
+        builtins.print = sys.__devtool__['print']
         """;
 
     private sealed record PythonExecutionOutcome(bool Success, string Output);

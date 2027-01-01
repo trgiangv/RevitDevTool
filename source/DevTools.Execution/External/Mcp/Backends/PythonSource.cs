@@ -17,7 +17,6 @@ namespace DevTools.Execution.External.Mcp.Backends;
 /// </summary>
 public sealed class PythonSource(PythonInitializer initializer) : IMcpSource
 {
-    private readonly Lock _cacheLock = new();
     private PyObject? _clientCacheState;
 
     public ExecutionMode ExecMode => ExecutionMode.Python;
@@ -88,26 +87,18 @@ public sealed class PythonSource(PythonInitializer initializer) : IMcpSource
 
     public void ClearCaches()
     {
-        using (Py.GIL())
+        PythonExecutor.RunAlone(() =>
         {
-            lock (_cacheLock)
-            {
-                if (_clientCacheState is null)
-                    return;
+            if (_clientCacheState is not { } cache)
+                return false;
 
-                try
-                {
-                    RunToolInvokeOnCache(
-                        _clientCacheState,
-                        static scope => scope.Set(PythonInstances.Operation, new PyString(PythonInstances.OperationClearCache)));
-                }
-                finally
-                {
-                    _clientCacheState.Dispose();
-                    _clientCacheState = null;
-                }
-            }
-        }
+            _clientCacheState = null;
+            using (cache)
+                RunToolInvokeOnCache(
+                    cache,
+                    static scope => scope.Set(PythonInstances.Operation, new PyString(PythonInstances.OperationClearCache)));
+            return true;
+        });
     }
 
     private void EnsureToolsetServer(string sourcePath, string root, long mtimeTicks)
@@ -119,29 +110,18 @@ public sealed class PythonSource(PythonInitializer initializer) : IMcpSource
             static scope => scope.Set(PythonInstances.Operation, new PyString(PythonInstances.OperationEnsureServer)));
     }
 
-    private string RunToolInvoke(string sourcePath, string root, long mtimeTicks, Action<PyModule> configureScope)
-    {
-        using (Py.GIL())
-        {
-            PyObject cache;
-            lock (_cacheLock)
+    private string RunToolInvoke(string sourcePath, string root, long mtimeTicks, Action<PyModule> configureScope) =>
+        PythonExecutor.Execute(
+            initializer,
+            sourcePath,
+            root,
+            scope =>
             {
-                cache = GetOrCreateCacheState();
-            }
-
-            return PythonExecutor.Execute(
-                initializer,
-                sourcePath,
-                root,
-                scope =>
-                {
-                    AttachInvokeScope(scope, sourcePath, mtimeTicks, cache);
-                    configureScope(scope);
-                    scope.Exec(PythonEmbedded.ToolInvokeScript);
-                    return scope.Get(PythonInstances.ResultJson).As<string>();
-                });
-        }
-    }
+                AttachInvokeScope(scope, sourcePath, mtimeTicks, _clientCacheState ??= new PyDict());
+                configureScope(scope);
+                scope.Exec(PythonEmbedded.ToolInvokeScript);
+                return scope.Get(PythonInstances.ResultJson).As<string>();
+            });
 
     private static void RunToolInvokeOnCache(PyObject cache, Action<PyModule> configureScope)
     {
@@ -149,15 +129,6 @@ public sealed class PythonSource(PythonInitializer initializer) : IMcpSource
         scope.Set(PythonInstances.McpClientCache, cache);
         configureScope(scope);
         scope.Exec(PythonEmbedded.ToolInvokeScript);
-    }
-
-    private PyObject GetOrCreateCacheState()
-    {
-        if (_clientCacheState is not null)
-            return _clientCacheState;
-
-        _clientCacheState = new PyDict();
-        return _clientCacheState;
     }
 
     private static void AttachInvokeScope(

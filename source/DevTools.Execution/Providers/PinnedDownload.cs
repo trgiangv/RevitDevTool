@@ -6,15 +6,17 @@ using ZLogger;
 
 namespace DevTools.Execution.Providers;
 
-internal sealed class PinnedDownload(string name, string version, string url, string folder)
+/// <param name="file">The installed file. Deleting it, with or without its marker, downloads it again.</param>
+internal sealed class PinnedDownload(string name, string version, string url, string folder, string file)
 {
     public string MarkerPath => Path.Combine(folder, $".{name}-version");
 
-    public bool IsMarked()
+    public bool IsInstalled()
     {
         try
         {
-            return File.Exists(MarkerPath)
+            return File.Exists(file)
+                   && File.Exists(MarkerPath)
                    && string.Equals(File.ReadAllText(MarkerPath).Trim(), version, StringComparison.Ordinal);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -23,10 +25,12 @@ internal sealed class PinnedDownload(string name, string version, string url, st
         }
     }
 
-    public async Task InstallAsync(
-        string entryFile, Action<string> place, ILogger? logger, CancellationToken cancellationToken = default)
+    public async Task InstallAsync(Action<string> place, ILogger? logger, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(folder);
+        using var turn = await FileLock.HoldAsync(MarkerPath + ".lock", cancellationToken).ConfigureAwait(false);
+        if (IsInstalled()) return;
+
         logger?.ZLogInformation($"Downloading {name} {version}...");
         var temp = Path.Combine(Path.GetTempPath(), $"{name}-{version}-{Guid.NewGuid():N}");
         try
@@ -36,6 +40,7 @@ internal sealed class PinnedDownload(string name, string version, string url, st
             await File.WriteAllBytesAsync(zip, bytes, cancellationToken).ConfigureAwait(false);
             ZipFile.ExtractToDirectory(zip, Path.Combine(temp, "content"));
 
+            var entryFile = Path.GetFileName(file);
             place(Directory.GetFiles(temp, entryFile, SearchOption.AllDirectories).FirstOrDefault()
                   ?? throw new FileNotFoundException($"{entryFile} not found in downloaded archive."));
             await File.WriteAllTextAsync(MarkerPath, version, cancellationToken).ConfigureAwait(false);

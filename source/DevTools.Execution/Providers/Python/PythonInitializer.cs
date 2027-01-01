@@ -22,6 +22,7 @@ public sealed class PythonInitializer(
     private static string? _processHostDll;
 
     private readonly SemaphoreSlim _initLock = new(1, 1);
+    private string? _failure;
 
     public void ReserveDebugPort() => endpoints.CPython.Reserve(PythonDebugger.PreferredPort);
 
@@ -30,7 +31,10 @@ public sealed class PythonInitializer(
     public bool HostOwnsInterpreter { get; private set; }
 
     public bool IsInitialized => PythonEngine.IsInitialized
+                                 && GlobalScope is not null
                                  && Provider?.IsEnvironmentReady() == true;
+
+    public string NotReadyMessage => $"Python runtime not initialized. {_failure}".TrimEnd();
 
     public async Task InitializeAsync()
     {
@@ -39,6 +43,7 @@ public sealed class PythonInitializer(
         {
             if (IsInitialized) return;
 
+            _failure = null;
             var hostDll = PythonEngine.IsInitialized
                 ? _processHostDll
                 : _processHostDll = PythonNativeEnvironment.TryGetHostPythonDll(out var d) ? d : null;
@@ -61,6 +66,7 @@ public sealed class PythonInitializer(
         }
         catch (Exception ex)
         {
+            _failure = ex.Message;
             logger.ZLogError($"Fatal init failure: {ex.Message}\n{ex.StackTrace}");
         }
         finally
@@ -79,6 +85,7 @@ public sealed class PythonInitializer(
         {
             using (Py.GIL())
             {
+                GlobalScope?.Exec(PythonEmbedded.StopScript);
                 GlobalScope?.Dispose();
                 GlobalScope = null;
             }
@@ -108,10 +115,23 @@ public sealed class PythonInitializer(
         }
         catch (Exception ex)
         {
-            logger.ZLogWarning($"{primary.Backend} unavailable ({ex.GetType().Name}: {ex.Message}). Falling back to pip");
-            await pipProvider.SetupEnvironmentAsync().ConfigureAwait(false);
+            await SetupPipAsync(primary.Backend, ex).ConfigureAwait(false);
             return pipProvider;
         }
+    }
+
+    private async Task SetupPipAsync(PythonBackend failed, Exception reason)
+    {
+        try
+        {
+            await pipProvider.SetupEnvironmentAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException($"{failed} failed: {reason.Message} Pip failed: {ex.Message}", ex);
+        }
+
+        logger.ZLogWarning($"{failed} unavailable ({reason.GetType().Name}: {reason.Message}). Python runs on pip at {pipProvider.PythonHome}");
     }
 
     private void InitializeEngine(string? hostPythonDll, PyEnvironmentProvider? provider)
@@ -163,7 +183,7 @@ public sealed class PythonInitializer(
 
     private void SetupGlobalScope()
     {
-        GlobalScope ??= Py.CreateScope("__main__");
+        var scope = GlobalScope ?? Py.CreateScope("__main__");
 
         Action<object> logFunction = obj =>
         {
@@ -174,9 +194,11 @@ public sealed class PythonInitializer(
         };
 
         dynamic builtins = Py.Import("builtins");
-        bridge.SetupBuiltins(builtins, GlobalScope);
+        bridge.SetupBuiltins(builtins, scope);
         builtins.__log_func__ = logFunction.ToPython();
 
-        GlobalScope.Exec(PythonEmbedded.SetupScript);
+        scope.Exec(PythonEmbedded.OutputScript);
+        GlobalScope = scope;
+        scope.Exec(PythonEmbedded.SetupScript);
     }
 }

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import tomllib
 from packaging.requirements import InvalidRequirement, Requirement
-from packaging.specifiers import SpecifierSet
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
 
@@ -41,6 +41,7 @@ _BLOCK_RE = re.compile(
     re.MULTILINE,
 )
 _STRIP_COMMENT_RE = re.compile(r"^#\s?", re.MULTILINE)
+_ARGUMENT_COUNT = 2
 
 
 def _parse_script(script_path: Path) -> tuple[str, list[Requirement]]:
@@ -48,9 +49,7 @@ def _parse_script(script_path: Path) -> tuple[str, list[Requirement]]:
     try:
         source = script_path.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as e:
-        raise RuntimeError(
-            f"{script_path} must be UTF-8 encoded (PEP 723 requirement)"
-        ) from e
+        raise RuntimeError(f"{script_path} must be UTF-8 encoded (PEP 723 requirement)") from e
     m = _BLOCK_RE.search(source)
     if not m:
         return "", []
@@ -61,15 +60,15 @@ def _parse_script(script_path: Path) -> tuple[str, list[Requirement]]:
     reqs: list[Requirement] = []
     for raw in metadata.get("dependencies", []):
         try:
-            reqs.append(Requirement(raw.strip()))
+            req = Requirement(raw.strip())
         except InvalidRequirement as e:
-            print(
-                json.dumps({"error": f"Invalid dependency '{raw}': {e}"}),
-                file=sys.stderr,
-            )
+            sys.stderr.write(json.dumps({"error": f"Invalid dependency '{raw}': {e}"}) + "\n")
             sys.exit(1)
+        if req.marker is None or req.marker.evaluate():
+            req.marker = None
+            reqs.append(req)
 
-    return metadata.get("requires-python", ""), reqs
+    return str(metadata.get("requires-python", "")), reqs
 
 
 def _parse_specifier(val: object) -> SpecifierSet:
@@ -90,7 +89,7 @@ def _parse_specifier(val: object) -> SpecifierSet:
 
     try:
         return SpecifierSet(spec_str)
-    except Exception:  # noqa: BLE001
+    except InvalidSpecifier:
         return SpecifierSet()
 
 
@@ -167,6 +166,7 @@ def _needs_install(req: Requirement, managed: dict[str, SpecifierSet]) -> bool:
     2. Name present, script has no specifier  → skip (already managed).
     3. Name present, script has specifier:
        - Managed set has no constraint ("*") → trust existing, skip.
+       - Managed set pins the installed version → check that version.
        - Otherwise check whether the version the script requires
          is also permitted by the managed constraint.
          If not → reinstall to satisfy the script's constraint.
@@ -183,6 +183,10 @@ def _needs_install(req: Requirement, managed: dict[str, SpecifierSet]) -> bool:
     if not managed_spec:
         return False
 
+    pinned = [s.version for s in managed_spec if s.operator == "==" and not s.version.endswith(".*")]
+    if pinned:
+        return not req.specifier.contains(pinned[0], prereleases=True)
+
     probe = _probe_version(req.specifier)
     if probe is None:
         return False
@@ -190,7 +194,7 @@ def _needs_install(req: Requirement, managed: dict[str, SpecifierSet]) -> bool:
     return probe not in managed_spec
 
 
-def _probe_version(specifier: SpecifierSet) -> Version:
+def _probe_version(specifier: SpecifierSet) -> Version | None:
     """Extract a representative Version to test from a SpecifierSet."""
     for spec in specifier:
         try:
@@ -200,22 +204,26 @@ def _probe_version(specifier: SpecifierSet) -> Version:
     return None
 
 
+def _reply(requires_python: str, to_install: list[str]) -> None:
+    sys.stdout.write(json.dumps({"requires_python": requires_python, "to_install": to_install}) + "\n")
+
+
 def main(script_path: Path, stdin_content: str) -> None:
     requires_python, reqs = _parse_script(script_path)
 
     if not reqs:
-        print(json.dumps({"requires_python": requires_python, "to_install": []}))
+        _reply(requires_python, [])
         return
 
     managed = _managed_packages(stdin_content)
 
     to_install = [str(req) for req in reqs if _needs_install(req, managed)]
 
-    print(json.dumps({"requires_python": requires_python, "to_install": to_install}))
+    _reply(requires_python, to_install)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    if len(sys.argv) < _ARGUMENT_COUNT:
         sys.exit("Usage: python Parser.py <script.py>  (installed state on stdin)")
 
     path = Path(sys.argv[1])
@@ -226,6 +234,6 @@ if __name__ == "__main__":
 
     try:
         main(path, stdin_content)
-    except Exception as e:  # noqa: BLE001
-        print(json.dumps({"error": str(e)}), file=sys.stderr)
+    except Exception as e:
+        sys.stderr.write(json.dumps({"error": str(e)}) + "\n")
         sys.exit(1)

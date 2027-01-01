@@ -1,4 +1,4 @@
-# coding: utf-8  # noqa: UP009
+# coding: utf-8
 """IpyDebugger: IronPython 2.7 / 3.4 pydevd listen + debugpy DAP handshake.
 
 Host execs this file to define ``IpyDebugger``, then ``prepare()`` (import
@@ -55,7 +55,7 @@ class IpyDebugger:
 
         PydevdCustomization.DEFAULT_PROTOCOL = HTTP_JSON_PROTOCOL
 
-        import pydevd  # noqa: F401
+        __import__("pydevd")
 
         orig_abspath = os.path.abspath
 
@@ -95,7 +95,7 @@ class IpyDebugger:
         def on_initialize_request(processor, py_db, request):
             try:
                 adapter_id = request.arguments.adapterID or ""
-            except:  # noqa
+            except BaseException:
                 adapter_id = ""
             processor._debugpy_direct_client = adapter_id == "debugpy"
             return orig_initialize(processor, py_db, request)
@@ -103,20 +103,14 @@ class IpyDebugger:
         def handle_launch_or_attach_request(processor, py_db, request, start_reason):
             cmd = orig_handle(processor, py_db, request, start_reason)
             if getattr(processor, "_debugpy_direct_client", False):
-                py_db.writer.add_command(
-                    NetCommand(CMD_RETURN, 0, InitializedEvent(), is_json=True)
-                )
+                py_db.writer.add_command(NetCommand(CMD_RETURN, 0, InitializedEvent(), is_json=True))
             return cmd
 
         def process_net_command_json(processor, py_db, json_contents, send_response=True):
-            raw = (
-                json_contents.decode("utf-8")
-                if isinstance(json_contents, bytes)
-                else json_contents
-            )
+            raw = json_contents.decode("utf-8") if isinstance(json_contents, bytes) else json_contents
             loaded = json.loads(raw)
             command = loaded.get("command", "")
-            method_name = "on_{}_request".format(command.lower())  # noqa: UP032
+            method_name = "on_{}_request".format(command.lower())
             if command and getattr(processor, method_name, None) is None:
                 py_db.writer.add_command(
                     NetCommand(
@@ -127,7 +121,7 @@ class IpyDebugger:
                             "request_seq": loaded.get("seq", 0),
                             "success": False,
                             "command": command,
-                            "message": "Unhandled DAP command in pydevd 2.8: {}".format(command),  # noqa: UP032
+                            "message": "Unhandled DAP command in pydevd 2.8: {}".format(command),
                         },
                         is_json=True,
                     )
@@ -137,9 +131,7 @@ class IpyDebugger:
             return orig_process(processor, py_db, json_contents, send_response)
 
         PyDevJsonCommandProcessor.on_initialize_request = on_initialize_request
-        PyDevJsonCommandProcessor._handle_launch_or_attach_request = (
-            handle_launch_or_attach_request
-        )
+        PyDevJsonCommandProcessor._handle_launch_or_attach_request = handle_launch_or_attach_request
         PyDevJsonCommandProcessor.process_net_command_json = process_net_command_json
 
     def _install_quiet_variable_resolver(self):
@@ -151,8 +143,8 @@ class IpyDebugger:
             try:
                 exc = sys.exc_info()[1]
                 if exc is not None:
-                    file.write("<{}>".format(exc))  # noqa: UP032
-            except:  # noqa
+                    file.write("<{}>".format(exc))
+            except BaseException:
                 pass
 
         pydevd_resolver.traceback.print_exc = _short_print_exc
@@ -173,8 +165,8 @@ class IpyDebugger:
             sys.stderr = _NullWriter()
             try:
                 return orig_resolve(resolver, var, attribute)
-            except Exception as e:  # noqa: BLE001
-                return "<{}>".format(e)  # noqa: UP032
+            except Exception as e:
+                return "<{}>".format(e)
             finally:
                 sys.stderr = saved_err
 

@@ -23,7 +23,7 @@ public sealed class PytestDependencyService(PythonInitializer pythonInitializer)
         await pythonInitializer.InitializeAsync().ConfigureAwait(false);
 
         if (!pythonInitializer.IsInitialized || pythonInitializer.Provider is null)
-            throw new InvalidOperationException("Python runtime is not initialized.");
+            throw new InvalidOperationException(pythonInitializer.NotReadyMessage);
     }
 
     private async Task ResolveDependenciesAsync(string path, CancellationToken cancellationToken)

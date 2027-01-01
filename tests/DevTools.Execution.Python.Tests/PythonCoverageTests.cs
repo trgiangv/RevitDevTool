@@ -23,7 +23,7 @@ public sealed class PythonCoverageTests
         PythonEmbedded.Configure(HostApp.AutoCad);
         PythonEmbedded.EnsureExtracted();
 
-        Assert.AreEqual("SetupAcad.py", PythonEmbedded.SetupScriptFileName);
+        Assert.Contains("acdbmgd", PythonEmbedded.SetupScript);
         Assert.IsFalse(string.IsNullOrWhiteSpace(PythonEmbedded.SetupScript));
         Assert.IsFalse(string.IsNullOrWhiteSpace(PythonEmbedded.ParserScriptPath));
     }
@@ -34,7 +34,7 @@ public sealed class PythonCoverageTests
         PythonEmbedded.Configure(HostApp.Revit);
         PythonEmbedded.EnsureExtracted();
 
-        Assert.AreEqual("SetupRevit.py", PythonEmbedded.SetupScriptFileName);
+        Assert.Contains("RevitAPI", PythonEmbedded.SetupScript);
         Assert.IsFalse(string.IsNullOrWhiteSpace(PythonEmbedded.ToolParserScript));
         Assert.IsFalse(string.IsNullOrWhiteSpace(PythonEmbedded.PytestRunnerScript));
         var debugger = PythonEmbedded.IpyDebuggerScript;

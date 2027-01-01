@@ -7,6 +7,8 @@ namespace DevTools.Execution.External.Testing;
 
 public sealed class IpyTestExecutionService(IScriptExecutionStrategyFactory strategyFactory)
 {
+    private readonly SemaphoreSlim _driverTurn = new(1, 1);
+
     private static string RequestFileName(int processId) => $"request_{processId}.json";
     private static string ResultFileName(int processId) => $"result_{processId}.json";
 
@@ -192,12 +194,21 @@ public sealed class IpyTestExecutionService(IScriptExecutionStrategyFactory stra
 
         var requestBody = JsonSerializer.Serialize(new IpyDriverFileRequest(
             testPath, workspaceRoot, prefix, nodeIds, ioPaths.ResultPath, maxfail));
-        using var temp = new TempFileCollection([ioPaths.RequestPath, ioPaths.ResultPath]);
-        await File.WriteAllTextAsync(ioPaths.RequestPath, requestBody, cancellationToken);
+        await _driverTurn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using var temp = new TempFileCollection([ioPaths.RequestPath, ioPaths.ResultPath]);
+            File.Delete(ioPaths.ResultPath);
+            await File.WriteAllTextAsync(ioPaths.RequestPath, requestBody, cancellationToken).ConfigureAwait(false);
 
-        var strategy = strategyFactory.Create(ExecutionMode.IronPython, driverPath, workspaceRoot);
-        var exec = await strategy.ExecuteAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-        return ReadPayload(ioPaths.ResultPath, testPath, prefix, exec);
+            var strategy = strategyFactory.Create(ExecutionMode.IronPython, driverPath, workspaceRoot);
+            var exec = await strategy.ExecuteAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+            return ReadPayload(ioPaths.ResultPath, testPath, prefix, exec);
+        }
+        finally
+        {
+            _driverTurn.Release();
+        }
     }
 
     private static DriverPayload ReadPayload(
@@ -206,40 +217,28 @@ public sealed class IpyTestExecutionService(IScriptExecutionStrategyFactory stra
         string prefix,
         Models.ExecutionResult exec)
     {
+        DriverPayload Failure(string message, string details) =>
+            new("", [], [new PytestCollectionError(prefix, testPath, message, details)]);
+
         if (!File.Exists(resultPath))
         {
             var message = exec.Success
                 ? "IronPython test driver produced no result file."
                 : exec.Message;
-            return new DriverPayload(
-                "",
-                [],
-                [new PytestCollectionError(prefix, testPath, message, exec.Exception?.ToString() ?? string.Empty)]);
+            return Failure(message, exec.Exception?.ToString() ?? string.Empty);
         }
 
         try
         {
             var json = File.ReadAllText(resultPath);
             var payload = JsonSerializer.Deserialize<DriverPayloadDto>(json, JsonOptions);
-            if (payload is null)
-            {
-                return new DriverPayload(
-                    "",
-                    [],
-                    [new PytestCollectionError(prefix, testPath, "Invalid IronPython test JSON.", json)]);
-            }
-
-            return new DriverPayload(
-                payload.Engine ?? "",
-                payload.Results ?? [],
-                payload.CollectionErrors ?? []);
+            return payload is null
+                ? Failure("Invalid IronPython test JSON.", json)
+                : new DriverPayload(payload.Engine ?? "", payload.Results ?? [], payload.CollectionErrors ?? []);
         }
         catch (Exception ex)
         {
-            return new DriverPayload(
-                "",
-                [],
-                [new PytestCollectionError(prefix, testPath, "Failed to read IronPython test JSON.", ex.ToString())]);
+            return Failure("Failed to read IronPython test JSON.", ex.ToString());
         }
     }
 

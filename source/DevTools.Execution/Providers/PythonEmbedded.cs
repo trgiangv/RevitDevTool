@@ -34,16 +34,16 @@ public static class PythonEmbedded
     private static string IpyDebuggerSourcePath => $"{ExecutionScriptsPrefix}.IpyDebugger.py";
     private static string IpyTestDriverSourcePath => $"{ExecutionScriptsPrefix}.IpyTestDriver.py";
 
+    private static string OutputSourcePath => $"{ExecutionScriptsPrefix}.Output.py";
+
     private static string SetupSourcePath => _host switch
     {
         HostApp.Revit => $"{ExecutionScriptsPrefix}.SetupRevit.py",
         _ => $"{ExecutionScriptsPrefix}.SetupAcad.py",
     };
 
-    /// <summary>Short filename for stack traces (e.g. <c>SetupRevit.py</c>), matching <see cref="SetupSourcePath"/>.</summary>
-    public static string SetupScriptFileName => GetFileName(SetupSourcePath);
-
     private static string ResetSourcePath => $"{ExecutionScriptsPrefix}.Reset.py";
+    private static string StopSourcePath => $"{ExecutionScriptsPrefix}.Stop.py";
     private static string PixiTomlSourcePath => $"{ExecutionScriptsPrefix}.pixi.toml";
 
     public static string ParserScriptPath => TryGetCached(ParserSourcePath, ScriptPathCache);
@@ -52,8 +52,10 @@ public static class PythonEmbedded
     public static string IpyDebuggerScript => TryGetCached(IpyDebuggerSourcePath, ScriptCache);
     public static string ToolInvokeScript => TryGetCached(ToolInvokeSourcePath, ScriptCache);
     public static string PytestRunnerScript => TryGetCached(PytestRunnerSourcePath, ScriptCache);
+    public static string OutputScript => TryGetCached(OutputSourcePath, ScriptCache);
     public static string SetupScript => TryGetCached(SetupSourcePath, ScriptCache);
     public static string ResetScript => TryGetCached(ResetSourcePath, ScriptCache);
+    public static string StopScript => TryGetCached(StopSourcePath, ScriptCache);
     public static string ToolParserScript => TryGetCached(ToolParserSourcePath, ScriptCache);
 
     private static string[] CachePaths =>
@@ -62,8 +64,10 @@ public static class PythonEmbedded
         ToolInvokeSourcePath,
         PytestRunnerSourcePath,
         IpyDebuggerSourcePath,
+        OutputSourcePath,
         SetupSourcePath,
-        ResetSourcePath
+        ResetSourcePath,
+        StopSourcePath
     ];
 
     private static string[] CopyPaths =>
@@ -175,8 +179,10 @@ public static class PythonEmbedded
             }
 
             using var stream = OpenResourceStreamByPath(resourcePath);
-            using var fileStream = new FileStream(targetPath, FileMode.Create, FileAccess.Write);
-            stream.CopyTo(fileStream);
+            using var content = new MemoryStream();
+            stream.CopyTo(content);
+            if (!File.Exists(targetPath) || !File.ReadAllBytes(targetPath).SequenceEqual(content.ToArray()))
+                File.WriteAllBytes(targetPath, content.ToArray());
 
             ScriptPathCache[resourcePath] = targetPath;
         }

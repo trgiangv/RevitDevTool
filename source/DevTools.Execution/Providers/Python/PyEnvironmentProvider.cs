@@ -196,6 +196,15 @@ public abstract class PyEnvironmentProvider
         return names;
     }
 
+    internal static void EnsureSucceeded(BufferedCommandResult result)
+    {
+        if (result.ExitCode == 0)
+            return;
+
+        var output = string.IsNullOrWhiteSpace(result.StandardError) ? result.StandardOutput : result.StandardError;
+        throw new InvalidOperationException($"Exit code {result.ExitCode}. {output.Trim()}");
+    }
+
     protected static void ReplayLines(string text, Action<string>? onLine)
     {
         if (onLine is null || string.IsNullOrEmpty(text))

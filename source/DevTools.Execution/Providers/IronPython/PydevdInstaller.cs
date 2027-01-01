@@ -21,11 +21,11 @@ public static class PydevdInstaller
 
     public static string PydevdPyPath => Path.Combine(ExtractRoot, "pydevd.py");
 
-    private static PinnedDownload Download => new("pydevd", Version, DownloadUrl, GetPydevdRoot());
+    private static PinnedDownload Download => new("pydevd", Version, DownloadUrl, GetPydevdRoot(), PydevdPyPath);
 
     internal static string VersionMarkerPath => Download.MarkerPath;
 
-    public static bool IsInstalled() => File.Exists(PydevdPyPath) && Download.IsMarked();
+    public static bool IsInstalled() => Download.IsInstalled();
 
     public static async Task EnsureInstalledAsync(ILogger? logger = null, CancellationToken cancellationToken = default)
     {
@@ -33,7 +33,7 @@ public static class PydevdInstaller
         try
         {
             if (!IsInstalled())
-                await Download.InstallAsync("pydevd.py", Place, logger, cancellationToken).ConfigureAwait(false);
+                await Download.InstallAsync(Place, logger, cancellationToken).ConfigureAwait(false);
         }
         finally
         {

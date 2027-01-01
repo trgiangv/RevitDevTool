@@ -44,6 +44,11 @@ public sealed class IpyTestRequestHandler(
             result = await executionService.RunAsync(request!, ct).ConfigureAwait(false);
             operation.Complete();
         }
+        catch (OperationCanceledException)
+        {
+            operation.Fail();
+            result = IpyTestExecutionService.Error("run", "IronPython test run was cancelled.");
+        }
         catch (Exception ex)
         {
             operation.Fail(ex);

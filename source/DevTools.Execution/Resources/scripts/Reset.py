@@ -1,37 +1,47 @@
+from __future__ import annotations
+
+import importlib
 import os
 import sys
-import importlib
+from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
-root = os.path.abspath(__root__) if __root__ else ""
-script_file = os.path.abspath(__file__) if __file__ else ""
-script_dir = os.path.dirname(script_file)
-targets = [p for p in (root, script_dir) if p]
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from types import ModuleType
 
-if targets:
-    normalized_targets = [os.path.normcase(p) for p in targets]
-    to_remove = set()
+root = cast("str | None", globals()["__root__"])
+state = cast("dict[str, str | None]", vars(sys)["__devtool__"])
+folders = {root, str(Path(os.path.abspath(__file__)).parent), state.get("root")}
+targets = tuple(os.path.normcase(os.path.abspath(f)).rstrip(os.sep) + os.sep for f in folders if f)
 
-    for name, mod in sys.modules.items():
-        path = getattr(mod, "__file__", None)
-        if not path:
-            continue
 
-        try:
-            mod_path = os.path.normcase(os.path.abspath(path))
-        except Exception:
-            continue
+def _locations(module: ModuleType) -> list[str]:
+    file = getattr(module, "__file__", None)
+    if isinstance(file, str):
+        return [file]
+    try:
+        paths = cast("Iterable[object]", getattr(module, "__path__", []))
+        return [p for p in paths if isinstance(p, str)]
+    except (AttributeError, KeyError, TypeError):
+        return []
 
-        if not os.path.isfile(mod_path):
-            continue
 
-        for target in normalized_targets:
-            try:
-                if os.path.commonpath([mod_path, target]) == target:
-                    to_remove.add(name)
-                    break
-            except Exception:
-                continue
-    for name in to_remove:
+for name, module in list(sys.modules.items()):
+    if any(
+        Path(p).is_absolute() and os.path.normcase(os.path.abspath(p)).startswith(targets) for p in _locations(module)
+    ):
         sys.modules.pop(name, None)
+
+added = state.pop("added_path", None)
+if added in sys.path:
+    sys.path.remove(added)
+
+entries: list[object] = list(sys.path)
+known = {os.path.normcase(os.path.abspath(p)) for p in entries if isinstance(p, str) and p}
+if root and os.path.normcase(os.path.abspath(root)) not in known:
+    sys.path.append(root)
+    state["added_path"] = root
+state["root"] = root
 
 importlib.invalidate_caches()

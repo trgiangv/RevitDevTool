@@ -72,11 +72,11 @@ public static class PythonDepsManager
         var stderr = new StringBuilder();
 
         var cmd = await Cli.Wrap(provider.PythonExe)
-            .WithArguments([PythonEmbedded.ParserScriptPath, scriptPath])
+            .WithArguments(["-I", "-X", "utf8", PythonEmbedded.ParserScriptPath, scriptPath])
             .WithWorkingDirectory(provider.PythonHome)
-            .WithStandardInputPipe(PipeSource.FromString(stdinContent))
-            .WithStandardOutputPipe(PipeTarget.ToStringBuilder(stdout))
-            .WithStandardErrorPipe(PipeTarget.ToStringBuilder(stderr))
+            .WithStandardInputPipe(PipeSource.FromString(stdinContent, Encoding.UTF8))
+            .WithStandardOutputPipe(PipeTarget.ToStringBuilder(stdout, Encoding.UTF8))
+            .WithStandardErrorPipe(PipeTarget.ToStringBuilder(stderr, Encoding.UTF8))
             .WithValidation(CommandResultValidation.None)
             .ExecuteAsync(cancellationToken)
             .ConfigureAwait(false);

@@ -89,8 +89,26 @@ Revit (and some Autodesk hosts) ship empty `libssl-3-x64.dll` / `libcrypto-3-x64
 
 `PyEnvironmentProvider.VerifyRunnableAsync` runs `{ManagerExePath} --version`. Pixi and uv set `ManagerExePath` to their AppData exe; pip has none. Installers only download. Failure of the chosen manager opens the pip step (sidecar if host-attached, owned interpreter otherwise).
 
-## Providers
+### One run at a time
 
+`sys.modules`, `sys.path`, `sys.stdout` and the current folder belong to the whole process, and CPython switches
+threads in the middle of a script. `PythonExecutor` therefore runs one call at a time. It takes its run lock **before**
+the GIL; code that holds the GIL must not call it from another thread. Around each call:
+
+- `Reset.py` drops the modules under the folder of this run and of the run before it, also packages without
+  `__init__.py`, and puts the script folder on `sys.path`. Two folders may each have a `utils.py`.
+- `Output.py` (`enter` / `exit`, shared with IronPython) restores the streams, `print` and the current folder.
+- `sys.exit()` and `sys.exit(0)` end a script with success. Any other code is a failure.
+
+`print(..., file=f)` writes to `f`. Everything else that is printed goes to the log.
+
+When the host closes, `Stop.py` gives threads that scripts left running two seconds to finish. CPython would otherwise wait for a
+non-daemon thread without a limit, and AutoCAD stayed in memory with no window.
+
+A change of the pixi project (`add`, `remove`, `install`, `update`) holds `pixi-env/changes.lock`. Only one host at a time downloads pixi or uv. pixi itself does not
+guard `pixi.toml`: of three parallel `pixi add`, all report success and some packages are lost.
+
+## Providers
 | Backend | When | Role | Prefix |
 |---------|------|------|--------|
 | uv | Host owns interpreter | PyPI sidecar keyed to host major.minor (`python313.dll` → `3.13` / `cp313`). Never mapped as in-process `PythonDLL` when attached. Layout: `uv-env\{major.minor}` venv, `uv-env\uv-python`, `uv-env\uv-cache`. | `%APPDATA%\RevitDevTool\uv-env\{major.minor}` |

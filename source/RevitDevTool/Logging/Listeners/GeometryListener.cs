@@ -52,12 +52,8 @@ public sealed class GeometryListener : TraceListener
     {
         try
         {
-            using (Py.GIL())
-            {
-                if (!pyObject.IsIterable() && pyObject is PyString) return false;
-                var objects = pyObject.AsObjectCollection();
-                return objects.Count != 0 && ProcessMixedCollection(objects);
-            }
+            var objects = pyObject.AsObjectCollection();
+            return objects.Count != 0 && ProcessMixedCollection(objects);
         }
         catch
         {

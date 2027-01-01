@@ -16,7 +16,7 @@ public sealed class IronPythonPytestRunningTests
     }
 
     [TestMethod]
-    public void SetupRevit_SkipsPrintHijackWhenPytestRunning()
+    public void Output_SkipsPrintHijackWhenPytestRunning()
     {
         var setupPath = Path.Combine(
             FindRepositoryRoot(),
@@ -24,17 +24,17 @@ public sealed class IronPythonPytestRunningTests
             "DevTools.Execution",
             "Resources",
             "scripts",
-            "SetupRevit.py");
-        Assert.IsTrue(File.Exists(setupPath), $"SetupRevit.py not found at '{setupPath}'.");
+            "Output.py");
+        Assert.IsTrue(File.Exists(setupPath), $"Output.py not found at '{setupPath}'.");
         var setup = File.ReadAllText(setupPath);
 
         var engineWithFlag = CreateEngine(pytestRunning: true);
-        engineWithFlag.CreateScriptSourceFromString(setup, "SetupRevit.py").Execute(engineWithFlag.CreateScope());
+        engineWithFlag.CreateScriptSourceFromString(setup, "Output.py").Execute(engineWithFlag.CreateScope());
         dynamic builtinsWithFlag = engineWithFlag.GetBuiltinModule();
         Assert.AreNotEqual("custom_print", builtinsWithFlag.print.__name__);
 
         var engineWithoutFlag = CreateEngine(pytestRunning: false);
-        engineWithoutFlag.CreateScriptSourceFromString(setup, "SetupRevit.py").Execute(engineWithoutFlag.CreateScope());
+        engineWithoutFlag.CreateScriptSourceFromString(setup, "Output.py").Execute(engineWithoutFlag.CreateScope());
         dynamic builtinsWithoutFlag = engineWithoutFlag.GetBuiltinModule();
         Assert.AreEqual("custom_print", builtinsWithoutFlag.print.__name__);
     }
@@ -42,6 +42,7 @@ public sealed class IronPythonPytestRunningTests
     private static ScriptEngine CreateEngine(bool pytestRunning)
     {
         var engine = Ipy.CreateEngine();
+        IronPythonInitializer.AddStdLib(engine);
         engine.GetBuiltinModule().SetVariable("__log_func__", new Action<object>(_ => { }));
         if (pytestRunning)
         {

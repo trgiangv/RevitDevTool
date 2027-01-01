@@ -27,6 +27,14 @@ flowchart LR
 
 **Watch**: File watcher monitors roots → triggers reload on changes → `TreeStateManager` preserves UI state.
 
+Rules that keep the tree right while files and callers change at the same time:
+
+- Discovery is awaited first. One synchronous step on the UI thread then finds the root again by path and changes the tree.
+- A DLL that disappears, or is renamed to another extension, keeps its root for 10 seconds, because a build deletes the
+  DLL before it writes the new one. Only then is the root dropped.
+- An event for a root reloads that root, not a parent folder that also contains it.
+- When the watcher loses events, the whole root counts as changed.
+
 ---
 
 ## ContainerMode
@@ -73,11 +81,15 @@ Init, backends, host-attach, and native constraints: [python-runtime.md](python-
 
 `pyrevitlib` / `site-packages` come from walking `PyRevitLoader` up to `pyRevitfile`. The `ScriptCommand` string is written by pyRevit 5, 6, and the pyRevit 7 Python loader from `extensionmgr` (`*.lib` root only). The pyRevit 7 C# loader writes it from `LibraryExtensionSearchPaths.Collect` (`*.lib` root plus nested `lib/` when present). When no command assembly is loaded yet, the pyRevit 7 builder methods are the fallback. `PyRevitAssemblyLoader` picks one managed DLL per simple name from `lib/**` and `bin/*/` by `TargetFrameworkAttribute` vs the host runtime. One load per `*.extension`.
 
-**Each run.** The same engine stays up so the pydevd listener survives. `IronPythonDebugger.DropUnknownModules` drops `sys.modules` entries whose `__file__` is a real file outside two known roots: the pyRevit install (directory that contains `pyRevitfile`, so `pyrevitlib` and `site-packages`) and the pydevd extract. Modules with no `__file__`, and embedded stdlib whose `__file__` is `<resource>`, stay.
+**Each run.** The same engine stays up so the pydevd listener survives. `IronPythonDebugger.DropUnknownModules` drops `sys.modules` entries whose `__file__` is a real file outside two known roots: the pyRevit install (directory that contains `pyRevitfile`, so `pyrevitlib` and `site-packages`) and the pydevd extract. Modules with no `__file__`, and embedded stdlib whose `__file__` is `<resource>`, stay. On the embedded engine each run also gets a fresh `sys.path` with the script folder first, and the streams, overwritten builtins and the current folder are put back afterwards (`Output.py`, shared with CPython).
 
 **Debugger.** Embedded 3.4.2 uses Frames without `Tracing`. The pyRevit loader engine must not set `full_frame`: that enables `Tracing`, and IronPython 3.4 then cannot `import pydevd`. `from pyrevit import HOST_APP` runs on the loader engine before pydevd `enable_tracing` (warmup and each Run) so `_perf.mark()` cannot import `coreutils` while `HOST_APP` is still unset. Listen sets `PYDEVD_DISABLE_FILE_VALIDATION` before importing pydevd under `cli`, then forces `IS_WINDOWS=True`. pyRevit's embedded stdlib records `co_filename` as `ntpath.py`; without the flag, pydevd prints that file-validation warning to stderr at startup.
 
 In-process debugger is PyDev.Debugger **2.8.0** under `%APPDATA%\RevitDevTool\pydevd\PyDev.Debugger-pydev_debugger_2_8_0`. The host listens with `HTTP_JSON_PROTOCOL` + `pydevd._enable_attach` on **4567** (no `_wait_for_attach`). VS Code/Cursor attaches with `"type": "debugpy"` connect `localhost:4567` (same client as CPython on **5678**; two sockets). Handshake and expand-getattr quieting live in `IpyDebugger.py`. Execution UI chips read `DebugEndpoints` (`Port`, `Attached` per runtime).
+
+**Limit: deep recursion.** Each IronPython call uses a lot of native stack. On a 1 MB thread, the size `Revit.exe` reserves, an
+exception raised about 150 calls deep overflowed the stack in a .NET 10 probe and ended the process. Nothing can catch that, so recurse deeply in
+CPython instead.
 
 ### FSharp
 

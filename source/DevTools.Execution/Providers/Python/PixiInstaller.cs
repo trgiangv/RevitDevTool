@@ -15,14 +15,15 @@ public static class PixiInstaller
         "pixi",
         PixiVersion,
         $"https://github.com/prefix-dev/pixi/releases/download/v{PixiVersion}/pixi-x86_64-pc-windows-msvc.zip",
-        BinPath);
+        BinPath,
+        PixiExePath);
 
     public static string PixiExePath => Path.Combine(BinPath, "pixi.exe");
 
-    public static bool IsPixiInstalled() => File.Exists(PixiExePath) && Download.IsMarked();
+    public static bool IsPixiInstalled() => Download.IsInstalled();
 
     public static Task SetupPixiAsync(ILogger? logger = null) =>
         IsPixiInstalled()
             ? Task.CompletedTask
-            : Download.InstallAsync("pixi.exe", exe => File.Copy(exe, PixiExePath, overwrite: true), logger);
+            : Download.InstallAsync(exe => File.Copy(exe, PixiExePath, overwrite: true), logger);
 }

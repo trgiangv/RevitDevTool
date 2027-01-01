@@ -15,14 +15,15 @@ public static class UvInstaller
         "uv",
         UvVersion,
         $"https://github.com/astral-sh/uv/releases/download/{UvVersion}/uv-x86_64-pc-windows-msvc.zip",
-        BinPath);
+        BinPath,
+        UvExePath);
 
     public static string UvExePath => Path.Combine(BinPath, "uv.exe");
 
-    public static bool IsUvInstalled() => File.Exists(UvExePath) && Download.IsMarked();
+    public static bool IsUvInstalled() => Download.IsInstalled();
 
     public static Task SetupUvAsync(ILogger? logger = null) =>
         IsUvInstalled()
             ? Task.CompletedTask
-            : Download.InstallAsync("uv.exe", exe => File.Copy(exe, UvExePath, overwrite: true), logger);
+            : Download.InstallAsync(exe => File.Copy(exe, UvExePath, overwrite: true), logger);
 }

@@ -45,21 +45,7 @@ public sealed class RevitIPyExecutionStrategy(
         {
             progress?.Report($"Running IronPython (pyRevit) {scriptName}...");
             var result = await hostContext
-                .ExecuteAsync(() =>
-                {
-                    IronPythonDebugger.DropUnknownModules(
-                        ironPythonInitializer.Engine,
-                        KnownModuleRoots(),
-                        logger);
-                    PyRevitReflectionCache.Instance.EnsureHostAppImported();
-                    IronPythonDebugger.EnsureCurrentThreadTraced(ironPythonInitializer.Engine, logger);
-
-                    var run = PyRevitScriptExecutor.Execute(scriptPath, rootPath, logger);
-                    stopwatch.Stop();
-                    return run.Success
-                        ? ExecutionResult.Succeeded(run.Message, stopwatch.ElapsedMilliseconds)
-                        : ExecutionResult.Failed(run.Message, run.Exception, stopwatch.ElapsedMilliseconds);
-                }, cancellationToken)
+                .ExecuteAsync(() => RunOnHost(stopwatch), cancellationToken)
                 .ConfigureAwait(false);
 
             progress?.Report(result.Success ? $"Completed {scriptName}." : result.Message);
@@ -76,6 +62,23 @@ public sealed class RevitIPyExecutionStrategy(
             logger.ZLogError($"pyRevit execution pipeline failed: {ex.Message}{Environment.NewLine}{ex.StackTrace}");
             return ExecutionResult.Failed($"pyRevit execution pipeline failed: {ex.Message}", ex, stopwatch.ElapsedMilliseconds);
         }
+    }
+
+    private ExecutionResult RunOnHost(Stopwatch stopwatch)
+    {
+        IronPythonDebugger.DropUnknownModules(ironPythonInitializer.Engine, KnownModuleRoots(), logger);
+        PyRevitReflectionCache.Instance.EnsureHostAppImported();
+        IronPythonDebugger.EnsureCurrentThreadTraced(ironPythonInitializer.Engine, logger);
+
+        var directory = Environment.CurrentDirectory;
+        var run = PyRevitScriptExecutor.Execute(scriptPath, rootPath, logger);
+        if (Directory.Exists(directory))
+            Environment.CurrentDirectory = directory;
+
+        stopwatch.Stop();
+        return run.Success
+            ? ExecutionResult.Succeeded(run.Message, stopwatch.ElapsedMilliseconds)
+            : ExecutionResult.Failed(run.Message, run.Exception, stopwatch.ElapsedMilliseconds);
     }
 
     /// <summary>

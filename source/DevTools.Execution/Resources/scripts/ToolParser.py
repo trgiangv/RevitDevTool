@@ -7,6 +7,7 @@ Output format: SDK-shaped JSON where the ``protocol`` field is a direct
 ``model_dump()`` of the Python SDK object (Tool, Resource/ResourceTemplate)
 and ``binding`` carries the metadata needed for C# invocation.
 """
+
 import asyncio
 import contextlib
 import importlib.util
@@ -16,20 +17,29 @@ import sys
 import traceback
 import types
 import uuid
-from collections.abc import Generator
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, TypeAlias, cast
 
 from mcp.server.context import ServerRequestContext
 from mcp.server.lowlevel import Server as LowLevelServer
 from mcp.server.mcpserver import MCPServer
-from mcp.types import Resource, ResourceTemplate, Tool
+from mcp.types import (
+    ListResourcesResult,
+    ListResourceTemplatesResult,
+    ListToolsResult,
+    Resource,
+    ResourceTemplate,
+    Tool,
+)
 from mcp.types.version import LATEST_HANDSHAKE_VERSION
+from pydantic import BaseModel
 
 PrimitiveServer: TypeAlias = MCPServer | LowLevelServer[Any]
 
 _SCOPE_TOOLSET_DIRECTORY = "__toolset_directory__"
 _SCOPE_PARSER_RESULT = "__parser_result__"
+_ARGUMENT_COUNT = 2
 
 _LOWLEVEL_METHOD_LIST_TOOLS = "tools/list"
 _LOWLEVEL_METHOD_LIST_RESOURCES = "resources/list"
@@ -74,7 +84,7 @@ def _make_binding(server_name: str, method_name: str, source_path: str) -> dict[
     }
 
 
-def _dump_protocol(model: Any) -> dict[str, Any]:
+def _dump_protocol(model: BaseModel) -> dict[str, Any]:
     """Serialize an SDK protocol model to a JSON-compatible dict."""
     return model.model_dump(mode="json", exclude_none=True, by_alias=True)
 
@@ -100,12 +110,12 @@ def _build_resource_entry(
 
 
 def _server_name(server: PrimitiveServer, fallback: str = "MCPServer") -> str:
-    return server.name if server.name else fallback
+    return server.name or fallback
 
 
 def _make_lowlevel_context(method: str) -> ServerRequestContext[Any]:
     return ServerRequestContext(
-        session=cast(Any, None),
+        session=cast("Any", None),
         lifespan_context={},
         protocol_version=LATEST_HANDSHAKE_VERSION,
         method=method,
@@ -115,8 +125,8 @@ def _make_lowlevel_context(method: str) -> ServerRequestContext[Any]:
 def _run_lowlevel_handler(
     server: LowLevelServer[Any],
     method: str,
-    params: Any | None = None,
-) -> Any:
+    params: BaseModel | None = None,
+) -> object:
     entry = server.get_request_handler(method)
     if entry is None:
         return None
@@ -143,7 +153,7 @@ def _extract_mcpserver_resources(server: MCPServer, source_path: str) -> list[En
 
 
 def _extract_lowlevel_tools(server: LowLevelServer[Any], source_path: str) -> list[EntryDict]:
-    result = _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_TOOLS)
+    result = cast("ListToolsResult | None", _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_TOOLS))
     tools = result.tools if result is not None else []
     name = _server_name(server, "Server")
     return [_build_tool_entry(t, name, source_path) for t in tools]
@@ -153,18 +163,21 @@ def _extract_lowlevel_resources(server: LowLevelServer[Any], source_path: str) -
     entries: list[EntryDict] = []
     name = _server_name(server, "Server")
 
-    list_result = _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_RESOURCES)
+    list_result = cast("ListResourcesResult | None", _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_RESOURCES))
     resources = list_result.resources if list_result is not None else []
     entries.extend(_build_resource_entry(r, name, source_path) for r in resources)
 
-    template_result = _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_RESOURCE_TEMPLATES)
+    template_result = cast(
+        "ListResourceTemplatesResult | None",
+        _run_lowlevel_handler(server, _LOWLEVEL_METHOD_LIST_RESOURCE_TEMPLATES),
+    )
     templates = template_result.resource_templates if template_result is not None else []
     entries.extend(_build_resource_entry(t, name, source_path) for t in templates)
 
     return entries
 
 
-def _iter_tool_files(toolset_path: Path) -> Generator[Path, None, None]:
+def _iter_tool_files(toolset_path: Path) -> Iterator[Path]:
     if toolset_path.is_file():
         if not toolset_path.name.startswith("_"):
             yield toolset_path
@@ -209,11 +222,12 @@ def _extract_from_file(
             else:
                 tools.extend(_extract_lowlevel_tools(server, str(py_file)))
                 resources.extend(_extract_lowlevel_resources(server, str(py_file)))
-        return {"tools": tools, "resources": resources}
-    except Exception:  # noqa: BLE001
+    except Exception:
         sys.stderr.write(traceback.format_exc())
         sys.stderr.flush()
         return {"tools": [], "resources": []}
+    else:
+        return {"tools": tools, "resources": resources}
     finally:
         _remove_sys_path(inserted)
 
@@ -235,7 +249,7 @@ def parse_directory(toolset_path: str) -> str:
 if _SCOPE_TOOLSET_DIRECTORY in dir():
     __parser_result__ = parse_directory(globals()[_SCOPE_TOOLSET_DIRECTORY])
 elif __name__ == "__main__":
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <toolset_path>", file=sys.stderr)
+    if len(sys.argv) != _ARGUMENT_COUNT:
+        sys.stderr.write(f"Usage: {sys.argv[0]} <toolset_path>\n")
         sys.exit(1)
-    print(parse_directory(sys.argv[1]))
+    sys.stdout.write(parse_directory(sys.argv[1]) + "\n")

@@ -1,4 +1,5 @@
 using CliWrap;
+using CliWrap.Buffered;
 using DevTools.Execution.Interfaces;
 using DevTools.Execution.Models;
 using DevTools.Execution.Providers.Python;
@@ -32,11 +33,7 @@ internal sealed class PipPackageStore(PythonInitializer initializer) : IPythonPa
             ? new[] { "-m", "pip", "install", "--prefer-binary", $"{package.PackageId}=={package.Version}" }
             : new[] { "-m", "pip", "install", "--upgrade", "--prefer-binary", package.PackageId };
 
-        await Cli.Wrap(provider.PythonExe)
-            .WithArguments(args)
-            .WithWorkingDirectory(provider.PythonHome)
-            .WithValidation(CommandResultValidation.None)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(provider, args, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task RepairAsync(Package package, CancellationToken cancellationToken)
@@ -55,11 +52,7 @@ internal sealed class PipPackageStore(PythonInitializer initializer) : IPythonPa
             ? packageId
             : $"{packageId}=={declaredVersion.Trim()}";
 
-        await Cli.Wrap(provider.PythonExe)
-            .WithArguments(["-m", "pip", "install", "--prefer-binary", spec])
-            .WithWorkingDirectory(provider.PythonHome)
-            .WithValidation(CommandResultValidation.None)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(provider, ["-m", "pip", "install", "--prefer-binary", spec], cancellationToken).ConfigureAwait(false);
     }
 
     private async Task RemoveAsync(string packageId, CancellationToken cancellationToken)
@@ -68,12 +61,17 @@ internal sealed class PipPackageStore(PythonInitializer initializer) : IPythonPa
         if (provider is null || string.IsNullOrWhiteSpace(packageId))
             return;
 
-        await Cli.Wrap(provider.PythonExe)
-            .WithArguments(["-m", "pip", "uninstall", "-y", packageId])
-            .WithWorkingDirectory(provider.PythonHome)
-            .WithValidation(CommandResultValidation.None)
-            .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+        await ChangeAsync(provider, ["-m", "pip", "uninstall", "-y", packageId], cancellationToken).ConfigureAwait(false);
     }
+
+    private static async Task ChangeAsync(PyEnvironmentProvider provider, string[] args, CancellationToken cancellationToken) =>
+        PyEnvironmentProvider.EnsureSucceeded(
+            await Cli.Wrap(provider.PythonExe)
+                .WithArguments(args)
+                .WithWorkingDirectory(provider.PythonHome)
+                .WithValidation(CommandResultValidation.None)
+                .ExecuteBufferedAsync(cancellationToken)
+                .ConfigureAwait(false));
 
     private PyEnvironmentProvider? RequireProvider()
     {

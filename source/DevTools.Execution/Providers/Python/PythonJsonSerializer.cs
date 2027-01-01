@@ -21,55 +21,16 @@ public sealed class PythonJsonSerializer : ICustomSerializer
     private PyObject? _serializeFn;
     private const string SerializeFunctionName = "_devtools_serialize";
 
-    private static string BuildSerializeScript(int maxDepth, int maxItems) => $$"""
-                                                                                import json as _json
+    private const string SerializeScript = $"""
+                                            import json
 
-                                                                                class _DevToolsEncoder(_json.JSONEncoder):
-                                                                                    def __init__(self, *args, max_depth={{maxDepth}}, max_items={{maxItems}}, _depth=0, **kwargs):
-                                                                                        super().__init__(*args, **kwargs)
-                                                                                        self._max_depth = max_depth
-                                                                                        self._max_items = max_items
-                                                                                        self._depth = _depth
-
-                                                                                    def default(self, o):
-                                                                                        if self._depth >= self._max_depth:
-                                                                                            return repr(o)
-
-                                                                                        if hasattr(o, '__dict__'):
-                                                                                            return self._write_dict(o.__dict__)
-
-                                                                                        if hasattr(o, '__iter__') and not isinstance(o, (str, bytes)):
-                                                                                            return self._write_items(o, self._max_items)
-
-                                                                                        return repr(o)
-                                                                                        
-                                                                                    def _write_dict(self, o):
-                                                                                        result = {'$type': type(o).__qualname__}
-                                                                                        for k, v in o.items():
-                                                                                            if not k.startswith('_'):
-                                                                                                try:
-                                                                                                    result[k] = v
-                                                                                                except Exception:
-                                                                                                    result[k] = repr(v)
-                                                                                        return result
-                                                                                    
-                                                                                    def _write_items(self, o, max_items):
-                                                                                        items = []
-                                                                                        for i, item in enumerate(o):
-                                                                                            if i >= max_items:
-                                                                                                items.append(f'... ({max_items}+ items truncated)')
-                                                                                                break
-                                                                                            items.append(item)
-                                                                                        return items
-
-                                                                                def {{SerializeFunctionName}}(obj, max_depth={{maxDepth}}, max_items={{maxItems}}):
-                                                                                    try:
-                                                                                        return _json.dumps(obj, cls=_DevToolsEncoder, max_depth=max_depth,
-                                                                                                           max_items=max_items, ensure_ascii=False,
-                                                                                                           default=repr)
-                                                                                    except Exception as e:
-                                                                                        return _json.dumps({'$type': type(obj).__qualname__, '$error': str(e)})
-                                                                                """;
+                                            def {SerializeFunctionName}(value):
+                                                try:
+                                                    text = json.dumps(value, default=repr, allow_nan=False, ensure_ascii=False)
+                                                except Exception:
+                                                    text = json.dumps(repr(value), ensure_ascii=False)
+                                                return text.encode('utf-8', 'replace').decode('utf-8')
+                                            """;
 
     public bool CanSerialize(Type type)
     {
@@ -86,7 +47,7 @@ public sealed class PythonJsonSerializer : ICustomSerializer
 
         using (Py.GIL())
         {
-            var jsonStr = CallSerialize(value, maxDepth, maxItems);
+            var jsonStr = CallSerialize(value);
             using var doc = JsonDocument.Parse(jsonStr);
             doc.RootElement.WriteTo(writer);
         }
@@ -110,15 +71,13 @@ public sealed class PythonJsonSerializer : ICustomSerializer
         }
     }
 
-    private string CallSerialize(object value, int maxDepth, int maxItems)
+    private string CallSerialize(object value)
     {
         try
         {
-            var fn = GetSerializeFunction(maxDepth, maxItems);
+            var fn = GetSerializeFunction();
             using var pyVal = value as PyObject ?? value.ToPython();
-            using var pyDepth = new PyInt(maxDepth);
-            using var pyMaxItems = new PyInt(maxItems);
-            using var result = fn.Invoke(pyVal, pyDepth, pyMaxItems);
+            using var result = fn.Invoke(pyVal);
             return result.ToString(CultureInfo.InvariantCulture);
         }
         catch (Exception ex)
@@ -131,13 +90,13 @@ public sealed class PythonJsonSerializer : ICustomSerializer
         }
     }
 
-    private PyObject GetSerializeFunction(int maxDepth, int maxItems)
+    private PyObject GetSerializeFunction()
     {
         if (_serializeFn is not null)
             return _serializeFn;
 
         using var scope = Py.CreateScope();
-        scope.Exec(BuildSerializeScript(maxDepth, maxItems));
+        scope.Exec(SerializeScript);
         _serializeFn = scope.Get(SerializeFunctionName);
         return _serializeFn;
     }

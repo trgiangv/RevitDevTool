@@ -6,6 +6,11 @@ parallel duplicate plans for the same workstream, and move a plan to
 `../completed/` only after the result is verified.
 
 
+## Platform under hard use (closed)
+
+Command tree, threads, deploy, and Python stay correct under parallel work:
+[completed](../completed/2027-01-01-platform-under-hard-use.md).
+
 ## MCP skills (active)
 
 The MCP server publishes `revit-automation` and `autocad-automation` as agent skills

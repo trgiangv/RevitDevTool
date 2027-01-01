@@ -28,7 +28,7 @@ public sealed class PytestRequestHandler(
         CancellationToken ct = default)
     {
         return string.Equals(method, PytestBridgeMethods.TestsRun, StringComparison.OrdinalIgnoreCase)
-            ? HandleRunAsync(requestId, @params, notify)
+            ? HandleRunAsync(requestId, @params, notify, ct)
             : Task.FromResult(BridgeMessage.Error(requestId, IpcErrorCodes.MethodNotFound, $"Unknown method: {method}"));
 
     }
@@ -36,27 +36,24 @@ public sealed class PytestRequestHandler(
     private async Task<BridgeMessage> HandleRunAsync(
         string id,
         JsonElement? @params,
-        Action<string, JsonElement?> notify)
+        Action<string, JsonElement?> notify,
+        CancellationToken ct)
     {
         using var operation = _telemetry.StartOperation(TelemetryKeys.Operation.Test, "pytest");
         if (!PytestExecutionService.TryParseRunRequest(@params, out var request, out var error))
         {
             operation.Fail();
-            var invalidRequest = PytestExecutionService.Error("prepare", error ?? "Invalid pytest run request.");
-            var invalidRequestJson = JsonSerializer.SerializeToElement(invalidRequest);
-            return BridgeMessage.Response(id, invalidRequestJson);
+            return Reply(id, PytestExecutionService.Error("prepare", error ?? "Invalid pytest run request."));
         }
 
         try
         {
-            await dependencyService.PrepareRunAsync(request!).ConfigureAwait(false);
+            await dependencyService.PrepareRunAsync(request!, ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             operation.Fail();
-            var prepareFailure = PytestExecutionService.Error("prepare", "Failed to prepare pytest session.", ex.ToString());
-            var prepareJson = JsonSerializer.SerializeToElement(prepareFailure);
-            return BridgeMessage.Response(id, prepareJson);
+            return Reply(id, PytestExecutionService.Error("prepare", "Failed to prepare pytest session.", ex.ToString()));
         }
 
         PytestRunResponse result;
@@ -64,7 +61,7 @@ public sealed class PytestRequestHandler(
         {
             ExecutionGuardContext.Mode = ExecutionGuardMode.Suppress;
             result = await hostContext
-                .ExecuteAsync(() => executionService.Run(request!, CreateProgressCallback(notify)))
+                .ExecuteAsync(() => executionService.Run(request!, CreateProgressCallback(notify)), ct)
                 .ConfigureAwait(false);
             operation.Complete();
         }
@@ -74,9 +71,11 @@ public sealed class PytestRequestHandler(
             result = PytestExecutionService.Error("run", "Failed to execute pytest session.", ex.ToString());
         }
 
-        var json = JsonSerializer.SerializeToElement(result);
-        return BridgeMessage.Response(id, json);
+        return Reply(id, result);
     }
+
+    private static BridgeMessage Reply(string id, PytestRunResponse response) =>
+        BridgeMessage.Response(id, JsonSerializer.SerializeToElement(response));
 
     private static Action<string> CreateProgressCallback(Action<string, JsonElement?> notify) =>
         resultJson => notify(

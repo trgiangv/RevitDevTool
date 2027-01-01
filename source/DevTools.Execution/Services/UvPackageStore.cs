@@ -32,9 +32,9 @@ internal sealed class UvPackageStore(PythonInitializer initializer) : IPythonPac
             ? package.PackageId
             : $"{package.PackageId}=={package.Version}";
 
-        await UvEnvironmentProvider.RunUvAsync(
+        await ChangeAsync(
                 UvEnvironmentProvider.UvArgs.PipInstall(provider.PythonExe, [spec], upgrade),
-                cancellationToken: cancellationToken)
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -54,9 +54,9 @@ internal sealed class UvPackageStore(PythonInitializer initializer) : IPythonPac
             ? packageId
             : $"{packageId}=={declaredVersion.Trim()}";
 
-        await UvEnvironmentProvider.RunUvAsync(
+        await ChangeAsync(
                 UvEnvironmentProvider.UvArgs.PipInstall(provider.PythonExe, [spec]),
-                cancellationToken: cancellationToken)
+                cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -66,11 +66,15 @@ internal sealed class UvPackageStore(PythonInitializer initializer) : IPythonPac
         if (provider is null || string.IsNullOrWhiteSpace(packageId))
             return;
 
-        await UvEnvironmentProvider.RunUvAsync(
+        await ChangeAsync(
                 UvEnvironmentProvider.UvArgs.PipUninstall(provider.PythonExe, packageId),
-                cancellationToken: cancellationToken)
+                cancellationToken)
             .ConfigureAwait(false);
     }
+
+    private static async Task ChangeAsync(IReadOnlyList<string> args, CancellationToken cancellationToken) =>
+        PyEnvironmentProvider.EnsureSucceeded(
+            await UvEnvironmentProvider.RunUvBufferedAsync(args, cancellationToken).ConfigureAwait(false));
 
     private PyEnvironmentProvider? RequireProvider()
     {

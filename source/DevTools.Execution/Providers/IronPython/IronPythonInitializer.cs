@@ -28,6 +28,10 @@ public sealed class IronPythonInitializer(
     private object? _engine;
     private bool _ownsEngine;
 
+    internal IReadOnlyList<string> BaseSearchPaths { get; private set; } = [];
+    internal object? EnterRun { get; private set; }
+    internal object? ExitRun { get; private set; }
+
     internal object? Engine
     {
         get
@@ -134,6 +138,10 @@ public sealed class IronPythonInitializer(
         AddStdLib(created);
         Setup(created);
         IronPythonDebugger.AddPydevdSearchPath(created);
+        BaseSearchPaths = created.GetSearchPaths().ToList();
+        dynamic devtool = created.GetSysModule().GetVariable("__devtool__");
+        EnterRun = devtool["enter"];
+        ExitRun = devtool["exit"];
         _engine = created;
         _ownsEngine = true;
         return created;
@@ -153,13 +161,13 @@ public sealed class IronPythonInitializer(
 
         builtin.SetVariable("__log_func__", logFunction);
         var script = created.CreateScriptSourceFromString(
-            PythonEmbedded.SetupScript,
-            PythonEmbedded.SetupScriptFileName,
+            PythonEmbedded.OutputScript,
+            "Output.py",
             SourceCodeKind.File);
         script.Execute(created.CreateScope());
     }
 
-    private static void AddStdLib(ScriptEngine created)
+    internal static void AddStdLib(ScriptEngine created)
     {
         var asm = typeof(IronPythonInitializer).Assembly;
         _stdlibResourceName ??= asm.GetManifestResourceNames().SingleOrDefault(static n =>

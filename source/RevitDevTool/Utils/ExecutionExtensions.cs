@@ -5,6 +5,8 @@ namespace RevitDevTool.Utils;
 [PublicAPI]
 public static class ExecutionExtensions
 {
+    private const int MaxDepth = 8;
+
     public static ExecutionResult ToExecutionResult(this Result result, string message, long durationMs)
     {
         return result switch
@@ -21,29 +23,37 @@ public static class ExecutionExtensions
 
     public static List<object> AsObjectCollection(this PyObject pyObject)
     {
-        if (!pyObject.IsIterable()) return [];
-        var netList = new List<object>();
         using (Py.GIL())
         {
-            dynamic pyList = pyObject;
-            foreach (dynamic item in pyList)
+            var found = new List<object>();
+            Collect(pyObject, found, depth: 0);
+            return found;
+        }
+    }
+
+    private static void Collect(PyObject source, List<object> found, int depth)
+    {
+        if (depth == MaxDepth || !IsCollection(source)) return;
+
+        foreach (PyObject item in new PyIterable(source.GetIterator()))
+        {
+            switch (item.AsManagedObject(typeof(object)))
             {
-                var managedItem = item.AsManagedObject(typeof(object));
-                if (managedItem is null) continue;
-                switch (managedItem)
-                {
-                    case PyObject nestedPyObj when nestedPyObj.IsIterable():
-                        netList.AddRange(nestedPyObj.AsObjectCollection());
-                        break;
-                    case IEnumerable<object> enumerable and not IEnumerable<char>:
-                        netList.AddRange(enumerable);
-                        break;
-                    default:
-                        netList.Add(managedItem);
-                        break;
-                }
+                case null:
+                    break;
+                case PyObject nested:
+                    Collect(nested, found, depth + 1);
+                    break;
+                case IEnumerable<object> enumerable:
+                    found.AddRange(enumerable);
+                    break;
+                case var managed:
+                    found.Add(managed);
+                    break;
             }
         }
-        return netList;
     }
+
+    private static bool IsCollection(PyObject source) =>
+        source.GetPythonType().Name is "list" or "tuple" or "set" or "frozenset" or "dict_values";
 }
