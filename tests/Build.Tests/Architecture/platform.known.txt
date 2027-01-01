@@ -39,9 +39,8 @@ source/DevTools.Execution/Providers/Python/PythonNativeEnvironment.cs::PythonNat
 source/DevTools.Execution/Providers/Python/UvEnvironmentProvider.cs::UvEnvironmentProvider | type-lines | 272 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/ScriptExecutionStrategyFactory.cs::ScriptExecutionStrategyFactory | ctor-params | 11 | existed when the check began | ADR 0096
 source/DevTools.Execution/Services/ExecutionOrchestrator.cs::ExecutionOrchestrator | ctor-params | 6 | existed when the check began | ADR 0096
-source/DevTools.Execution/Services/ExecutionOrchestrator.cs::ExecutionOrchestrator | type-lines | 389 | existed when the check began | ADR 0096
-source/DevTools.Execution/Services/ExecutionOrchestrator.cs::ExecutionOrchestrator.LoadSavedPathsCoreAsync | complexity | 11 | existed when the check began | ADR 0096
-source/DevTools.Execution/Services/FileWatcherService.cs::FileWatcherService | type-lines | 269 | existed when the check began | ADR 0096
+source/DevTools.Execution/Services/ExecutionOrchestrator.cs::ExecutionOrchestrator | type-lines | 384 | existed when the check began | ADR 0096
+source/DevTools.Execution/Services/FileWatcherService.cs::FileWatcherService | type-lines | 234 | existed when the check began | ADR 0096
 source/DevTools.FileMetadata.Revit/BasicFileInfoReader.cs::BasicFileInfoReader.ReadOptionalFields | complexity | 13 | existed when the check began | ADR 0096
 source/DevTools.FileMetadata.Revit/BrowserOrganizationReader.cs | silent-catch | 1 | existed when the check began | ADR 0096
 source/DevTools.FileMetadata.Revit/PartitionTableReader.cs | silent-catch | 1 | existed when the check began | ADR 0096

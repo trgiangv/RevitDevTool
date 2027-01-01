@@ -24,6 +24,7 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
     private readonly ObservableCollection<ExecutionNodeBase> _treeRoot = [];
     private readonly SemaphoreSlim _reloadGate = new(1, 1);
     private Task? _savedPathsLoad;
+    private int _clearCount;
 
     public IEnumerable<ExecutionNodeBase> TreeRoot => _treeRoot;
 
@@ -53,15 +54,20 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
     private async Task LoadSavedPathsCoreAsync()
     {
         var config = _settingsService.ExecutionConfig;
-        var paths = config.DotnetAssemblyPaths.Concat(config.ScriptFolderPaths).ToList();
-        foreach (var path in paths)
+        var clearCount = _clearCount;
+        foreach (var path in config.DotnetAssemblyPaths.Concat(config.ScriptFolderPaths).ToList())
         {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                ForgetPath(path);
-                continue;
-            }
+            if (clearCount != _clearCount)
+                return;
 
+            await LoadSavedPathAsync(path).ConfigureAwait(true);
+        }
+    }
+
+    private async Task LoadSavedPathAsync(string path)
+    {
+        if (!string.IsNullOrWhiteSpace(path))
+        {
             try
             {
                 await LoadFromPathAsync(path).ConfigureAwait(true);
@@ -69,13 +75,13 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             catch (Exception ex)
             {
                 _logger.ZLogError($"Failed to load path '{path}': {ex.Message}");
-                if (File.Exists(path) || Directory.Exists(path))
-                    continue;
+                if (PathExists(path))
+                    return;
             }
-
-            if (FindRoot(path) is null)
-                ForgetPath(path);
         }
+
+        if (FindRoot(path) is null)
+            ForgetPath(path);
     }
 
     public async Task LoadFromPathAsync(string path, CancellationToken cancellationToken = default)
@@ -100,26 +106,22 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
         if (providers.Count == 0)
             throw new ArgumentException($"No suitable provider found or path not exist: {path}");
 
-        AbsorbChildRoots(path);
-
-        var state = _stateManager.CaptureState(_treeRoot);
-        var allWatchPatterns = new List<string>();
-
-        foreach (var provider in providers)
+        var clearCount = _clearCount;
+        var nodes = new List<ExecutionNodeBase>();
+        var patterns = new List<string>();
+        foreach (var provider in providers.Where(p => p.ValidatePath(path)))
         {
-            if (!provider.ValidatePath(path)) continue;
-
-            var discoveredNodes = await provider.DiscoverAsync(path, cancellationToken).ConfigureAwait(true);
-            TreeNodeOperations.MergeNodesIntoTree(_treeRoot, discoveredNodes);
-            allWatchPatterns.AddRange(provider.GetWatchPatterns());
+            nodes.AddRange(await provider.DiscoverAsync(path, cancellationToken).ConfigureAwait(true));
+            patterns.AddRange(provider.GetWatchPatterns());
         }
 
+        if (clearCount != _clearCount || FindRoot(path) is not null)
+            return;
+
+        AbsorbChildRoots(path);
+        var state = _stateManager.CaptureState(_treeRoot);
+        AddRoot(path, nodes, patterns);
         _stateManager.RestoreState(_treeRoot, state, autoExpandNew: true);
-        _fileWatcher.Watch(path, allWatchPatterns);
-
-        if (FindRoot(path) is { } root)
-            RememberPath(root.RootPath, root.ContainerMode);
-
         TreeChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -186,6 +188,7 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
 
     public void ClearAll()
     {
+        _clearCount++;
         _treeRoot.Clear();
         _fileWatcher.UnwatchAll();
         var config = _settingsService.ExecutionConfig;
@@ -269,6 +272,23 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
         }
     }
 
+    private void AddRoot(string path, IEnumerable<ExecutionNodeBase> nodes, IEnumerable<string> patterns)
+    {
+        TreeNodeOperations.MergeNodesIntoTree(_treeRoot, nodes);
+        if (FindRoot(path) is not { } root)
+            return;
+
+        _fileWatcher.Watch(path, patterns);
+        RememberPath(root.RootPath, root.ContainerMode);
+    }
+
+    private void DropRoot(ExecutionNodeRoot root)
+    {
+        _fileWatcher.Unwatch(root.RootPath);
+        _treeRoot.Remove(root);
+        ForgetPath(root.RootPath);
+    }
+
     private void AbsorbChildRoots(string path)
     {
         if (!Directory.Exists(path))
@@ -281,23 +301,14 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
                            && IsPathUnderRoot(root.RootPath, path))
             .ToList();
 
-        foreach (var child in childRoots)
-        {
-            _fileWatcher.Unwatch(child.RootPath);
-            TreeNodeOperations.RemoveNodeWithCascade(_treeRoot, child, _ => { });
-            ForgetPath(child.RootPath);
-        }
+        childRoots.ForEach(DropRoot);
     }
 
     private static string GetProviderKind(ExecutionNodeBase node) =>
         node is ExecutionNode executable ? executable.ExecutionMode.ToString() : "unknown";
 
-    private async Task<ExecutionNodeRoot?> DiscoverRootAsync(ExecutionNodeRoot root, CancellationToken cancellationToken)
-    {
-        var provider = _serviceProvider.GetRequiredKeyedService<IExecutionProvider>(root.ContainerMode);
-        var nodes = await provider.DiscoverAsync(root.RootPath, cancellationToken).ConfigureAwait(true);
-        return nodes.OfType<ExecutionNodeRoot>().FirstOrDefault();
-    }
+    private IExecutionProvider GetProvider(ExecutionNodeRoot root) =>
+        _serviceProvider.GetRequiredKeyedService<IExecutionProvider>(root.ContainerMode);
 
     private void OnFileChanged(object? sender, FileChangedEventArgs e)
     {
@@ -347,57 +358,47 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
             return await HandleRootRenameAsync(e.OldPath!, e.Path).ConfigureAwait(true);
         }
 
-        if (e.ChangeType == FileChangeType.Deleted)
-        {
-            var deletedRoot = FindExactRoot(e.Path);
-            if (deletedRoot == null)
-                return false;
+        if (e.ChangeType != FileChangeType.Deleted || FindExactRoot(e.Path) is not { } root)
+            return false;
 
-            _fileWatcher.Unwatch(deletedRoot.RootPath);
-            TreeNodeOperations.RemoveNodeWithCascade(_treeRoot, deletedRoot, _ => { });
-            ForgetPath(deletedRoot.RootPath);
-            return true;
+        if (PathExists(root.RootPath))
+        {
+            _fileWatcher.Watch(root.RootPath, GetProvider(root).GetWatchPatterns());
+            return await ReloadRootCoreAsync(root, CancellationToken.None).ConfigureAwait(true);
         }
 
-        return false;
+        DropRoot(root);
+        return true;
     }
 
     private async Task<bool> HandleRootRenameAsync(string oldPath, string newPath)
     {
         var renamedRoot = FindExactRoot(oldPath);
-
         if (renamedRoot == null)
-        {
             return false;
-        }
 
-        _fileWatcher.Unwatch(oldPath);
-        TreeNodeOperations.RemoveNodeWithCascade(_treeRoot, renamedRoot, _ => { });
-        ForgetPath(oldPath);
-
-        var provider = _serviceProvider.GetKeyedService<IExecutionProvider>(renamedRoot.ContainerMode);
-        if (provider == null)
-        {
-            _logger.ZLogWarning($"No keyed provider found for container mode '{renamedRoot.ContainerMode}'");
-            return true;
-        }
-
-        if (!provider.ValidatePath(newPath))
-            return true;
-
+        var provider = GetProvider(renamedRoot);
+        ExecutionNodeBase[] nodes = [];
+        var unreadable = false;
         try
         {
-            var discoveredNodes = await provider.DiscoverAsync(newPath).ConfigureAwait(true);
-            var incomingNodes = discoveredNodes as ExecutionNodeBase[] ?? discoveredNodes.ToArray();
-            TreeNodeOperations.MergeNodesIntoTree(_treeRoot, incomingNodes);
-            _fileWatcher.Watch(newPath, provider.GetWatchPatterns());
-            if (incomingNodes.OfType<ExecutionNodeRoot>().Any())
-                RememberPath(newPath, renamedRoot.ContainerMode);
+            if (provider.ValidatePath(newPath))
+                nodes = [.. await provider.DiscoverAsync(newPath).ConfigureAwait(true)];
         }
         catch (Exception ex)
         {
             _logger.ZLogError($"Failed to load renamed path '{newPath}': {ex.Message}");
+            unreadable = PathExists(newPath);
         }
+
+        if (!ReferenceEquals(FindExactRoot(oldPath), renamedRoot))
+            return false;
+
+        DropRoot(renamedRoot);
+        if (unreadable)
+            RememberPath(newPath, renamedRoot.ContainerMode);
+        else if (FindRoot(newPath) is null)
+            AddRoot(newPath, nodes, provider.GetWatchPatterns());
 
         return true;
     }
@@ -412,39 +413,28 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
 
     private async Task<bool> ReloadRootCoreAsync(ExecutionNodeRoot root, CancellationToken cancellationToken)
     {
+        if (FindExactRoot(root.RootPath) is not { } current)
+            return false;
+
+        var nodes = await GetProvider(current).DiscoverAsync(current.RootPath, cancellationToken).ConfigureAwait(true);
+        if (!ReferenceEquals(FindExactRoot(current.RootPath), current))
+            return false;
+
         var state = _stateManager.CaptureState(_treeRoot);
         var previousExecutableIds = TreeNodeOperations.CollectExecutableIdSet(_treeRoot);
-
-        var discovered = await DiscoverRootAsync(root, cancellationToken).ConfigureAwait(true);
-        if (!ReplaceRoot(root, discovered))
-            return false;
+        if (nodes.OfType<ExecutionNodeRoot>().FirstOrDefault() is { } discovered)
+            _treeRoot[_treeRoot.IndexOf(current)] = discovered;
+        else
+            DropRoot(current);
 
         _stateManager.RestoreState(_treeRoot, state, autoExpandNew: false);
         TreeNodeOperations.PromoteLatestNewExecutable(_treeRoot, previousExecutableIds);
         return true;
     }
 
-    private bool ReplaceRoot(ExecutionNodeRoot current, ExecutionNodeRoot? discovered)
-    {
-        var rootIndex = _treeRoot.IndexOf(current);
-        if (rootIndex < 0)
-            return false;
-
-        if (discovered != null)
-        {
-            _treeRoot[rootIndex] = discovered;
-            return true;
-        }
-
-        _fileWatcher.Unwatch(current.RootPath);
-        _treeRoot.RemoveAt(rootIndex);
-        ForgetPath(current.RootPath);
-        return true;
-    }
-
     private ExecutionNodeRoot? FindAffectedRoot(FileChangedEventArgs e)
     {
-        return _treeRoot
+        return FindExactRoot(e.Path) ?? _treeRoot
             .OfType<ExecutionNodeRoot>()
             .FirstOrDefault(root =>
                 IsPathUnderRoot(e.Path, root.RootPath) ||
@@ -472,6 +462,8 @@ public sealed class ExecutionOrchestrator : IExecutionOrchestrator, IDisposable
 
     private static bool AreSamePath(string left, string right) =>
         string.Equals(NormalizePath(left), NormalizePath(right), StringComparison.OrdinalIgnoreCase);
+
+    private static bool PathExists(string path) => File.Exists(path) || Directory.Exists(path);
 
     private static string NormalizePath(string path) =>
         string.IsNullOrWhiteSpace(path) ? string.Empty : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));

@@ -64,6 +64,7 @@ public sealed class ExecutionOrchestratorFileChangeTests
         {
             await orchestrator.LoadFromPathAsync(directory, TestContext.CancellationToken);
             Assert.AreSequenceEqual(new[] { directory }, config.ScriptFolderPaths);
+            Directory.Delete(directory, recursive: true);
             fileWatcher.Raise(new FileChangedEventArgs
             {
                 Path = directory,
@@ -77,7 +78,8 @@ public sealed class ExecutionOrchestratorFileChangeTests
         }
         finally
         {
-            Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
         }
     }
 

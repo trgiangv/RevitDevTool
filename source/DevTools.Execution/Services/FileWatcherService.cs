@@ -1,343 +1,278 @@
-using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using System.IO;
+using ZLogger;
 namespace DevTools.Execution.Services;
 
 /// <summary>
 /// Watches file system changes with debouncing.
-/// Two layers of watchers:
-///   - File watchers: track script file changes inside the root (*.py, *.fsx, *.dll)
-///   - Parent watcher: track rename/delete of the root folder itself from its parent directory
+/// A folder root watches itself, a file root watches its own name, and every root watches its parent
+/// for a rename or delete of the root.
 /// </summary>
-public sealed class FileWatcherService : IFileWatcherService
+public sealed class FileWatcherService(
+    ILogger<FileWatcherService>? logger = null,
+    TimeSpan? debounceDelay = null,
+    TimeSpan? deleteDelay = null) : IFileWatcherService
 {
-    private const string ParentWatcherSuffix = "|__parent__";
-    private const string DirectoryWatcherSuffix = "|__dir__";
-
-    private readonly ConcurrentDictionary<string, FileSystemWatcher> _watchers = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, Timer> _debounceTimers = new(StringComparer.OrdinalIgnoreCase);
-    private readonly ConcurrentDictionary<string, PendingChange> _pendingChanges = new(StringComparer.OrdinalIgnoreCase);
-    private readonly TimeSpan _debounceDelay = TimeSpan.FromMilliseconds(500);
+    private readonly Lock _lock = new();
+    private readonly Dictionary<string, Watched> _watched = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Pending> _pending = new(StringComparer.OrdinalIgnoreCase);
+    private readonly TimeSpan _debounceDelay = debounceDelay ?? TimeSpan.FromMilliseconds(500);
+    private readonly TimeSpan _deleteDelay = deleteDelay ?? TimeSpan.FromSeconds(10);
     private bool _disposed;
 
     public event EventHandler<FileChangedEventArgs>? FileChanged;
 
     public void Watch(string path, IEnumerable<string> patterns)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (string.IsNullOrWhiteSpace(path)) return;
-
-        var rootPath = Path.TrimEndingDirectorySeparator(path);
-        if (string.IsNullOrEmpty(rootPath))
-            return;
-
-        var directoryPath = Path.GetDirectoryName(path);
-        if (string.IsNullOrEmpty(directoryPath) || !Directory.Exists(directoryPath))
-            return;
-
-        Unwatch(rootPath);
-
-        foreach (var pattern in patterns)
+        lock (_lock)
         {
-            var key = $"{rootPath}|{pattern}";
-            var watcher = new FileSystemWatcher(directoryPath, pattern)
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (string.IsNullOrWhiteSpace(path)) return;
+
+            var root = Path.TrimEndingDirectorySeparator(path);
+            var parent = Path.GetDirectoryName(root);
+            if (string.IsNullOrEmpty(parent) || !Directory.Exists(parent))
+                return;
+
+            Unwatch(root);
+            var watched = new Watched(patterns.ToArray(), []);
+            _watched[root] = watched;
+            try
             {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.CreationTime,
-                EnableRaisingEvents = true,
-                IncludeSubdirectories = true
-            };
+                if (Directory.Exists(root))
+                    WatchFolder(root, watched);
+                else
+                    WatchContent(root, watched, new FileSystemWatcher(parent, Path.GetFileName(root)));
 
-            watcher.Changed += OnFileContentChanged;
-            watcher.Created += OnFileContentChanged;
-            watcher.Deleted += OnFileContentChanged;
-            watcher.Renamed += OnFileContentRenamed;
-
-            _watchers[key] = watcher;
+                WatchRootLifecycle(root, watched, parent);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                logger?.ZLogWarning($"Could not watch '{root}': {ex.Message}");
+            }
         }
-
-        WatchRootLifecycle(rootPath);
-        WatchDirectoryStructure(rootPath);
     }
 
     public void Unwatch(string path)
     {
-        if (_disposed) return;
-
-        var rootPath = Path.TrimEndingDirectorySeparator(path);
-        if (string.IsNullOrEmpty(rootPath))
-            return;
-
-        var prefix = $"{rootPath}|";
-
-        var keysToRemove = _watchers.Keys
-            .Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                        || k.Equals($"{rootPath}{ParentWatcherSuffix}", StringComparison.OrdinalIgnoreCase)
-                        || k.Equals($"{rootPath}{DirectoryWatcherSuffix}", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        foreach (var key in keysToRemove)
+        var root = Path.TrimEndingDirectorySeparator(path);
+        lock (_lock)
         {
-            DisposeWatcher(key);
-        }
-
-        var debounceKeysToRemove = _debounceTimers.Keys
-            .Where(k => IsDebounceKeyUnderRoot(k, rootPath))
-            .ToList();
-
-        foreach (var debounceKey in debounceKeysToRemove)
-        {
-            if (_debounceTimers.TryRemove(debounceKey, out var timer))
+            if (_watched.TryGetValue(root, out var watched))
             {
-                timer.Dispose();
+                _watched.Remove(root);
+                watched.Watchers.ForEach(watcher => watcher.Dispose());
             }
 
-            _pendingChanges.TryRemove(debounceKey, out _);
+            foreach (var pair in _pending.Where(p => string.Equals(p.Value.Root, root, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                pair.Value.Timer?.Dispose();
+                _pending.Remove(pair.Key);
+            }
         }
     }
 
     public void UnwatchAll()
     {
-        if (_disposed) return;
-
-        foreach (var key in _watchers.Keys.ToList())
+        lock (_lock)
         {
-            DisposeWatcher(key);
+            foreach (var root in _watched.Keys.ToList())
+                Unwatch(root);
         }
-
-        _pendingChanges.Clear();
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        UnwatchAll();
-        _disposed = true;
-    }
-
-    #region File content watchers
-
-    private void OnFileContentChanged(object sender, FileSystemEventArgs e)
-    {
-        ScheduleDebouncedNotification(
-            path: e.FullPath,
-            changeType: MapChangeType(e.ChangeType),
-            scope: FileWatcherScope.FileContent);
-    }
-
-    private void OnFileContentRenamed(object sender, RenamedEventArgs e)
-    {
-        ScheduleDebouncedNotification(
-            path: e.FullPath,
-            changeType: FileChangeType.Renamed,
-            scope: FileWatcherScope.FileContent,
-            oldPath: e.OldFullPath);
-    }
-
-    #endregion
-
-    #region Root lifecycle watcher
-
-    private void WatchRootLifecycle(string rootPath)
-    {
-        var parentDir = Path.GetDirectoryName(rootPath);
-        if (string.IsNullOrEmpty(parentDir) || !Directory.Exists(parentDir))
-            return;
-
-        var itemName = Path.GetFileName(rootPath);
-        if (string.IsNullOrEmpty(itemName))
-            return;
-
-        var parentKey = $"{rootPath}{ParentWatcherSuffix}";
-        var watcher = new FileSystemWatcher(parentDir, itemName)
+        lock (_lock)
         {
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName,
-            EnableRaisingEvents = true,
-            IncludeSubdirectories = false
+            UnwatchAll();
+            _disposed = true;
+        }
+    }
+
+    private void WatchFolder(string root, Watched watched)
+    {
+        foreach (var pattern in watched.Patterns)
+            WatchContent(root, watched, new FileSystemWatcher(root, pattern) { IncludeSubdirectories = true });
+
+        var watcher = new FileSystemWatcher(root, "*")
+        {
+            NotifyFilter = NotifyFilters.DirectoryName,
+            IncludeSubdirectories = true
         };
-
-        watcher.Deleted += OnRootDeleted;
-        watcher.Renamed += OnRootRenamed;
-
-        _watchers[parentKey] = watcher;
+        watcher.Created += (_, e) => Queue(root, Change(e, FileWatcherScope.DirectoryStructure));
+        watcher.Deleted += (_, e) => Queue(root, Change(e, FileWatcherScope.DirectoryStructure));
+        watcher.Renamed += (_, e) => Queue(root, Change(e, FileWatcherScope.DirectoryStructure));
+        Start(root, watched, watcher);
     }
 
-    /// <summary>
-    /// Build tools (compiler, ILRepack) delete then recreate the file.
-    /// Wait for the dust to settle before deciding whether the root is truly gone.
-    /// </summary>
-    private void OnRootDeleted(object sender, FileSystemEventArgs e)
+    private void WatchContent(string root, Watched watched, FileSystemWatcher watcher)
     {
-        Task.Run(async () =>
-        {
-            var path = e.FullPath;
-            // wait for 10 seconds to see if the file/directory comes back (common for build output)
-            await Task.Delay(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+        watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.CreationTime;
+        watcher.Changed += (_, e) => Queue(root, Change(e, FileWatcherScope.FileContent));
+        watcher.Created += (_, e) => Queue(root, Change(e, FileWatcherScope.FileContent));
+        watcher.Deleted += (_, e) => Queue(root, Change(e, FileWatcherScope.FileContent));
+        watcher.Renamed += (_, e) => Queue(root, Change(e, FileWatcherScope.FileContent));
+        Start(root, watched, watcher);
+    }
 
-            if (File.Exists(path) || Directory.Exists(path))
+    private void WatchRootLifecycle(string root, Watched watched, string parent)
+    {
+        var watcher = new FileSystemWatcher(parent, Path.GetFileName(root))
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName
+        };
+        var deleted = new PendingChange(root, null, FileChangeType.Deleted, FileWatcherScope.RootLifecycle);
+        watcher.Deleted += (_, _) => Queue(root, deleted);
+        watcher.Renamed += (_, e) =>
+        {
+            if (File.Exists(e.FullPath) && !string.Equals(Path.GetExtension(e.FullPath), Path.GetExtension(root), StringComparison.OrdinalIgnoreCase))
+                Queue(root, deleted);
+            else
+                Raise(root, Change(e, FileWatcherScope.RootLifecycle));
+        };
+        Start(root, watched, watcher);
+    }
+
+    private void Start(string root, Watched watched, FileSystemWatcher watcher)
+    {
+        watcher.Error += (_, e) => OnError(root, watcher, e.GetException());
+        watched.Watchers.Add(watcher);
+        watcher.EnableRaisingEvents = true;
+    }
+
+    private void OnError(string root, FileSystemWatcher watcher, Exception error)
+    {
+        lock (_lock)
+        {
+            if (!_watched.TryGetValue(root, out var watched) || !watched.Watchers.Contains(watcher))
+                return;
+
+            logger?.ZLogWarning($"Changes under '{root}' may be lost: {error.Message}");
+            var isFolder = Directory.Exists(root);
+            if (!isFolder && !File.Exists(root))
             {
-                ScheduleDebouncedNotification(path, FileChangeType.Created, FileWatcherScope.FileContent);
+                Queue(root, new PendingChange(root, null, FileChangeType.Deleted, FileWatcherScope.RootLifecycle));
                 return;
             }
 
-            FileChanged?.Invoke(this, new FileChangedEventArgs
+            if (!watcher.EnableRaisingEvents)
+                Watch(root, watched.Patterns);
+
+            var scope = isFolder ? FileWatcherScope.DirectoryStructure : FileWatcherScope.FileContent;
+            Queue(root, new PendingChange(root, null, FileChangeType.Created, scope));
+        }
+    }
+
+    private void Queue(string root, PendingChange change)
+    {
+        lock (_lock)
+        {
+            if (!_watched.ContainsKey(root))
+                return;
+
+            var key = $"{root}|{change.Scope}|{change.Path}";
+            if (_pending.TryGetValue(key, out var previous))
             {
-                Path = path,
-                ChangeType = FileChangeType.Deleted,
-                Scope = FileWatcherScope.RootLifecycle
-            });
-        });
+                previous.Timer?.Dispose();
+                change = Merge(previous.Change, change);
+            }
+
+            var pending = new Pending(root, change);
+            _pending[key] = pending;
+            var delay = change.Scope == FileWatcherScope.RootLifecycle ? _deleteDelay : _debounceDelay;
+            pending.Timer = new Timer(_ => Fire(key, pending), null, delay, Timeout.InfiniteTimeSpan);
+        }
     }
 
-    private void OnRootRenamed(object sender, RenamedEventArgs e)
+    private void Fire(string key, Pending pending)
     {
-        FileChanged?.Invoke(this, new FileChangedEventArgs
+        lock (_lock)
         {
-            Path = e.FullPath,
-            OldPath = e.OldFullPath,
-            ChangeType = FileChangeType.Renamed,
-            Scope = FileWatcherScope.RootLifecycle
-        });
-    }
+            if (!_pending.TryGetValue(key, out var current) || current != pending)
+                return;
 
-    #endregion
-
-    #region Intermediate directory watcher
-
-    private void WatchDirectoryStructure(string rootPath)
-    {
-        if (!Directory.Exists(rootPath))
-            return;
-
-        var key = $"{rootPath}{DirectoryWatcherSuffix}";
-        var watcher = new FileSystemWatcher(rootPath, "*")
-        {
-            NotifyFilter = NotifyFilters.DirectoryName,
-            EnableRaisingEvents = true,
-            IncludeSubdirectories = true
-        };
-
-        watcher.Created += OnDirectoryStructureChanged;
-        watcher.Deleted += OnDirectoryStructureChanged;
-        watcher.Renamed += OnDirectoryStructureRenamed;
-
-        _watchers[key] = watcher;
-    }
-
-    private void OnDirectoryStructureChanged(object sender, FileSystemEventArgs e)
-    {
-        ScheduleDebouncedNotification(
-            path: e.FullPath,
-            changeType: MapChangeType(e.ChangeType),
-            scope: FileWatcherScope.DirectoryStructure);
-    }
-
-    private void OnDirectoryStructureRenamed(object sender, RenamedEventArgs e)
-    {
-        ScheduleDebouncedNotification(
-            path: e.FullPath,
-            changeType: FileChangeType.Renamed,
-            scope: FileWatcherScope.DirectoryStructure,
-            oldPath: e.OldFullPath);
-    }
-
-    #endregion
-
-    #region Debounce
-
-    private void ScheduleDebouncedNotification(string path, FileChangeType changeType, FileWatcherScope scope, string? oldPath = null)
-    {
-        var key = $"{scope}|{path}";
-        var incoming = new PendingChange(path, oldPath, changeType, scope);
-        _pendingChanges.AddOrUpdate(key, incoming, (_, existing) => MergeChange(existing, incoming));
-
-        if (_debounceTimers.TryRemove(key, out var existingTimer))
-        {
-            existingTimer.Dispose();
+            _pending.Remove(key);
+            pending.Timer?.Dispose();
         }
 
-        var timer = new Timer(_ =>
+        var root = pending.Root;
+        var exists = File.Exists(root) || Directory.Exists(root);
+        if (pending.Change.Scope != FileWatcherScope.RootLifecycle)
         {
-            if (_pendingChanges.TryRemove(key, out var finalChange))
-            {
-                FileChanged?.Invoke(this, new FileChangedEventArgs
-                {
-                    Path = finalChange.Path,
-                    OldPath = finalChange.OldPath,
-                    ChangeType = finalChange.ChangeType,
-                    Scope = finalChange.Scope
-                });
-            }
-
-            if (_debounceTimers.TryRemove(key, out var t))
-            {
-                t.Dispose();
-            }
-        }, null, _debounceDelay, Timeout.InfiniteTimeSpan);
-
-        _debounceTimers[key] = timer;
+            if (exists)
+                Raise(root, pending.Change);
+        }
+        else if (exists)
+            Restore(root);
+        else
+            Raise(root, pending.Change);
     }
 
-    private static PendingChange MergeChange(PendingChange existing, PendingChange incoming)
+    private void Restore(string root)
+    {
+        lock (_lock)
+        {
+            if (!_watched.TryGetValue(root, out var watched))
+                return;
+
+            Watch(root, watched.Patterns);
+            Queue(root, new PendingChange(root, null, FileChangeType.Created, FileWatcherScope.FileContent));
+        }
+    }
+
+    private void Raise(string root, PendingChange change)
+    {
+        lock (_lock)
+        {
+            if (!_watched.ContainsKey(root))
+                return;
+        }
+
+        try
+        {
+            FileChanged?.Invoke(this, new FileChangedEventArgs
+            {
+                Path = change.Path,
+                OldPath = change.OldPath,
+                ChangeType = change.ChangeType,
+                Scope = change.Scope
+            });
+        }
+        catch (Exception ex)
+        {
+            logger?.ZLogError(ex, $"Handling a file change of '{change.Path}' failed: {ex.Message}");
+        }
+    }
+
+    private static PendingChange Change(FileSystemEventArgs e, FileWatcherScope scope) => new(
+        e.FullPath,
+        (e as RenamedEventArgs)?.OldFullPath,
+        e.ChangeType switch
+        {
+            WatcherChangeTypes.Created => FileChangeType.Created,
+            WatcherChangeTypes.Deleted => FileChangeType.Deleted,
+            WatcherChangeTypes.Renamed => FileChangeType.Renamed,
+            _ => FileChangeType.Modified
+        },
+        scope);
+
+    private static PendingChange Merge(PendingChange existing, PendingChange incoming)
     {
         if (existing.ChangeType != FileChangeType.Modified && incoming.ChangeType == FileChangeType.Modified)
             return existing;
 
-        return incoming with
-        {
-            OldPath = incoming.OldPath ?? existing.OldPath
-        };
-    }
-
-    #endregion
-
-    #region Helpers
-
-    private void DisposeWatcher(string key)
-    {
-        if (_watchers.TryRemove(key, out var watcher))
-        {
-            watcher.EnableRaisingEvents = false;
-            watcher.Dispose();
-        }
-
-        if (_debounceTimers.TryRemove(key, out var timer))
-        {
-            timer.Dispose();
-        }
-    }
-
-    private static bool IsDebounceKeyUnderRoot(string debounceKey, string rootPath)
-    {
-        var separatorIndex = debounceKey.IndexOf('|');
-        if (separatorIndex < 0 || separatorIndex >= debounceKey.Length - 1)
-            return false;
-
-        var eventPath = debounceKey[(separatorIndex + 1)..];
-        return IsPathUnderRoot(eventPath, rootPath);
-    }
-
-    private static FileChangeType MapChangeType(WatcherChangeTypes changeType)
-    {
-        return changeType switch
-        {
-            WatcherChangeTypes.Created => FileChangeType.Created,
-            WatcherChangeTypes.Deleted => FileChangeType.Deleted,
-            WatcherChangeTypes.Changed => FileChangeType.Modified,
-            WatcherChangeTypes.Renamed => FileChangeType.Renamed,
-            _ => FileChangeType.Modified
-        };
-    }
-
-    private static bool IsPathUnderRoot(string path, string rootPath)
-    {
-        var normalizedPath = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-        var normalizedRoot = Path.GetFullPath(rootPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-        return normalizedPath.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)
-               || normalizedPath.StartsWith($"{normalizedRoot}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-               || normalizedPath.StartsWith($"{normalizedRoot}{Path.AltDirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+        return incoming with { OldPath = incoming.OldPath ?? existing.OldPath };
     }
 
     private readonly record struct PendingChange(string Path, string? OldPath, FileChangeType ChangeType, FileWatcherScope Scope);
 
-    #endregion
+    private sealed record Watched(string[] Patterns, List<FileSystemWatcher> Watchers);
+
+    private sealed class Pending(string root, PendingChange change)
+    {
+        public string Root { get; } = root;
+        public PendingChange Change { get; } = change;
+        public Timer? Timer { get; set; }
+    }
 }

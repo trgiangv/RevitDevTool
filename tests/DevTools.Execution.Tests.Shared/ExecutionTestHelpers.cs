@@ -223,17 +223,13 @@ public static class ExecutionTestHelpers
     {
         public event EventHandler<FileChangedEventArgs>? FileChanged;
 
-        public void Watch(string path, IEnumerable<string> patterns)
-        {
-        }
+        public HashSet<string> Watched { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public void Unwatch(string path)
-        {
-        }
+        public void Watch(string path, IEnumerable<string> patterns) => Watched.Add(path);
 
-        public void UnwatchAll()
-        {
-        }
+        public void Unwatch(string path) => Watched.Remove(path);
+
+        public void UnwatchAll() => Watched.Clear();
 
         public void Raise(FileChangedEventArgs args) => FileChanged?.Invoke(this, args);
 

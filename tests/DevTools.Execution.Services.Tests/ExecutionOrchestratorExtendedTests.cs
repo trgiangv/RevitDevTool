@@ -8,6 +8,7 @@ using DevTools.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using System.Collections.Concurrent;
 
 namespace DevTools.Execution.Tests;
 
@@ -32,8 +33,8 @@ public sealed class ExecutionOrchestratorExtendedTests
         var (telemetry, operation) = CreateTelemetry();
         using var orchestrator = CreateOrchestrator(telemetry: telemetry.Object);
 
-        var progressMessages = new List<string>();
-        orchestrator.ExecutionProgressChanged += (_, args) => progressMessages.Add(args.Message);
+        var progressMessages = new ConcurrentQueue<string>();
+        orchestrator.ExecutionProgressChanged += (_, args) => progressMessages.Enqueue(args.Message);
 
         var result = await orchestrator.ExecuteAsync(node, TestContext.CancellationToken);
 
