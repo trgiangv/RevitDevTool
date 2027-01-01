@@ -41,7 +41,7 @@ journals and CER files have no process ID, so use `-Since` for those.
 | `event` | Windows Application log | Failed module and exception code; .NET stack of an unhandled exception |
 | `cer` | `%LOCALAPPDATA%\Autodesk\CER\` | `cer.log` of the Autodesk crash reporter, one folder for each product |
 
-Assembly-isolation bind lines appear only in Debug host builds: `scripts/build-host.ps1 -Year <year> -Mode Debug`.
+Assembly-isolation bind lines appear only in Debug host builds: `scripts/build-host.ps1 -HostApp <app> -Year <year> -Mode Debug`.
 
 ## 3. Cause
 

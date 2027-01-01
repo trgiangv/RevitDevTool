@@ -6,22 +6,23 @@
     matches that product and year. Other running years stay up.
     One host builds that host project. Both hosts build RevitDevTool.slnx once
     for the year, which deploys both add-ins.
+    After the deploy, packs the local TestAdapter package into output/nettest
+    when it is missing or older than its sources.
 .PARAMETER HostApp
-    Revit, AutoCAD, or both. Default is both.
+    Revit, AutoCAD, or both. Required.
 .PARAMETER Year
-    One or more Autodesk years, or all. Default is all (2022-2027).
+    One or more Autodesk years (2022-2027), or all. Required.
 .PARAMETER Mode
     Debug or Release. Default is Release.
 .EXAMPLE
-    scripts/build-host.ps1
     scripts/build-host.ps1 -HostApp Revit -Year 2025 -Mode Debug
     scripts/build-host.ps1 -HostApp Revit,AutoCAD -Year 2025,2026
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [string[]]$HostApp = @("Revit", "AutoCAD"),
+    [string[]]$HostApp,
 
-    [string[]]$Year = @("all"),
+    [string[]]$Year,
 
     [ValidateSet("Debug", "Release")]
     [string]$Mode = "Release"
@@ -36,13 +37,17 @@ $allowedYears = @("2022", "2023", "2024", "2025", "2026", "2027")
 $hosts = @($HostApp | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
 $years = @($Year | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
 
+if ($hosts.Count -eq 0 -or $years.Count -eq 0) {
+    throw "Name both -HostApp and -Year, for example: scripts/build-host.ps1 -HostApp Revit -Year 2026"
+}
+
 foreach ($app in $hosts) {
     if ($allowedHosts -notcontains $app) {
         throw "HostApp must be Revit or AutoCAD. Got '$app'."
     }
 }
 
-if ($years.Count -eq 0 -or @($years | Where-Object { $_ -eq "all" }).Count -gt 0) {
+if ($years -contains "all") {
     $years = $allowedYears
 }
 else {
@@ -112,9 +117,46 @@ function Build-HostYear {
     }
 }
 
+function Get-AdapterSourceTime {
+    $inSection = $false
+    $paths = @(foreach ($line in Get-Content -LiteralPath (Join-RepoPath '.github/product-paths.yml')) {
+            if ($line -match '^(\S+):$') { $inSection = $Matches[1] -eq 'nettest' }
+            elseif ($inSection -and $line -match "'((?:source/|props/|Directory\.)[^']*?)(?:/\*\*)?'") { $Matches[1] }
+        })
+    if ($paths.Count -eq 0) { throw "No nettest source paths in .github/product-paths.yml." }
+
+    $root = Join-RepoPath '.'
+    $commit = git -C $root log -1 --format=%ct -- @paths
+    $changed = @(git -C $root diff --name-only HEAD -- @paths) + @(git -C $root ls-files --others --exclude-standard -- @paths)
+    $times = @([DateTimeOffset]::FromUnixTimeSeconds([long]$commit).UtcDateTime)
+    $times += $changed | ForEach-Object { Join-RepoPath $_ } | Where-Object { Test-Path -LiteralPath $_ } |
+        ForEach-Object { (Get-Item -LiteralPath $_ -Force).LastWriteTimeUtc }
+    return $times | Sort-Object -Descending | Select-Object -First 1
+}
+
+function Update-AdapterPackage {
+    [CmdletBinding(SupportsShouldProcess)]
+    param()
+    $package = Get-ChildItem -Path (Join-RepoPath 'output/nettest/RevitDevTool.TestAdapter.*.nupkg') -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+
+    if ($package -and $package.LastWriteTimeUtc -ge (Get-AdapterSourceTime)) {
+        Write-Output "TestAdapter package is current: $($package.Name)."
+        return
+    }
+
+    $reason = if ($package) { "$($package.Name) is older than its sources" } else { "output/nettest has none" }
+    Write-Output "Packing the TestAdapter package: $reason."
+    if ($PSCmdlet.ShouldProcess('output/nettest', 'dotnet run --project build -- pack nettest')) {
+        dotnet run --project (Join-RepoPath 'build') -- pack nettest
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+}
+
 foreach ($hostYear in $years) {
     foreach ($app in $hosts) {
         Stop-HostYear -App $app -HostYear $hostYear
     }
     Build-HostYear -HostYear $hostYear
 }
+Update-AdapterPackage

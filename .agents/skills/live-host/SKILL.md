@@ -62,6 +62,6 @@ report names the host, the year, and the scenarios you did not run.
 
 | Symptom | Cause and fix |
 |---------|---------------|
-| Build fails on locked DLLs | A host of that year runs. `scripts/build-host.ps1` closes it first |
+| Build fails on locked DLLs | A host of that year runs. `scripts/build-host.ps1 -HostApp <app> -Year <year>` closes it first |
 | `list_hosts` is empty after a deploy | The add-in failed at startup: `diagnose-host` skill |
 | The client shows other tools than the four engine tools | Its tool list is stale. Reconnect the server |

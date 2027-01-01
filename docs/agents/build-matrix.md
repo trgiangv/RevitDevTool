@@ -72,12 +72,12 @@ publish as Native AOT for `net10.0-windows` / `win-x64`
 
 ## Host build script
 
-`scripts/build-host.ps1` stops the selected host years, then builds and deploys them. Years run one after another. Other running years stay up. The parameter is `-HostApp` (one dash). With no arguments this is both hosts, every year `2022`–`2027`, configuration `Release`.
+`scripts/build-host.ps1` stops the selected host years, then builds and deploys them. Years run one after another. Other running years stay up. The parameter is `-HostApp` (one dash). `-HostApp` and `-Year` are required: without both, the script stops with an error and does nothing.
 
 | Parameter | Values | Default |
 |-----------|--------|---------|
-| `-HostApp` | `Revit`, `AutoCAD`, or both (`Revit,AutoCAD`) | both |
-| `-Year` | `all`, or one or more of `2022`–`2027` (`2024,2025`) | `all` |
+| `-HostApp` | `Revit`, `AutoCAD`, or both (`Revit,AutoCAD`) | required |
+| `-Year` | `all`, or one or more of `2022`–`2027` (`2024,2025`) | required |
 | `-Mode` | `Debug` or `Release` | `Release` |
 
 For each year the script stops only processes whose install folder is `Revit {year}` or `AutoCAD {year}`, then builds:
@@ -91,10 +91,14 @@ For each year the script stops only processes whose install folder is `Revit {ye
 Configuration is `{Mode}.Autodesk.{Year}`.
 
 ```powershell
-scripts/build-host.ps1
 scripts/build-host.ps1 -HostApp Revit -Year 2025 -Mode Debug
 scripts/build-host.ps1 -HostApp Revit,AutoCAD -Year 2025,2026
 ```
+
+After the deploy, the script runs `pack nettest` once when `output/nettest` has no TestAdapter package, or the
+package is older than the latest commit or uncommitted change in its sources (the `source/`, `props/` and
+`Directory.*` paths of `nettest` in `.github/product-paths.yml`). An old local package makes sample and live tests
+fail against the new add-in.
 
 A direct `dotnet build` on a `UseRevit` / `UseAutoCad` project still deploys, and fails if that host year is running. Use `build-host.ps1`, or pass the compile-only props from `.agents/skills/build/SKILL.md` (shared `DevTools.*` need neither). `Clean` removes the whole AppData bundle of that host.
 

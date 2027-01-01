@@ -13,7 +13,7 @@ call a live host, and NuGet and pytest packages run test suites inside it.
 
 - Building a host project deploys it to `%AppData%` and fails while that host year runs.
   To compile only, pass `-p:DeployAddin=false -p:ILRepackable=false`.
-- `scripts/build-host.ps1 -Year <year>` closes every running host of that year before it deploys.
+- `scripts/build-host.ps1 -HostApp <app> -Year <year>` closes every running host of that app and year before it deploys.
 - Start hosts with the MCP tool `launch_host`; it answers the add-in security dialog. A host
   started directly waits on that dialog.
 - Shared code compiles for net48, net8, and net10, and uses no Revit or AutoCAD API types.

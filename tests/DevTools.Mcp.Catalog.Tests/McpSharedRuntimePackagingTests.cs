@@ -124,7 +124,7 @@ public sealed class McpSharedRuntimePackagingTests
     }
 
     private const string HostBuildHint =
-        "ILRepack host (no ModelContextProtocol*.dll siblings): build with ILRepackable=true, e.g. scripts/build-host.ps1 -Year 2025";
+        "ILRepack host (no ModelContextProtocol*.dll siblings): build with ILRepackable=true, e.g. scripts/build-host.ps1 -HostApp Revit -Year 2025";
 
     private const string ToolsetBuildHint =
         "Build toolset: dotnet build samples/McpToolsetDemo -c Debug.Autodesk.2025";

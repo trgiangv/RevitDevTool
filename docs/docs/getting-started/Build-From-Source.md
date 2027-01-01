@@ -47,11 +47,11 @@ Framework mapping:
 
 ## Focused Build
 
-`scripts/build-host.ps1` with no arguments stops and deploys both hosts for every year `2022`–`2027` in `Release`. One host builds that host project. Both hosts build `RevitDevTool.slnx` once per year. Parameters and project paths: [build-matrix.md](https://github.com/trgiangv/RevitDevTool/blob/develop/docs/agents/build-matrix.md#host-build-script).
+`scripts/build-host.ps1` stops and deploys the hosts and years you name. `-HostApp` and `-Year` are required. One host builds that host project. Both hosts build `RevitDevTool.slnx` once per year. Parameters and project paths: [build-matrix.md](https://github.com/trgiangv/RevitDevTool/blob/develop/docs/agents/build-matrix.md#host-build-script).
 
 ```powershell
-scripts/build-host.ps1
 scripts/build-host.ps1 -HostApp Revit -Year 2025 -Mode Debug
+scripts/build-host.ps1 -HostApp Revit,AutoCAD -Year all
 ```
 
 A solution build that does not stop a running host:
