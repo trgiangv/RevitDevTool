@@ -1,0 +1,50 @@
+line-length = 120
+target-version = "py310"
+extend-exclude = ["libs", "samples"]
+include = [
+    "source/RevitDevTool.PyTest/src/**/*.py",
+    "source/RevitDevTool.PyTest/tests/plugin/**/*.py",
+    "source/RevitDevTool.PyTest/tests/golden/**/*.py",
+    "source/DevTools.Execution/Resources/scripts/*.py",
+]
+
+[per-file-target-version]
+"**/Resources/scripts/Ipy*.py" = "py37"
+"**/Resources/scripts/Output.py" = "py37"
+
+[lint]
+select = ["ALL"]
+ignore = [
+    "COM812",
+    "CPY",
+    "D",
+    "EM",
+    "INP001",
+    "PERF203",
+    "PLC0415",
+    "PTH100",
+    "S603",
+    "TRY003",
+]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[lint.mccabe]
+max-complexity = 9
+
+[lint.pylint]
+max-args = 5
+max-branches = 9
+max-statements = 30
+
+[lint.per-file-ignores]
+"**/tests/{plugin,golden}/**" = ["PLR2004", "S101", "SLF001"]
+"**/revitdevtool_pytest/{dialog_resolver,reporting}.py" = ["BLE001"]
+"**/revitdevtool_pytest/discovery.py" = ["PTH208"]
+"**/Resources/scripts/{IpyDebugger,IpyTestDriver,Output}.py" = ["ANN", "FA", "PTH", "UP"]
+"**/Resources/scripts/IpyDebugger.py" = ["BLE001", "FBT002", "S110", "SLF001"]
+"**/Resources/scripts/IpyTestDriver.py" = ["BLE001", "FBT003", "N802"]
+"**/Resources/scripts/{Parser,PytestRunner,ToolInvoke,ToolParser}.py" = ["BLE001"]
+"**/Resources/scripts/Setup{Revit,Acad}.py" = ["E402", "PLR2004", "PTH"]
+"**/Resources/scripts/Stop.py" = ["SLF001"]

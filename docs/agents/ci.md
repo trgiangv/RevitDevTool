@@ -40,6 +40,10 @@ all ──► result
   `build/Products/ProductPaths.cs` and `ProjectGraph.cs`) and `.github/ci-jobs.json`.
 - The test stage and `Build.Tests` refuse a stale copy of either, so a missed `paths` run fails CI, not a silent skip.
 - Each test project belongs to one product; see [build-matrix.md](build-matrix.md#commands).
+- `Product.CheckedPaths` are files a product's job checks but does not ship. They are in `product-paths.yml` only, not in
+  bump warnings or release notes. `pytest` lists `ruff.toml`, `ty.toml` and the add-in's Python scripts.
+- `ci pytest` fails on an inline Python suppression or a nested ruff or ty configuration (`build/Tools/PythonSuppressions.cs`),
+  then runs `pixi run lint`.
 - Files that every .NET product lists (`build/**`, `props/**`, `Directory.*.props`, `global.json`, `tests/*`, both
   generated files) start every .NET job.
 

@@ -61,6 +61,15 @@ public sealed class ProductPathsTests
     }
 
     [TestMethod]
+    public void Checked_paths_start_but_do_not_bump()
+    {
+        const string Script = "source/DevTools.Execution/Resources/scripts/Parser.py";
+
+        Assert.IsTrue(ProductPaths.Matches(ProductPaths.Triggers(RepositoryRoot, Product.PyTest), Script));
+        Assert.IsFalse(ProductPaths.Matches(ProductPaths.Compute(RepositoryRoot, Product.PyTest), Script));
+    }
+
+    [TestMethod]
     public void Missing_reference_names_the_project()
     {
         Project("source/Broken/Broken.csproj", @"..\Gone\Gone.csproj");

@@ -1,0 +1,38 @@
+[src]
+include = [
+    "source/RevitDevTool.PyTest/src",
+    "source/RevitDevTool.PyTest/tests/plugin",
+    "source/RevitDevTool.PyTest/tests/golden",
+    "source/DevTools.Execution/Resources/scripts",
+]
+
+[environment]
+python = "source/RevitDevTool.PyTest/.pixi/envs/default"
+python-version = "3.14"
+python-platform = "win32"
+
+[analysis]
+allowed-unresolved-imports = ["clr", "System"]
+respect-type-ignore-comments = false
+
+[rules]
+all = "error"
+missing-override-decorator = "ignore"
+truthiness-test-of-none-union = "ignore"
+
+[[overrides]]
+include = ["source/DevTools.Execution/Resources/scripts/Ipy*.py", "source/DevTools.Execution/Resources/scripts/Output.py"]
+
+[overrides.rules]
+deprecated = "ignore"
+invalid-assignment = "ignore"
+missing-attribute = "ignore"
+
+[overrides.analysis]
+allowed-unresolved-imports = ["_pydevd_bundle.**", "imp", "pydevd", "pyrevit"]
+
+[[overrides]]
+include = ["source/DevTools.Execution/Resources/scripts/Stop.py"]
+
+[overrides.rules]
+missing-attribute = "ignore"

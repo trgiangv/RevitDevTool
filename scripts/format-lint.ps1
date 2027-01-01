@@ -8,6 +8,10 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $scopes = @('source', 'tests', 'build')
 $hostConfiguration = 'Debug.Autodesk.2025'
 $stylerConfig = Join-Path $repoRoot 'Settings.XamlStyler'
+$pythonManifest = 'source/RevitDevTool.PyTest/pyproject.toml'
+$pythonClient = 'source/RevitDevTool.PyTest'
+$pythonScripts = 'source/DevTools.Execution/Resources/scripts'
+$pythonScope = "^($pythonClient/(src|tests/(plugin|golden))|$pythonScripts)/.*\.py$"
 $remaining = [Collections.Generic.List[string]]::new()
 Set-Location $repoRoot
 
@@ -25,6 +29,34 @@ function Format-Xaml([string] $file) {
     Invoke-Dotnet @('tool', 'run', 'xstyler', '--', '--file', $file, '--config', $stylerConfig)
     $text = [IO.File]::ReadAllText($file).TrimStart([char] 0xFEFF).Replace("`r`n", "`n")
     [IO.File]::WriteAllText($file, $text, [Text.UTF8Encoding]::new($false))
+}
+
+function Find-Pixi {
+    $installed = Join-Path $env:APPDATA 'RevitDevTool\bin\pixi.exe'
+    $pixi = (Get-Command pixi -ErrorAction SilentlyContinue).Source ?? (Test-Path $installed ? $installed : $null)
+    if (-not $pixi) { throw 'pixi is not found; install it from https://pixi.sh to format and check Python.' }
+    $pixi
+}
+
+function Invoke-Python([string[]] $Files) {
+    $pixi = Find-Pixi
+    $run = @('run', '--manifest-path', $pythonManifest)
+    $output = & $pixi @run ruff format @Files 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "ruff format failed:`n$($output -join "`n")" }
+    Add-Findings $pixi ($run + @('ruff', 'check', '--fix', '--ignore-noqa', '--output-format', 'concise') + $Files)
+    $client = @($Files | Where-Object { $_.StartsWith("$pythonClient/") })
+    $scripts = @($Files | Where-Object { $_.StartsWith("$pythonScripts/") })
+    if (-not $Files -or $client) {
+        Add-Findings $pixi ($run + @('ty', 'check', '--output-format', 'concise', '--python-version', '3.10') + ($client ? $client : @($pythonClient)))
+    }
+    if (-not $Files -or $scripts) {
+        Add-Findings $pixi ($run + @('ty', 'check', '--output-format', 'concise') + ($scripts ? $scripts : @($pythonScripts)))
+    }
+}
+
+function Add-Findings([string] $Tool, [string[]] $Arguments) {
+    $output = & $Tool @Arguments 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ }
+    if ($LASTEXITCODE -ne 0) { $output | ForEach-Object { $remaining.Add($_) } }
 }
 
 function Find-Project([string] $file) {
@@ -56,7 +88,8 @@ try {
             Invoke-Dotnet (@('format', 'style', 'RevitDevTool.slnx', '--include') + $include + @('--exclude', 'libs/', '--severity', 'warn', '--no-restore'))
             Add-Remaining (@('format', 'style', 'RevitDevTool.slnx', '--include') + $include + @('--exclude', 'libs/', '--severity', 'warn', '--no-restore', '--verify-no-changes'))
         }
-        $done = "all .cs/.xaml under $($include -join ', ')"
+        Invoke-Python @()
+        $done = "all .cs/.xaml under $($include -join ', ') and all Python in scope"
     }
     else {
         if (-not $Paths) { $Paths = Get-ChangedPaths }
@@ -64,11 +97,12 @@ try {
             $full = [IO.Path]::GetFullPath($path, $repoRoot)
             $relative = [IO.Path]::GetRelativePath($repoRoot, $full).Replace('\', '/')
             if ($relative -notmatch "^($($scopes -join '|'))/" -or $relative -match '/(bin|obj)/') { continue }
-            if ($full -notmatch '\.(cs|xaml)$' -or -not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+            $isPython = $relative -cmatch $pythonScope
+            if (($full -notmatch '\.(cs|xaml)$' -and -not $isPython) -or -not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
             $relative
         }
         if (-not $files) {
-            Write-Output "Nothing to format: no changed .cs/.xaml file under $($scopes -join '/, ')/."
+            Write-Output "Nothing to format: no changed .cs/.xaml/.py file under $($scopes -join '/, ')/."
             exit 0
         }
 
@@ -84,6 +118,8 @@ try {
             Invoke-Dotnet (@('format', $project) + $include + @('--severity', 'warn') + $restore)
             Add-Remaining (@('format', 'style', $project) + $include + @('--severity', 'warn', '--no-restore', '--verify-no-changes'))
         }
+        $python = @($files | Where-Object { $_.EndsWith('.py') })
+        if ($python) { Invoke-Python $python }
         $done = $files -join ', '
     }
 }

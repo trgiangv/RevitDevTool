@@ -164,6 +164,9 @@ nettest:
   - 'tests/DevTools.Utilities.Tests/**'
 pytest:
   - 'source/RevitDevTool.PyTest/**'
+  - 'ruff.toml'
+  - 'ty.toml'
+  - 'source/DevTools.Execution/Resources/scripts/**'
 docs:
   - 'docs/**'
 workflows:

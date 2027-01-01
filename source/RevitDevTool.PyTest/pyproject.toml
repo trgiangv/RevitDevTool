@@ -40,10 +40,7 @@ Changelog = "https://github.com/trgiangv/RevitDevTool/blob/develop/source/RevitD
 packages = ["src/revitdevtool_pytest"]
 
 [tool.ruff]
-target-version = "py310"
-
-[tool.ruff.lint]
-ignore = ["UP032", "UP009", "FLY002"]
+extend = "../../ruff.toml"
 
 [tool.pixi.workspace]
 channels = ["conda-forge"]
@@ -51,15 +48,19 @@ platforms = ["win-64"]
 
 [tool.pixi.dependencies]
 python = "3.14.*"
-ruff = "*"
+ruff = "==0.17.8"
+ty = "==1.5.0"
 python-build = "*"
 hatchling = "*"
 
 [tool.pixi.pypi-dependencies]
 revitdevtool_pytest = { path = ".", editable = true }
+mcp = ">=2.4.0,<3"
+packaging = ">=26.4,<27"
+types-pywin32 = ">=312"
 
 [tool.pixi.tasks]
-lint = "ruff check src tests/plugin tests/golden && ruff format --check src tests/plugin tests/golden"
+lint = { cmd = "ruff check --ignore-noqa && ruff format --check && ty check source/RevitDevTool.PyTest --python-version 3.10 && ty check source/DevTools.Execution/Resources/scripts", cwd = "../.." }
 test = "pytest tests/plugin tests/golden"
 build = "python -m build --no-isolation"
 live = "pytest -c tests/live.ini --rootdir ."

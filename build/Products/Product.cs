@@ -53,6 +53,9 @@ public sealed record Product(
         VersionGrammar.SemVer,
         ["RevitDevTool.TestAdapter.{0}.nupkg"]);
 
+    /// <summary>Paths this product's CI job checks but does not ship: they start the job, not a bump or a changelog line.</summary>
+    public string[] CheckedPaths { get; init; } = [];
+
     public static Product PyTest { get; } = new(
         "pytest",
         [],
@@ -60,7 +63,10 @@ public sealed record Product(
         "source/RevitDevTool.PyTest/pyproject.toml",
         "source/RevitDevTool.PyTest/CHANGELOG.md",
         VersionGrammar.Pep440,
-        ["revitdevtool_pytest-{0}-py3-none-any.whl", "revitdevtool_pytest-{0}.tar.gz"]);
+        ["revitdevtool_pytest-{0}-py3-none-any.whl", "revitdevtool_pytest-{0}.tar.gz"])
+    {
+        CheckedPaths = ["ruff.toml", "ty.toml", "source/DevTools.Execution/Resources/scripts/**"]
+    };
 
     public static IReadOnlyList<Product> All { get; } = [Daemon, Addin, NetTest, PyTest];
 

@@ -1,7 +1,7 @@
 # Code rules
 
-Two scopes. The [platform rules](#platform-rules) hold for every project in `source/`. The other sections hold for the
-four projects below.
+The [platform rules](#platform-rules) hold for every C# project in `source/`, and the [Python rules](#python-rules) for the
+platform's Python. The other sections hold for the four projects below.
 
 Strict scope: `source/DevTools.Daemon`, `DevTools.Daemon.Core`, `DevTools.Mcp.Engine`, and `DevTools.Mcp`
 (one list in `tests/DevTools.Daemon.Tests/Architecture/RepoRoot.cs`). Decision:
@@ -30,6 +30,24 @@ Scope: every project in `source/` outside the strict scope; a new project is in 
 |---|---|---|
 | The type, method, complexity, constructor, code-behind and folder limits of [Structure](#structure) | A type is at most 200 lines | `PlatformRulesTests.Shape_stays_in_limits` |
 | A `catch` for every exception uses the exception or rethrows | `catch (IOException)` when only that is expected; else log it or return it | `PlatformRulesTests.No_new_silent_catch` |
+| No thread waits for the UI thread: a closing host waits there for its workers | `Dispatcher.BeginInvoke(...)`, never `Dispatcher.Invoke(...)` | `PlatformRulesTests.No_thread_waits_for_dispatcher` |
+
+## Python rules
+
+Scope: `source/RevitDevTool.PyTest` (`src`, `tests/plugin`, `tests/golden`) and the scripts in
+`source/DevTools.Execution/Resources/scripts`. `ruff.toml` and `ty.toml` at the repo root are the only configuration;
+the reason for an exception is the per-file entry that names it. `samples/` and the live host suites are out of scope.
+`pixi run lint` in `source/RevitDevTool.PyTest` runs every check with the pinned ruff and ty; `ci pytest` runs it.
+
+| Rule | Example | Check |
+|---|---|---|
+| Every ruff rule is on except the short `ignore` list; complexity at most 9, at most 5 arguments, 9 branches and 30 statements | Extract a named function; pass a dataclass | `source/RevitDevTool.PyTest/pyproject.toml` |
+| `ruff format` output, line length 120 | `pwsh -File scripts/format-lint.ps1` | `scripts/format-lint.ps1` |
+| Every ty rule is an error, client on Python 3.10 and scripts on the add-in's Python | `str \| None` where a value can be missing | `build/Modules/Test/TestPyTestModule.cs` |
+| No inline suppression and no second configuration file | Fix the code; else add a per-file entry in `ruff.toml` or `ty.toml` | `PythonRulesTests.No_inline_suppressions` |
+| A change to the scripts, `ruff.toml` or `ty.toml` starts the `pytest` CI job | `Product.CheckedPaths` | `ProductPathsTests.Checked_paths_start_but_do_not_bump` |
+| The scripts that IronPython runs (`IpyDebugger.py`, `IpyTestDriver.py`, `Output.py`) use Python 2.7 and 3.4 syntax: no annotations, no f-strings | `"{}".format(x)` | review |
+| Every function is annotated; `Any` only at a boundary with untyped data | `TypedDict`, `Protocol`, `X \| None` | `source/RevitDevTool.PyTest/pyproject.toml` |
 
 ## Structure
 
