@@ -10,7 +10,7 @@ include = [
 
 [per-file-target-version]
 "**/Resources/scripts/Ipy*.py" = "py37"
-"**/Resources/scripts/Output.py" = "py37"
+"**/Resources/scripts/{LostClient,Output}.py" = "py37"
 
 [lint]
 select = ["ALL"]
@@ -42,9 +42,9 @@ max-statements = 30
 "**/tests/{plugin,golden}/**" = ["PLR2004", "S101", "SLF001"]
 "**/revitdevtool_pytest/{dialog_resolver,reporting}.py" = ["BLE001"]
 "**/revitdevtool_pytest/discovery.py" = ["PTH208"]
-"**/Resources/scripts/{IpyDebugger,IpyTestDriver,Output}.py" = ["ANN", "FA", "PTH", "UP"]
+"**/Resources/scripts/{IpyDebugger,IpyTestDriver,LostClient,Output}.py" = ["ANN", "FA", "PTH", "UP"]
 "**/Resources/scripts/IpyDebugger.py" = ["BLE001", "FBT002", "S110", "SLF001"]
 "**/Resources/scripts/IpyTestDriver.py" = ["BLE001", "FBT003", "N802"]
 "**/Resources/scripts/{Parser,PytestRunner,ToolInvoke,ToolParser}.py" = ["BLE001"]
 "**/Resources/scripts/Setup{Revit,Acad}.py" = ["E402", "PLR2004", "PTH"]
-"**/Resources/scripts/Stop.py" = ["SLF001"]
+"**/Resources/scripts/{LostClient,Stop}.py" = ["SLF001"]

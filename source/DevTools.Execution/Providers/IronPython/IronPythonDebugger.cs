@@ -204,10 +204,7 @@ public static class IronPythonDebugger
                 ended.TrySetException(ex);
             }
         })
-        {
-            IsBackground = true,
-            Name = "IronPython pydevd listen",
-        }.Start();
+        { IsBackground = true, Name = "IronPython pydevd listen" }.Start();
         return ended.Task;
     }
     private static void ListenOnDedicatedThread(object engine, DebugEndpoint endpoint, ILogger? logger)
@@ -238,5 +235,6 @@ public static class IronPythonDebugger
     {
         DlrScriptHost.SetVariable(scope, PythonInstances.Port, port);
         DlrScriptHost.Execute(engine, ListenScript, scope);
+        DlrScriptHost.Execute(engine, PythonEmbedded.LostClientScript, scope);
     }
 }

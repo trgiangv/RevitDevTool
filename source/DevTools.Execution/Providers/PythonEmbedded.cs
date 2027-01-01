@@ -32,6 +32,7 @@ public static class PythonEmbedded
     private static string ToolInvokeSourcePath => $"{ExecutionScriptsPrefix}.ToolInvoke.py";
     private static string PytestRunnerSourcePath => $"{ExecutionScriptsPrefix}.PytestRunner.py";
     private static string IpyDebuggerSourcePath => $"{ExecutionScriptsPrefix}.IpyDebugger.py";
+    private static string LostClientSourcePath => $"{ExecutionScriptsPrefix}.LostClient.py";
     private static string IpyTestDriverSourcePath => $"{ExecutionScriptsPrefix}.IpyTestDriver.py";
 
     private static string OutputSourcePath => $"{ExecutionScriptsPrefix}.Output.py";
@@ -50,6 +51,7 @@ public static class PythonEmbedded
     public static string PixiTomlPath => TryGetCached(PixiTomlSourcePath, ScriptPathCache);
     public static string IpyTestDriverScriptPath => TryGetCached(IpyTestDriverSourcePath, ScriptPathCache);
     public static string IpyDebuggerScript => TryGetCached(IpyDebuggerSourcePath, ScriptCache);
+    public static string LostClientScript => TryGetCached(LostClientSourcePath, ScriptCache);
     public static string ToolInvokeScript => TryGetCached(ToolInvokeSourcePath, ScriptCache);
     public static string PytestRunnerScript => TryGetCached(PytestRunnerSourcePath, ScriptCache);
     public static string OutputScript => TryGetCached(OutputSourcePath, ScriptCache);
@@ -64,6 +66,7 @@ public static class PythonEmbedded
         ToolInvokeSourcePath,
         PytestRunnerSourcePath,
         IpyDebuggerSourcePath,
+        LostClientSourcePath,
         OutputSourcePath,
         SetupSourcePath,
         ResetSourcePath,
@@ -131,13 +134,9 @@ public static class PythonEmbedded
                 line.TrimStart().TrimEnd().StartsWith("tls-root-certs", StringComparison.OrdinalIgnoreCase));
 
             if (tlsLineIndex >= 0)
-            {
                 lines[tlsLineIndex] = rootCertsSystem;
-            }
             else
-            {
                 lines.Add(rootCertsSystem);
-            }
 
             File.WriteAllLines(configPath, lines);
         }

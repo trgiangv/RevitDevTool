@@ -90,5 +90,6 @@ public static class PythonDebugger
     {
         scope.Set(PythonInstances.Port, new PyInt(port));
         scope.Exec(ListenScript);
+        scope.Exec(PythonEmbedded.LostClientScript);
     }
 }

@@ -21,7 +21,11 @@ missing-override-decorator = "ignore"
 truthiness-test-of-none-union = "ignore"
 
 [[overrides]]
-include = ["source/DevTools.Execution/Resources/scripts/Ipy*.py", "source/DevTools.Execution/Resources/scripts/Output.py"]
+include = [
+    "source/DevTools.Execution/Resources/scripts/Ipy*.py",
+    "source/DevTools.Execution/Resources/scripts/LostClient.py",
+    "source/DevTools.Execution/Resources/scripts/Output.py",
+]
 
 [overrides.rules]
 deprecated = "ignore"
