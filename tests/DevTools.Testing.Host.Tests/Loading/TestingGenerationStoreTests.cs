@@ -180,7 +180,73 @@ public sealed class TestingGenerationStoreTests
         }
 
         string Folder(int processId, long startTicks) =>
-            Path.Combine(workspace.GenerationsRoot, TestingGenerationStore.ProcessFolderName(processId, startTicks));
+            Path.Combine(workspace.GenerationsRoot, ProcessFolders.Name(processId, startTicks));
+    }
+
+    [TestMethod]
+    public void Start_removes_ended_sessions()
+    {
+        using var workspace = new GenerationWorkspace();
+        var ended = Session(workspace, ProcessFolders.Name(int.MaxValue - 3, 1));
+        File.WriteAllText(Path.Combine(ended, "host.dwg"), "x");
+        var live = Session(workspace, ProcessFolders.Current);
+        var shared = Session(workspace, ProcessFolders.Name(int.MaxValue - 3, 1));
+        Directory.CreateDirectory(Path.Combine(shared, "DevTools.NUnit", ProcessFolders.Current));
+        var unowned = Directory.CreateDirectory(Path.Combine(workspace.Root, Guid.NewGuid().ToString("D"))).FullName;
+        var unrelated = Directory.CreateDirectory(
+            Path.Combine(workspace.Root, "project", "DevTools.MSTest", ProcessFolders.Name(int.MaxValue - 3, 1))).FullName;
+
+        _ = new TestingGenerationStore(SessionRoot(workspace));
+
+        Assert.IsFalse(Directory.Exists(ended));
+        Assert.IsTrue(Directory.Exists(live));
+        Assert.IsTrue(Directory.Exists(shared));
+        Assert.IsTrue(Directory.Exists(unowned));
+        Assert.IsTrue(Directory.Exists(unrelated));
+    }
+
+    [TestMethod]
+    public void Session_cleanup_keeps_link_targets()
+    {
+        using var workspace = new GenerationWorkspace();
+        var kept = workspace.Write(Path.Combine("target", "model.rvt"), "keep");
+        var ended = Session(workspace, ProcessFolders.Name(int.MaxValue - 3, 1));
+        using (var link = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                   "cmd.exe", $"/c mklink /J \"{Path.Combine(ended, "link")}\" \"{Path.GetDirectoryName(kept)}\"")
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+        })!)
+        {
+            link.WaitForExit();
+            Assert.AreEqual(0, link.ExitCode);
+        }
+
+        _ = new TestingGenerationStore(SessionRoot(workspace));
+
+        Assert.IsFalse(Directory.Exists(ended));
+        Assert.AreEqual("keep", File.ReadAllText(kept));
+    }
+
+    [TestMethod]
+    public void Plain_temp_keeps_session_folders()
+    {
+        using var workspace = new GenerationWorkspace();
+        var ended = Session(workspace, ProcessFolders.Name(int.MaxValue - 3, 1));
+
+        _ = new TestingGenerationStore(Path.Combine(workspace.Root, "DevTools.MSTest"));
+
+        Assert.IsTrue(Directory.Exists(ended));
+    }
+
+    private static string SessionRoot(GenerationWorkspace workspace) =>
+        Path.Combine(workspace.Root, Guid.NewGuid().ToString("D"), "DevTools.MSTest");
+
+    private static string Session(GenerationWorkspace workspace, string processFolder)
+    {
+        var root = SessionRoot(workspace);
+        Directory.CreateDirectory(Path.Combine(root, processFolder, "gen"));
+        return Path.GetDirectoryName(root)!;
     }
 
     [TestMethod]

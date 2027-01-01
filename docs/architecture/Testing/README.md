@@ -419,6 +419,11 @@ and, at start, the folders of processes that no longer run (pid gone or start ti
 different). It never removes a live process's folder. Files a process still holds
 (net48 loaded generations) stay until a later start.
 
+Revit gives each process its own `%TEMP%\<guid>` and leaves it behind when the process is killed. When the
+store starts inside such a session folder, `ProcessFolders` also removes each sibling session folder whose
+`DevTools.*\<pid>-<start ticks>` owners have all ended, host files included. A session folder without an owner
+folder is kept. Links inside are removed, not followed. The last killed session stays until the next host starts.
+
 Generation documents live under `Loading/Generation`. Records are
 `TestingGenerationPlan` and `TestingGenerationManifest`.
 `ITestingGenerationPolicy` is its own contract.

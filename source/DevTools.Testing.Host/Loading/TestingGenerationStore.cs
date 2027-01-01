@@ -1,7 +1,5 @@
 using DevTools.Testing.Host.Loading.Generation;
 using System.Collections.Concurrent;
-using System.Diagnostics;
-using System.Globalization;
 
 namespace DevTools.Testing.Host.Loading;
 
@@ -21,9 +19,10 @@ public sealed class TestingGenerationStore : IDisposable
     public TestingGenerationStore(string? generationsRootDirectory = null)
     {
         var root = generationsRootDirectory ?? Path.Combine(Path.GetTempPath(), "DevTools.Testing");
-        var processFolder = ProcessFolderName(Environment.ProcessId, CurrentProcessStartTicks());
-        _processDirectory = Path.Combine(root, processFolder);
-        RemoveFoldersOfEndedProcesses(root, processFolder);
+        _processDirectory = Path.Combine(root, ProcessFolders.Current);
+        foreach (var folder in ProcessFolders.Ended(root))
+            TryDeleteDirectory(folder);
+        ProcessFolders.RemoveEndedSessions(root);
     }
 
     // Deterministic test/diagnostic seam; callers must not mutate staging content.
@@ -137,69 +136,6 @@ public sealed class TestingGenerationStore : IDisposable
         {
             if (string.IsNullOrWhiteSpace(file.SourcePath) || !File.Exists(file.SourcePath))
                 throw new TestingGenerationBuildException($"Generation file not found: {file.SourcePath}");
-        }
-    }
-
-    internal static string ProcessFolderName(int processId, long startTicks) =>
-        processId.ToString(CultureInfo.InvariantCulture) + "-" + startTicks.ToString(CultureInfo.InvariantCulture);
-
-    private static long CurrentProcessStartTicks()
-    {
-        using var process = Process.GetCurrentProcess();
-        return process.StartTime.ToUniversalTime().Ticks;
-    }
-
-    private static void RemoveFoldersOfEndedProcesses(string root, string ownFolder)
-    {
-        if (!Directory.Exists(root))
-            return;
-
-        IEnumerable<string> folders;
-        try
-        {
-            folders = Directory.EnumerateDirectories(root).ToList();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        foreach (var folder in folders)
-        {
-            var name = Path.GetFileName(folder);
-            if (!string.Equals(name, ownFolder, StringComparison.OrdinalIgnoreCase)
-                && TryParseProcessFolder(name, out var processId, out var startTicks)
-                && !IsRunning(processId, startTicks))
-            {
-                TryDeleteDirectory(folder);
-            }
-        }
-    }
-
-    private static bool TryParseProcessFolder(string name, out int processId, out long startTicks)
-    {
-        processId = 0;
-        startTicks = 0;
-        var separator = name.IndexOf('-');
-        return separator > 0
-               && int.TryParse(name.Substring(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out processId)
-               && long.TryParse(name.Substring(separator + 1), NumberStyles.None, CultureInfo.InvariantCulture, out startTicks);
-    }
-
-    private static bool IsRunning(int processId, long startTicks)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return process.StartTime.ToUniversalTime().Ticks == startTicks;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (Exception)
-        {
-            return true;
         }
     }
 
