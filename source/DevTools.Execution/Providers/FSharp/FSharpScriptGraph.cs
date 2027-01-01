@@ -197,23 +197,6 @@ internal static partial class FSharpScriptGraph
     }
 }
 
-internal sealed class TempFileCollection(IEnumerable<string> files) : IDisposable
-{
-    private readonly string[] _files = files.ToArray();
-
-    public void Dispose()
-    {
-        foreach (var file in _files)
-        {
-            try { File.Delete(file); }
-            catch
-            {
-                /* ignore */
-            }
-        }
-    }
-}
-
 internal readonly record struct PackageDirective(string FilePath, int LineNumber, string OriginalLine, string PackageId, string? Version);
 internal readonly record struct ReferenceDirective(string FilePath, int LineNumber, string Reference);
 internal readonly record struct ScriptNode(string Path, string[] Lines, IReadOnlyDictionary<int, string> LoadTargets);

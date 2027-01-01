@@ -87,12 +87,6 @@ public sealed class PythonJsonSerializer : ICustomSerializer
         using (Py.GIL())
         {
             var jsonStr = CallSerialize(value, maxDepth, maxItems);
-            if (jsonStr is null)
-            {
-                writer.WriteStringValue(value.GetType().FullName);
-                return;
-            }
-
             using var doc = JsonDocument.Parse(jsonStr);
             doc.RootElement.WriteTo(writer);
         }
@@ -108,15 +102,15 @@ public sealed class PythonJsonSerializer : ICustomSerializer
         try
         {
             using (Py.GIL())
-                return Convert.ToString(value, CultureInfo.InvariantCulture);
+                return value.ToString();
         }
-        catch
+        catch (Exception ex)
         {
-            return value.GetType().FullName;
+            return $"{value.GetType().FullName}: {ex.Message}";
         }
     }
 
-    private string? CallSerialize(object value, int maxDepth, int maxItems)
+    private string CallSerialize(object value, int maxDepth, int maxItems)
     {
         try
         {
@@ -127,9 +121,13 @@ public sealed class PythonJsonSerializer : ICustomSerializer
             using var result = fn.Invoke(pyVal, pyDepth, pyMaxItems);
             return result.ToString(CultureInfo.InvariantCulture);
         }
-        catch
+        catch (Exception ex)
         {
-            return null;
+            return JsonSerializer.Serialize(new Dictionary<string, string?>
+            {
+                ["$type"] = value.GetType().FullName,
+                ["$error"] = ex.Message
+            });
         }
     }
 

@@ -192,32 +192,12 @@ public sealed class IpyTestExecutionService(IScriptExecutionStrategyFactory stra
 
         var requestBody = JsonSerializer.Serialize(new IpyDriverFileRequest(
             testPath, workspaceRoot, prefix, nodeIds, ioPaths.ResultPath, maxfail));
+        using var temp = new TempFileCollection([ioPaths.RequestPath, ioPaths.ResultPath]);
         await File.WriteAllTextAsync(ioPaths.RequestPath, requestBody, cancellationToken);
 
-        try
-        {
-            var strategy = strategyFactory.Create(ExecutionMode.IronPython, driverPath, workspaceRoot);
-            var exec = await strategy.ExecuteAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
-            return ReadPayload(ioPaths.ResultPath, testPath, prefix, exec);
-        }
-        finally
-        {
-            TryDelete(ioPaths.RequestPath);
-            TryDelete(ioPaths.ResultPath);
-        }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch
-        {
-            // best effort
-        }
+        var strategy = strategyFactory.Create(ExecutionMode.IronPython, driverPath, workspaceRoot);
+        var exec = await strategy.ExecuteAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        return ReadPayload(ioPaths.ResultPath, testPath, prefix, exec);
     }
 
     private static DriverPayload ReadPayload(

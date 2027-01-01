@@ -61,22 +61,16 @@ public sealed class DebugPortLease : IDisposable
             lease = new DebugPortLease(socket, mutex, bound, isPreferred: port != 0 && bound == port);
             return true;
         }
-        catch (AbandonedMutexException)
-        {
-            DisposeQuietly(socket);
-            DisposeQuietly(mutex);
-            return false;
-        }
         catch (SocketException)
         {
-            DisposeQuietly(socket);
-            DisposeQuietly(mutex);
+            socket?.Dispose();
+            mutex?.Dispose();
             return false;
         }
         catch
         {
-            DisposeQuietly(socket);
-            DisposeQuietly(mutex);
+            socket?.Dispose();
+            mutex?.Dispose();
             throw;
         }
     }
@@ -115,19 +109,7 @@ public sealed class DebugPortLease : IDisposable
             return;
 
         _disposed = true;
-        DisposeQuietly(_socket);
-        DisposeQuietly(_mutex);
-    }
-
-    private static void DisposeQuietly(IDisposable? resource)
-    {
-        try
-        {
-            resource?.Dispose();
-        }
-        catch
-        {
-            // Port hand-off; a dispose race must not fail listen.
-        }
+        _socket.Dispose();
+        _mutex?.Dispose();
     }
 }

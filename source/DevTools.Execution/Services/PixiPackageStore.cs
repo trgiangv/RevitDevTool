@@ -22,18 +22,9 @@ internal sealed class PixiPackageStore(ILogger<PixiPackageStore> logger) : IPyth
                 cancellationToken)
             .ConfigureAwait(false);
 
-        if (result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput))
-            return [];
-
-        try
-        {
-            return ParseExplicitList(result.StandardOutput);
-        }
-        catch
-        {
-            logger.ZLogWarning($"Failed to parse Pixi package list output: {result.StandardOutput}");
-            return [];
-        }
+        return result.ExitCode != 0 || string.IsNullOrWhiteSpace(result.StandardOutput)
+            ? []
+            : ParseExplicitList(result.StandardOutput);
     }
 
     public Task RemoveAsync(Package package, CancellationToken cancellationToken)

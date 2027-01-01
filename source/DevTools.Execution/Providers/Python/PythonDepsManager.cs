@@ -22,37 +22,24 @@ public static class PythonDepsManager
         string scriptPathOrCode,
         CancellationToken cancellationToken = default)
     {
-        string actualPath;
-        var isTemp = false;
-
         if (File.Exists(scriptPathOrCode))
-        {
-            actualPath = scriptPathOrCode;
-        }
-        else
-        {
-            if (!scriptPathOrCode.Contains("# /// script"))
-                return [];
+            return await ResolveFileAsync(provider, scriptPathOrCode, cancellationToken).ConfigureAwait(false);
 
-            actualPath = Path.Combine(Path.GetTempPath(), $"pep723_{Guid.NewGuid():N}.py");
-            await File.WriteAllTextAsync(actualPath, scriptPathOrCode, cancellationToken).ConfigureAwait(false);
-            isTemp = true;
-        }
+        if (!scriptPathOrCode.Contains("# /// script"))
+            return [];
 
-        try
-        {
-            var stdinContent = await provider.GetListJsonAsync(cancellationToken).ConfigureAwait(false);
-            var result = await RunParserAsync(provider, actualPath, stdinContent, cancellationToken).ConfigureAwait(false);
-            return result.ToInstall;
-        }
-        finally
-        {
-            if (isTemp)
-            {
-                try { File.Delete(actualPath); }
-                catch { /* best-effort */ }
-            }
-        }
+        var tempPath = Path.Combine(Path.GetTempPath(), $"pep723_{Guid.NewGuid():N}.py");
+        using var temp = new TempFileCollection([tempPath]);
+        await File.WriteAllTextAsync(tempPath, scriptPathOrCode, cancellationToken).ConfigureAwait(false);
+        return await ResolveFileAsync(provider, tempPath, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task<List<string>> ResolveFileAsync(
+        PyEnvironmentProvider provider, string path, CancellationToken cancellationToken)
+    {
+        var stdinContent = await provider.GetListJsonAsync(cancellationToken).ConfigureAwait(false);
+        var result = await RunParserAsync(provider, path, stdinContent, cancellationToken).ConfigureAwait(false);
+        return result.ToInstall;
     }
 
     public static async Task InstallDependenciesAsync(

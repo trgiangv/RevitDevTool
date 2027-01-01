@@ -231,6 +231,19 @@ public sealed class PythonCoverageTests
     }
 
     [TestMethod]
+    public async Task Unreadable_output_is_reported()
+    {
+        var initializer = await ExecutionTestHelpers.EnsurePixiPythonInitializedAsync();
+        var host = new Mock<IHostAppInfo>();
+        host.Setup(item => item.Host).Returns(HostApp.Revit);
+        var tool = new PythonCodeTool(initializer, ExecutionTestHelpers.InlineHostContext(), host.Object);
+
+        var result = await InvokeToolAsync(tool, new { code = "import sys\nsys.stdout.close()" }, TestContext.CancellationToken);
+
+        Assert.Contains("could not be read", JsonSerializer.Serialize(result.Content), StringComparison.Ordinal);
+    }
+
+    [TestMethod]
     public async Task PixiPackageStore_UpdateAndRepair_ProtectedPackage_DoesNotThrow()
     {
         await ExecutionTestHelpers.EnsurePixiPythonInitializedAsync();

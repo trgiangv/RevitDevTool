@@ -45,45 +45,32 @@ public sealed class CSharpCompiler(
         IProgress<string>? progress = null,
         CancellationToken ct = default)
     {
-        string actualPath;
-        var isTemp = false;
-
         if (File.Exists(scriptPathOrCode))
-        {
-            actualPath = scriptPathOrCode;
-        }
-        else
-        {
-            actualPath = Path.Combine(Path.GetTempPath(), $"mcp_{Guid.NewGuid():N}_script.csx");
-            await File.WriteAllTextAsync(actualPath, scriptPathOrCode, ct).ConfigureAwait(false);
-            isTemp = true;
-        }
+            return await CompileFileAsync(scriptPathOrCode, hostSupport, progress, ct).ConfigureAwait(false);
 
-        try
-        {
-            var scriptName = Path.GetFileName(actualPath);
-            progress?.Report($"Resolving script graph for {scriptName}...");
+        var tempPath = Path.Combine(Path.GetTempPath(), $"mcp_{Guid.NewGuid():N}_script.csx");
+        using var temp = new TempFileCollection([tempPath]);
+        await File.WriteAllTextAsync(tempPath, scriptPathOrCode, ct).ConfigureAwait(false);
+        return await CompileFileAsync(tempPath, hostSupport, progress, ct).ConfigureAwait(false);
+    }
 
-            var graph = CSharpDirectiveParser.ResolveGraph(actualPath, hostSupport.RewriteHostReference);
+    private async Task<ScriptCompilationResult> CompileFileAsync(
+        string path, ICompiledScriptBridge hostSupport, IProgress<string>? progress, CancellationToken ct)
+    {
+        var scriptName = Path.GetFileName(path);
+        progress?.Report($"Resolving script graph for {scriptName}...");
 
-            var (allReferences, nugetDllPaths) = await ResolveReferencesAsync(graph, progress, ct).ConfigureAwait(false);
+        var graph = CSharpDirectiveParser.ResolveGraph(path, hostSupport.RewriteHostReference);
 
-            ReportCompileProgress(progress, scriptName, graph.SourceFiles.Count);
-            var peBytes = Compile(graph.SourceFiles, allReferences, out var pdbBytes, out var diagnostics);
+        var (allReferences, nugetDllPaths) = await ResolveReferencesAsync(graph, progress, ct).ConfigureAwait(false);
 
-            if (peBytes == null)
-                return ScriptCompilationResult.Failed(diagnostics);
+        ReportCompileProgress(progress, scriptName, graph.SourceFiles.Count);
+        var peBytes = Compile(graph.SourceFiles, allReferences, out var pdbBytes, out var diagnostics);
 
-            return LoadAndCreateCommand(peBytes, pdbBytes, nugetDllPaths, hostSupport);
-        }
-        finally
-        {
-            if (isTemp)
-            {
-                try { File.Delete(actualPath); }
-                catch { /* best-effort cleanup */ }
-            }
-        }
+        if (peBytes == null)
+            return ScriptCompilationResult.Failed(diagnostics);
+
+        return LoadAndCreateCommand(peBytes, pdbBytes, nugetDllPaths, hostSupport);
     }
 
     private ScriptCompilationResult LoadAndCreateCommand(
@@ -116,7 +103,9 @@ public sealed class CSharpCompiler(
             AddUniquePath(paths, references, path);
 
         var nugetDlls = await AddNugetReferencesAsync(graph, paths, references, progress, ct).ConfigureAwait(false);
-        CollectAppDomainReferences(path => AddUniquePath(paths, references, path));
+        foreach (var path in AppDomain.CurrentDomain.GetAssemblies().FilePaths())
+            AddUniquePath(paths, references, path);
+
         return (references, nugetDlls);
     }
 
@@ -289,26 +278,6 @@ public sealed class CSharpCompiler(
 
     [Conditional("DEBUG")]
     private void LogDebug(string message) => logger.ZLogDebug($"{message}");
-
-    private static void CollectAppDomainReferences(Action<string> add)
-    {
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            if (assembly.IsDynamic)
-                continue;
-
-            try
-            {
-                var location = assembly.Location;
-                if (!string.IsNullOrEmpty(location) && File.Exists(location))
-                    add(location);
-            }
-            catch
-            {
-                // ignored
-            }
-        }
-    }
 
     private sealed class ScriptIsolationDiagnosticSink(ILogger logger) : IAssemblyIsolationDiagnosticSink
     {

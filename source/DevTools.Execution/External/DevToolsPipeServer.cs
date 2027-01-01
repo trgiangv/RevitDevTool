@@ -68,13 +68,7 @@ public sealed class DevToolsPipeServer(
     {
         var reads = _connections.Values.Select(entry => entry.Connection.ReadTask).ToArray();
         _cts?.CancelAsync();
-        foreach (var entry in _connections.Values)
-        {
-            try { await entry.RequestCts.CancelAsync().ConfigureAwait(false); } catch { /* best effort */ }
-            entry.Connection.Dispose();
-            entry.RequestCts.Dispose();
-        }
-        _connections.Clear();
+        CloseConnections();
 
         if (_acceptLoopTask is not null)
         {
@@ -158,15 +152,29 @@ public sealed class DevToolsPipeServer(
         conn.StartReadLoop();
     }
 
+    private void CloseConnections()
+    {
+        foreach (var connectionId in _connections.Keys)
+            OnDisconnected(connectionId);
+    }
+
     private void OnDisconnected(int connectionId)
     {
         if (!_connections.TryRemove(connectionId, out var entry))
             return;
 
-        Interlocked.Exchange(ref entry.Removed, 1);
         if (entry.Connection.ReadError is not null)
             logger.ZLogWarning(entry.Connection.ReadError, $"Test pipe read loop failed");
-        try { entry.RequestCts.Cancel(); } catch { /* best effort */ }
+        try
+        {
+            entry.RequestCts.Cancel();
+        }
+        catch (AggregateException ex)
+        {
+            logger.ZLogWarning(ex, $"Cancelling a test pipe request failed");
+        }
+
+        Interlocked.Exchange(ref entry.Removed, 1);
         entry.Connection.Dispose();
         if (Volatile.Read(ref entry.InFlight) == 0)
             entry.DisposeRequestCts();
@@ -276,13 +284,7 @@ public sealed class DevToolsPipeServer(
         if (_disposed) return;
         _disposed = true;
         _cts?.Cancel();
-        foreach (var entry in _connections.Values)
-        {
-            try { entry.RequestCts.Cancel(); } catch { /* best effort */ }
-            entry.Connection.Dispose();
-            entry.RequestCts.Dispose();
-        }
-        _connections.Clear();
+        CloseConnections();
         _cts?.Dispose();
     }
 }

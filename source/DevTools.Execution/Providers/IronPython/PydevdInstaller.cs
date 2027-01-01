@@ -1,9 +1,6 @@
-using DevTools.Execution.Services;
 using DevTools.Utilities;
 using Microsoft.Extensions.Logging;
 using System.IO;
-using System.IO.Compression;
-using ZLogger;
 
 namespace DevTools.Execution.Providers.IronPython;
 
@@ -24,30 +21,19 @@ public static class PydevdInstaller
 
     public static string PydevdPyPath => Path.Combine(ExtractRoot, "pydevd.py");
 
-    internal static string VersionMarkerPath => Path.Combine(GetPydevdRoot(), ".pydevd-version");
+    private static PinnedDownload Download => new("pydevd", Version, DownloadUrl, GetPydevdRoot());
 
-    public static bool IsInstalled() => File.Exists(PydevdPyPath) && IsMarkedVersion(Version);
+    internal static string VersionMarkerPath => Download.MarkerPath;
+
+    public static bool IsInstalled() => File.Exists(PydevdPyPath) && Download.IsMarked();
 
     public static async Task EnsureInstalledAsync(ILogger? logger = null, CancellationToken cancellationToken = default)
     {
         await InstallLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var outputDir = GetPydevdRoot();
-            Directory.CreateDirectory(outputDir);
-
-            if (IsInstalled())
-            {
-#if DEBUG
-                logger?.ZLogInformation($"PyDev.Debugger {Version} already installed.");
-#endif
-                return;
-            }
-
-            logger?.ZLogInformation($"Downloading PyDev.Debugger {Version}...");
-            await DownloadAndInstallAsync(cancellationToken).ConfigureAwait(false);
-            await File.WriteAllTextAsync(VersionMarkerPath, Version, cancellationToken).ConfigureAwait(false);
-            logger?.ZLogInformation($"PyDev.Debugger {Version} installed.");
+            if (!IsInstalled())
+                await Download.InstallAsync("pydevd.py", Place, logger, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -55,51 +41,12 @@ public static class PydevdInstaller
         }
     }
 
-    private static bool IsMarkedVersion(string version)
+    private static void Place(string pydevdPy)
     {
-        try
-        {
-            if (!File.Exists(VersionMarkerPath)) return false;
-            var stored = File.ReadAllText(VersionMarkerPath).Trim();
-            return string.Equals(stored, version, StringComparison.Ordinal);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+        if (Directory.Exists(ExtractRoot))
+            Directory.Delete(ExtractRoot, true);
 
-    private static async Task DownloadAndInstallAsync(CancellationToken cancellationToken)
-    {
-        var tempZip = Path.Combine(Path.GetTempPath(), $"pydevd-{Version}.zip");
-        var tempExtractDir = Path.Combine(Path.GetTempPath(), $"pydevd-{Version}-extract");
-
-        try
-        {
-            var zipBytes = await NetworkService.GetBytesAsync(DownloadUrl, cancellationToken).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(tempZip, zipBytes, cancellationToken).ConfigureAwait(false);
-            if (Directory.Exists(tempExtractDir))
-                Directory.Delete(tempExtractDir, true);
-
-            ZipFile.ExtractToDirectory(tempZip, tempExtractDir);
-
-            var pydevdPy = Directory.GetFiles(tempExtractDir, "pydevd.py", SearchOption.AllDirectories)
-                              .FirstOrDefault()
-                          ?? throw new FileNotFoundException("pydevd.py not found in downloaded archive.");
-
-            var sourceRoot = Path.GetDirectoryName(pydevdPy)
-                             ?? throw new FileNotFoundException("PyDev.Debugger extract root not found.");
-
-            if (Directory.Exists(ExtractRoot))
-                Directory.Delete(ExtractRoot, true);
-
-            CopyDirectory(sourceRoot, ExtractRoot);
-        }
-        finally
-        {
-            if (File.Exists(tempZip)) File.Delete(tempZip);
-            if (Directory.Exists(tempExtractDir)) Directory.Delete(tempExtractDir, true);
-        }
+        CopyDirectory(Path.GetDirectoryName(pydevdPy)!, ExtractRoot);
     }
 
     private static void CopyDirectory(string source, string dest)

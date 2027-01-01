@@ -1,6 +1,9 @@
 using DevTools.Execution.Interfaces;
 using DevTools.Execution.Models;
 using DevTools.Execution.Providers.Python;
+using Microsoft.Extensions.Logging;
+using System.Text.Json;
+using ZLogger;
 
 namespace DevTools.Execution.Services;
 
@@ -8,7 +11,8 @@ public sealed class PackageService(
     PythonInitializer pythonInitializer,
     NugetPackageStore nugetStore,
     IEnumerable<IPythonPackageStore> pythonStores,
-    PackageVersionChecker packageVersionChecker) : IPackageService
+    PackageVersionChecker packageVersionChecker,
+    ILogger<PackageService> logger) : IPackageService
 {
     private IPythonPackageStore? PythonStore =>
         pythonInitializer.Provider?.Backend is null
@@ -17,8 +21,7 @@ public sealed class PackageService(
     public async Task<IReadOnlyList<Package>> ListInstalledPackagesAsync(CancellationToken cancellationToken = default)
     {
         var nugetTask = Task.Run(nugetStore.List, cancellationToken);
-        var pythonTask = PythonStore?.ListAsync(cancellationToken)
-                         ?? Task.FromResult<IReadOnlyList<Package>>([]);
+        var pythonTask = ListPythonAsync(cancellationToken);
 
         await Task.WhenAll(nugetTask, pythonTask).ConfigureAwait(false);
 
@@ -27,6 +30,22 @@ public sealed class PackageService(
             .ToList();
 
         return await packageVersionChecker.AttachLatestVersionsAsync(packages, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<IReadOnlyList<Package>> ListPythonAsync(CancellationToken cancellationToken)
+    {
+        if (PythonStore is not { } store)
+            return [];
+
+        try
+        {
+            return await store.ListAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (JsonException ex)
+        {
+            logger.ZLogWarning(ex, $"The {store.Backend} package list could not be read");
+            return [];
+        }
     }
 
     public Task RemovePackageAsync(Package package, CancellationToken cancellationToken = default)

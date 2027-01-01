@@ -16,17 +16,7 @@ internal sealed class PipPackageStore(PythonInitializer initializer) : IPythonPa
             return [];
 
         var json = await provider.GetListJsonAsync(cancellationToken).ConfigureAwait(false);
-        if (string.IsNullOrEmpty(json))
-            return [];
-
-        try
-        {
-            return PyPiPackageList.Parse(json);
-        }
-        catch
-        {
-            return [];
-        }
+        return string.IsNullOrEmpty(json) ? [] : PyPiPackageList.Parse(json);
     }
 
     public Task RemoveAsync(Package package, CancellationToken cancellationToken)

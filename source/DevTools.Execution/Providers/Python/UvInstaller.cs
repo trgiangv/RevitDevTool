@@ -1,85 +1,28 @@
-using DevTools.Execution.Services;
 using DevTools.Utilities;
 using Microsoft.Extensions.Logging;
 using System.IO;
-using System.IO.Compression;
-using ZLogger;
 
 namespace DevTools.Execution.Providers.Python;
 
 /// <summary>Locked uv.exe under AppData bin.</summary>
 public static class UvInstaller
 {
-    private const string UvVersion = "0.13.7";
-    private const string UvDownloadUrlTemplate =
-        "https://github.com/astral-sh/uv/releases/download/{0}/uv-x86_64-pc-windows-msvc.zip";
+    private const string UvVersion = "0.14.0";
 
-    private static string GetBinPath() => Path.Combine(AppUtils.GetApplicationDataPath(), "bin");
-    public static string UvExePath => Path.Combine(GetBinPath(), "uv.exe");
-    public static bool IsUvInstalled() => File.Exists(UvExePath) && IsMarkedVersion(UvVersion);
-    private static string VersionMarkerPath => Path.Combine(GetBinPath(), ".uv-version");
+    private static string BinPath => Path.Combine(AppUtils.GetApplicationDataPath(), "bin");
 
-    public static async Task SetupUvAsync(ILogger? logger = null)
-    {
-        var outputDir = GetBinPath();
-        Directory.CreateDirectory(outputDir);
+    private static PinnedDownload Download => new(
+        "uv",
+        UvVersion,
+        $"https://github.com/astral-sh/uv/releases/download/{UvVersion}/uv-x86_64-pc-windows-msvc.zip",
+        BinPath);
 
-        if (IsUvInstalled())
-        {
-#if DEBUG
-            logger?.ZLogInformation($"uv {UvVersion} already installed.");
-#endif
-        }
-        else
-        {
-            logger?.ZLogInformation($"Downloading uv {UvVersion}...");
-            await DownloadAndInstallAsync(UvVersion).ConfigureAwait(false);
-            await File.WriteAllTextAsync(VersionMarkerPath, UvVersion).ConfigureAwait(false);
-            logger?.ZLogInformation($"uv {UvVersion} installed.");
-        }
-    }
+    public static string UvExePath => Path.Combine(BinPath, "uv.exe");
 
-    private static bool IsMarkedVersion(string version)
-    {
-        try
-        {
-            if (!File.Exists(VersionMarkerPath)) return false;
-            var stored = File.ReadAllText(VersionMarkerPath).Trim();
-            return string.Equals(stored, version, StringComparison.Ordinal);
-        }
-        catch
-        {
-            return false;
-        }
-    }
+    public static bool IsUvInstalled() => File.Exists(UvExePath) && Download.IsMarked();
 
-    private static async Task DownloadAndInstallAsync(string version)
-    {
-        var downloadUrl = string.Format(UvDownloadUrlTemplate, version);
-        var tempZip = Path.Combine(Path.GetTempPath(), $"uv-{version}.zip");
-        var tempExtractDir = Path.Combine(Path.GetTempPath(), $"uv-{version}-extract");
-
-        try
-        {
-            var zipBytes = await NetworkService.GetBytesAsync(downloadUrl).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(tempZip, zipBytes).ConfigureAwait(false);
-            if (Directory.Exists(tempExtractDir))
-                Directory.Delete(tempExtractDir, true);
-
-            ZipFile.ExtractToDirectory(tempZip, tempExtractDir);
-
-            var uv = Directory.GetFiles(tempExtractDir, "uv.exe", SearchOption.AllDirectories)
-                         .FirstOrDefault()
-                     ?? throw new FileNotFoundException("uv.exe not found in downloaded archive.");
-
-            var dest = UvExePath;
-            if (File.Exists(dest)) File.Delete(dest);
-            File.Copy(uv, dest, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(tempZip)) File.Delete(tempZip);
-            if (Directory.Exists(tempExtractDir)) Directory.Delete(tempExtractDir, true);
-        }
-    }
+    public static Task SetupUvAsync(ILogger? logger = null) =>
+        IsUvInstalled()
+            ? Task.CompletedTask
+            : Download.InstallAsync("uv.exe", exe => File.Copy(exe, UvExePath, overwrite: true), logger);
 }

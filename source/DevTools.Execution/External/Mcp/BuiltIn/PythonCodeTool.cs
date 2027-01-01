@@ -112,28 +112,26 @@ public sealed class PythonCodeTool : IBuiltInMcpTool
             }
             catch (PythonException ex)
             {
-                RestoreStdout(scope);
-                var captured = GetCapturedOutput(scope);
+                var captured = EndCapture(scope);
                 var error = string.IsNullOrEmpty(captured) ? ex.Message : $"{captured}\n{ex.Message}";
                 return new PythonExecutionOutcome(false, error);
             }
 
-            RestoreStdout(scope);
-            var output = GetCapturedOutput(scope);
-            return new PythonExecutionOutcome(true, output);
+            return new PythonExecutionOutcome(true, EndCapture(scope));
         });
     }
 
-    private static void RestoreStdout(PyModule scope)
+    private static string EndCapture(PyModule scope)
     {
-        try { scope.Exec("sys.stdout, sys.stderr = __orig_out__, __orig_err__\nbuiltins.print = __orig_print__"); }
-        catch { /* already restored or scope broken */ }
-    }
-
-    private static string GetCapturedOutput(PyModule scope)
-    {
-        try { return scope.Eval("__buf__.getvalue().strip()").As<string>(); }
-        catch { return ""; }
+        try
+        {
+            scope.Exec("sys.stdout, sys.stderr = __orig_out__, __orig_err__\nbuiltins.print = __orig_print__");
+            return scope.Eval("__buf__.getvalue().strip()").As<string>();
+        }
+        catch (PythonException ex)
+        {
+            return $"The output of the script could not be read: {ex.Message}";
+        }
     }
 
     private const string StdoutCaptureBegin = """

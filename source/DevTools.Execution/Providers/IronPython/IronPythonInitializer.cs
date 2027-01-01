@@ -89,9 +89,9 @@ public sealed class IronPythonInitializer(
                 {
                     DlrScriptHost.Shutdown(_engine);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // ignored
+                    logger.ZLogWarning(ex, $"IronPython engine shutdown failed");
                 }
             }
 

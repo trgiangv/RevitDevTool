@@ -77,7 +77,7 @@ public sealed class PythonJsonSerializerTests
             scope.Exec("value = 42");
             using var value = scope.Get("value");
             var text = serializer.FormatText(value);
-            Assert.AreEqual("Python.Runtime.PyObject", text);
+            Assert.AreEqual("42", text);
         }
     }
 
