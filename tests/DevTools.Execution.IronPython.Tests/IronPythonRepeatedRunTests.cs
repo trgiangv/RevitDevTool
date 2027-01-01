@@ -1,6 +1,7 @@
 using DevTools.Execution.Interfaces;
 using DevTools.Execution.Models;
 using DevTools.Execution.Providers.IronPython;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using System.Diagnostics;
 using System.Text;
@@ -18,6 +19,22 @@ public sealed class IronPythonRepeatedRunTests : IronPythonSessionTestBase
     {
         Environment.CurrentDirectory = _startDirectory;
         Directory.Delete(_root, recursive: true);
+    }
+
+    [TestMethod]
+    public async Task Early_run_waits_for_debugger()
+    {
+        Pydevd.EnsureInstalled();
+        var script = Write("a/run_ipy_script.py", "import sys\nassert sys.platform != 'cli'\nassert sys.gettrace() is not None");
+        var strategy = new IronPythonExecutionStrategy(script, _root, Initializer, Mock.Of<IIronPythonBridge>(),
+            ExecutionTestHelpers.InlineHostContext(), NullLogger<IronPythonExecutionStrategy>.Instance);
+
+        var starting = Initializer.InitializeAsync();
+        Assert.IsFalse(starting.IsCompleted);
+        var result = await strategy.ExecuteAsync();
+
+        Assert.IsTrue(result.Success, result.Message);
+        await starting;
     }
 
     [TestMethod]

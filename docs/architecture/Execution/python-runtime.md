@@ -77,7 +77,7 @@ Plant 3D and similar may load `python3xx.dll` and call `Py_Initialize` before th
 - PEP 723 installs into the **sidecar**, never into the host prefix: uv `uv-env\{major.minor}`, or pip matching `cengines\CPY*` when `uv.exe` cannot run. `site.addsitedir` that `Lib\site-packages` last (packages only — do not set `PYTHONHOME` / `sys.prefix` to the sidecar).
 - Plant 3D host stdlib is `python313.zip` next to `python313.dll` (not a `Lib` directory). Observed mix: `stringprep` from the zip, `unicodedata`/`select` from sidecar `DLLs`. **Append** matching-version sidecar `DLLs` then `Lib` (`pyvenv.cfg` `home`) onto `sys.path`. Never put the sidecar **base** (the dir with `python313.dll`) on `sys.path`. `encodings` is already imported from the zip, so append sidecar `Lib/encodings` to `encodings.__path__` (submodules do not consult `sys.path`). abi3 wheels (polars runtime) import `python3.dll`; the host process often only mapped `python3xx.dll`. `LoadLibrary` the matching sidecar `python3.dll` by full path so the loader binds `python313.dll` to the already-loaded host module — do not `LoadLibrary` sidecar `python313.dll`. Do not register individual codecs. `uv python install --no-bin` so scoop/user shims are not replaced.
 
-`HostOwnsInterpreter` skips `Py_Finalize` / `PythonEngine.Shutdown` and `os.add_dll_directory`. Overlay + `python3.dll` load still run.
+`HostOwnsInterpreter` skips `os.add_dll_directory`. Overlay + `python3.dll` load still run.
 
 ### Pixi-owned OpenSSL (DLL plant)
 
@@ -103,7 +103,9 @@ the GIL; code that holds the GIL must not call it from another thread. Around ea
 `print(..., file=f)` writes to `f`. Everything else that is printed goes to the log.
 
 When the host closes, `Stop.py` gives threads that scripts left running two seconds to finish. CPython would otherwise wait for a
-non-daemon thread without a limit, and AutoCAD stayed in memory with no window.
+non-daemon thread without a limit, and AutoCAD stayed in memory with no window. The host does not call
+`PythonEngine.Shutdown`: that only prepares pythonnet for a second start in the same process, with 86 full .NET collections that
+took 20 s in Revit. It neither ends Python nor runs `atexit`.
 
 A change of the pixi project (`add`, `remove`, `install`, `update`) holds `pixi-env/changes.lock`. Only one host at a time downloads pixi or uv. pixi itself does not
 guard `pixi.toml`: of three parallel `pixi add`, all report success and some packages are lost.

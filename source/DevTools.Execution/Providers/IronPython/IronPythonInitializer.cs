@@ -41,6 +41,9 @@ public sealed class IronPythonInitializer(
         }
     }
 
+    /// <summary>A run waits for this: pydevd patches <c>sys.platform</c> and <c>os.path</c> while it loads.</summary>
+    public Task DebuggerReady { get; private set; } = Task.CompletedTask;
+
     public void ReserveDebugPort() => endpoints.IronPython.Reserve(IronPythonDebugger.PreferredPort);
 
     public async Task InitializeAsync()
@@ -50,7 +53,16 @@ public sealed class IronPythonInitializer(
         if (session is null)
             return;
 
-        await IronPythonDebugger.StartListeningAsync(session, endpoints.IronPython, logger).ConfigureAwait(false);
+        try
+        {
+            await PydevdInstaller.EnsureInstalledAsync(logger).ConfigureAwait(false);
+            DebuggerReady = IronPythonDebugger.StartListeningAsync(session, endpoints.IronPython, logger);
+            await DebuggerReady.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.ZLogWarning($"IronPython pydevd init failed:{Environment.NewLine}{ex}");
+        }
     }
 
     /// <summary>

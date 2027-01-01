@@ -13,6 +13,8 @@ public static class IronPythonDebugger
 {
     public const int PreferredPort = 4567;
 
+    private static readonly TimeSpan ListenTimeout = TimeSpan.FromSeconds(30);
+
     private const string AttachedScript = $"""
                                            import sys
                                            {PythonInstances.IsAttached} = False
@@ -86,19 +88,6 @@ public static class IronPythonDebugger
         }
     }
 
-    public static async Task StartListeningAsync(object engine, DebugEndpoint endpoint, ILogger? logger = null)
-    {
-        try
-        {
-            await PydevdInstaller.EnsureInstalledAsync(logger).ConfigureAwait(false);
-            StartListening(engine, endpoint, logger);
-        }
-        catch (Exception ex)
-        {
-            logger?.ZLogWarning($"IronPython pydevd init failed:{Environment.NewLine}{ex}");
-        }
-    }
-
     /// <summary>
     /// Script Run is the Revit API thread; listen ran on a background thread.
     /// Bind pydevd's trace callback on this thread via
@@ -167,7 +156,7 @@ public static class IronPythonDebugger
         DlrScriptHost.SetSearchPaths(engine, paths);
     }
 
-    public static void StartListening(object? engine, DebugEndpoint endpoint, ILogger? logger = null)
+    public static async Task StartListeningAsync(object? engine, DebugEndpoint endpoint, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         if (engine is null || endpoint.IsListening || !PydevdInstaller.IsInstalled())
@@ -176,52 +165,51 @@ public static class IronPythonDebugger
         AddPydevdSearchPath(engine);
         endpoint.Reserve(PreferredPort);
 
-        // _enable_attach calls settrace on *this* thread. The sync prefix of
-        // host start runs on the CAD UI thread, so listen on the caller
-        // would leave that thread traced. IronPython SetTrace is
-        // thread-local; a dedicated thread exits after listen. Do not use
-        // Task.Run: a pool worker keeps settrace after return. CPython
-        // debugpy.listen is the same idea (listener threads, not the API thread).
-        Exception? listenError = null;
-        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                ListenOnDedicatedThread(engine, endpoint, logger);
-            }
-            catch (Exception ex)
-            {
-                listenError = ex;
-                endpoint.MarkFailed();
-            }
-            finally
-            {
-                ready.TrySetResult(true);
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "IronPython pydevd listen",
-        };
-        thread.Start();
-
-        if (!ready.Task.Wait(TimeSpan.FromSeconds(30)))
+        var listening = ListenOnOwnThread(engine, endpoint, logger);
+        if (await Task.WhenAny(listening, Task.Delay(ListenTimeout)).ConfigureAwait(false) != listening)
         {
             endpoint.MarkFailed();
             logger?.ZLogError($"IronPython pydevd listen timed out on {DebugPortLease.Host}:{endpoint.Port}");
             return;
         }
 
-        if (listenError is not null)
+        try
         {
-            logger?.ZLogError($"Failed to initialize IronPython pydevd:{Environment.NewLine}{listenError}");
-            return;
+            await listening.ConfigureAwait(false);
+            logger?.ZLogInformation($"IronPython pydevd listening on {DebugPortLease.Host}:{endpoint.Port}");
         }
-
-        logger?.ZLogInformation($"IronPython pydevd listening on {DebugPortLease.Host}:{endpoint.Port}");
+        catch (Exception ex)
+        {
+            endpoint.MarkFailed();
+            logger?.ZLogError($"Failed to initialize IronPython pydevd:{Environment.NewLine}{ex}");
+        }
     }
 
+    /// <summary>
+    /// <c>_enable_attach</c> calls settrace on its thread, and SetTrace is thread-local:
+    /// the UI thread or a pool worker would stay traced. A dedicated thread ends after listen.
+    /// </summary>
+    private static Task ListenOnOwnThread(object engine, DebugEndpoint endpoint, ILogger? logger)
+    {
+        var ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        new Thread(() =>
+        {
+            try
+            {
+                ListenOnDedicatedThread(engine, endpoint, logger);
+                ended.TrySetResult(true);
+            }
+            catch (Exception ex)
+            {
+                ended.TrySetException(ex);
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "IronPython pydevd listen",
+        }.Start();
+        return ended.Task;
+    }
     private static void ListenOnDedicatedThread(object engine, DebugEndpoint endpoint, ILogger? logger)
     {
         var scope = DlrScriptHost.CreateScope(engine);

@@ -8,9 +8,9 @@ namespace DevTools.Execution.Tests;
 public sealed class IronPythonDebuggerTests : IronPythonSessionTestBase
 {
     [TestMethod]
-    public void StartListening_WithoutZip_DoesNotThrow_IsAttachedFalse()
+    public async Task StartListening_WithoutZip_DoesNotThrow_IsAttachedFalse()
     {
-        IronPythonDebugger.StartListening(Initializer.Engine, Endpoints.IronPython);
+        await IronPythonDebugger.StartListeningAsync(Initializer.Engine, Endpoints.IronPython);
 
         Assert.IsFalse(IronPythonDebugger.IsAttached(Initializer.Engine));
     }
@@ -79,12 +79,12 @@ public sealed class IronPythonDebuggerTests : IronPythonSessionTestBase
     }
 
     [TestMethod]
-    public void EnsureCurrentThreadTraced_AfterListen_DoesNotThrow()
+    public async Task EnsureCurrentThreadTraced_AfterListen_DoesNotThrow()
     {
         Pydevd.EnsureInstalled();
 
         var engine = Initializer.GetOrCreateEngine(Mock.Of<IIronPythonBridge>());
-        IronPythonDebugger.StartListening(engine, Endpoints.IronPython);
+        await IronPythonDebugger.StartListeningAsync(engine, Endpoints.IronPython);
         IronPythonDebugger.EnsureCurrentThreadTraced(engine);
 
         var scope = DlrScriptHost.CreateScope(engine);

@@ -23,6 +23,7 @@ public sealed class IronPythonExecutionStrategy(
         try
         {
             progress?.Report($"Running IronPython {scriptName}...");
+            await initializer.DebuggerReady.ConfigureAwait(false);
             var result = await hostContext
                 .ExecuteAsync(() =>
                 {

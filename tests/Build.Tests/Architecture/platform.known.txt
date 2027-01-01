@@ -21,8 +21,7 @@ source/DevTools.Execution/Providers/CSharp/CSharpCompiler.cs::CSharpCompiler.Com
 source/DevTools.Execution/Providers/FSharp/FSharpCompilationCache.cs::FSharpCompilationCache.GetOrCompileAsync | method-lines | 63 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/FSharp/FSharpExecutor.cs::FSharpExecutor.CreateSessionAndEvaluate | method-lines | 69 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/FSharp/NugetManager.cs::NugetManager | type-lines | 234 | existed when the check began | ADR 0096
-source/DevTools.Execution/Providers/IronPython/IronPythonDebugger.cs::IronPythonDebugger | type-lines | 216 | existed when the check began | ADR 0096
-source/DevTools.Execution/Providers/IronPython/IronPythonDebugger.cs::IronPythonDebugger.StartListening | method-lines | 49 | existed when the check began | ADR 0096
+source/DevTools.Execution/Providers/IronPython/IronPythonDebugger.cs::IronPythonDebugger | type-lines | 206 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/IronPython/IronPythonExecutionStrategy.cs::IronPythonExecutionStrategy | ctor-params | 6 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/IronPython/ReflectionBound.cs::ReflectionBound.FindInstanceMethod | complexity | 10 | existed when the check began | ADR 0096
 source/DevTools.Execution/Providers/IronPython/ReflectionBound.cs::ReflectionBound.ParametersCompatible | complexity | 10 | existed when the check began | ADR 0096

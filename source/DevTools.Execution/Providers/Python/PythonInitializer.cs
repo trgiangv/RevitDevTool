@@ -89,11 +89,6 @@ public sealed class PythonInitializer(
                 GlobalScope?.Dispose();
                 GlobalScope = null;
             }
-
-            if (HostOwnsInterpreter)
-                return;
-
-            PythonEngine.Shutdown();
         }
         catch (Exception ex)
         {

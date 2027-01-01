@@ -44,6 +44,7 @@ public sealed class RevitIPyExecutionStrategy(
         try
         {
             progress?.Report($"Running IronPython (pyRevit) {scriptName}...");
+            await ironPythonInitializer.DebuggerReady.ConfigureAwait(false);
             var result = await hostContext
                 .ExecuteAsync(() => RunOnHost(stopwatch), cancellationToken)
                 .ConfigureAwait(false);
