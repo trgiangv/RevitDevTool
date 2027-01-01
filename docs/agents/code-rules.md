@@ -1,6 +1,9 @@
 # Code rules
 
-Scope: `source/DevTools.Daemon`, `DevTools.Daemon.Core`, `DevTools.Mcp.Engine`, and `DevTools.Mcp`
+Two scopes. The [platform rules](#platform-rules) hold for every project in `source/`. The other sections hold for the
+four projects below.
+
+Strict scope: `source/DevTools.Daemon`, `DevTools.Daemon.Core`, `DevTools.Mcp.Engine`, and `DevTools.Mcp`
 (one list in `tests/DevTools.Daemon.Tests/Architecture/RepoRoot.cs`). Decision:
 [0083](../decisions/0083-daemon-and-mcp-stdio-native-aot.md); plan:
 [daemon-native-aot](../plans/active/2026-12-20-daemon-native-aot.md).
@@ -15,6 +18,18 @@ a new violation fails its test, and so does a line that no longer violates.
 
 Never add a line. Fix the code, or ask the owner. A new line needs the owner's OK, a one-sentence reason,
 and an ADR number; report it, do not hide it.
+
+## Platform rules
+
+Scope: every project in `source/` outside the strict scope; a new project is in from its first commit
+([0096](../decisions/0096-platform-code-limits-only-tighten.md)). Known violations:
+`tests/Build.Tests/Architecture/platform.known.txt`, under the same terms as the lists above. Run
+`dotnet run --project tests/Build.Tests/Build.Tests.csproj -- --filter PlatformRulesTests` after an edit there.
+
+| Rule | Example | Check |
+|---|---|---|
+| The type, method, complexity, constructor, code-behind and folder limits of [Structure](#structure) | A type is at most 200 lines | `PlatformRulesTests.Shape_stays_in_limits` |
+| A `catch` for every exception uses the exception or rethrows | `catch (IOException)` when only that is expected; else log it or return it | `PlatformRulesTests.No_new_silent_catch` |
 
 ## Structure
 

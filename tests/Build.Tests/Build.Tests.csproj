@@ -12,6 +12,14 @@
     </ItemGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Compile Include="..\Shared\Architecture\*.cs" LinkBase="Architecture\Shared"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting"/>
         <Using Include="Build.Products"/>
         <Using Include="Build.Releases"/>
