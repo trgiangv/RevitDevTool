@@ -378,7 +378,7 @@ public sealed class PackageConsumerTests
             {
                 var suffix = tfm.Replace('.', '_');
                 AssertBuildFails(work, globalPackages, $"LowerNUnit{suffix}", tfm, adapter, "nunit", "NUnit", lowerNUnit,
-                    "Update NUnit to 5.0.0 or later.");
+                    $"Update NUnit to {NUnitVersion} or later.");
                 AssertBuildFails(work, globalPackages, $"TUnitCoreOnly{suffix}", tfm, adapter, "tunit", "TUnit.Core", TUnitVersion,
                     "RevitDevTool.TestAdapter with TestingFramework=tunit needs the TUnit package. Reference TUnit instead of TUnit.Core.");
             }

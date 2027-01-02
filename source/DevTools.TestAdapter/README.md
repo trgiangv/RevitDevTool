@@ -14,8 +14,8 @@ run stops with one sentence that names the version found and the version below.
 
 | Package | Built against (lowest version) |
 |---------|----------|
-| `NUnit` | 5.0.0 |
-| `TUnit` | 1.95.10 |
+| `NUnit` | 5.1.0 |
+| `TUnit` | 1.96.0 |
 | `MSTest` (`MSTest.Sdk` / `MSTest.TestFramework`) | 4.5.3 |
 
 MSTest 5 has no net8 build: use it in net10 and .NET Framework projects, and
@@ -57,7 +57,7 @@ NUnit is one copy per host process. To run another NUnit version, restart the ho
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
-  <PackageReference Include="NUnit" Version="5.0.0" />
+  <PackageReference Include="NUnit" Version="5.1.0" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
 </ItemGroup>
@@ -78,7 +78,7 @@ Reference the `TUnit` package, not only `TUnit.Core`.
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
-  <PackageReference Include="TUnit" Version="1.95.10" />
+  <PackageReference Include="TUnit" Version="1.96.0" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
 </ItemGroup>

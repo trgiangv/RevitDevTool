@@ -2,7 +2,7 @@
 
 Run NUnit tests inside a live Revit or AutoCAD-based host through Microsoft Testing Platform (MTP).
 
-- **Framework:** NUnit, the default engine. Use `5.0.0` or later; an older version does not load
+- **Framework:** NUnit, the default engine. Use `5.1.0` or later; an older version does not load
 - **Adapter:** [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) `0.5.0`
 - **Other frameworks:** [TUnit](/docs/testing/TUnit) and [MSTest](/docs/testing/MSTest) are opt-in
 
@@ -18,7 +18,7 @@ Add the adapter and NUnit to the test project:
 
 <ItemGroup>
   <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
-  <PackageReference Include="NUnit" Version="5.0.0" />
+  <PackageReference Include="NUnit" Version="5.1.0" />
   <PackageReference Include="Nice3point.Revit.Toolkit" Version="2025.*" />
 </ItemGroup>
 ```

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - In TUnit and MSTest every unfinished `await` in a test gives the host its thread back, so the host can draw a view, raise events, or run an external event before the test goes on. A test that leaves a transaction open across an `await` fails.
+- Built against `NUnit` 5.1.0 and `TUnit` 1.96.0, which are now the oldest versions that build. `MSTest` stays at 4.5.3.
 - This adapter and the RevitDevTool add-in must be updated together. An older one on either side stops the run with one sentence that names the one to update.
 
 ### Fixed

@@ -81,7 +81,7 @@ internal sealed class NUnitAssemblyBuilder : ITestAssemblyBuilder
 
     /// <summary>
     /// Same process-wide NUnit state <see cref="DefaultTestAssemblyBuilder"/> sets.
-    /// <c>TestContext.DefaultWorkDirectory</c> is internal on NUnit 5.0.0.
+    /// <c>TestContext.DefaultWorkDirectory</c> is internal in NUnit.
     /// </summary>
     internal static void ApplyBuilderOptions(IDictionary<string, object> options)
     {
