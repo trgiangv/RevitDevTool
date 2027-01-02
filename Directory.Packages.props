@@ -36,7 +36,7 @@
         <PackageVersion Include="FSharp.Core" Version="11.0.102" />
         <PackageVersion Include="FSharp.Compiler.Service" Version="43.14.102" />
         <!--JavaScript-->
-        <PackageVersion Include="Jint" Version="4.18.2" />
+        <PackageVersion Include="Jint" Version="4.20.1" />
         <!--CSharp-->
         <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
         <!--Telemetry-->
@@ -46,7 +46,7 @@
         <PackageVersion Include="ZLogger.Scintilla" Version="0.1.1" />
         <!--Utilities-->
         <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0" />
-        <GlobalPackageReference Include="Polyfill" Version="12.1.0" />
+        <GlobalPackageReference Include="Polyfill" Version="12.2.0" />
         <PackageVersion Include="Microsoft-WindowsAPICodePack-Shell" Version="1.1.5" />
         <!-- Assembly -->
         <PackageVersion Include="Lokad.ILPack" Version="0.3.1" />
