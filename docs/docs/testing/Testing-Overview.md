@@ -18,8 +18,8 @@ The package versions on these pages are the ones that work with the latest Revit
 
 | Stack | Framework | Package | Entry doc |
 | --- | --- | --- | --- |
-| **.NET** | NUnit `5.1.0` (default), TUnit `1.96.0`, or MSTest `4.5.3` | NuGet: [RevitDevTool.TestAdapter](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) `0.5.0` | [NUnit](/docs/testing/NUnit) · [TUnit](/docs/testing/TUnit) · [MSTest](/docs/testing/MSTest) |
-| **CPython** | pytest | PyPI: [revitdevtool_pytest 0.6.2](https://pypi.org/project/revitdevtool-pytest/0.6.2/) | [pytest](/docs/testing/pytest) |
+| **.NET** | NUnit `5.1.0` (default), TUnit `1.96.0`, or MSTest `4.5.3` | NuGet: [RevitDevTool.TestAdapter](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.6.0) `0.6.0` | [NUnit](/docs/testing/NUnit) · [TUnit](/docs/testing/TUnit) · [MSTest](/docs/testing/MSTest) |
+| **CPython** | pytest | PyPI: [revitdevtool_pytest 0.6.3](https://pypi.org/project/revitdevtool-pytest/0.6.3/) | [pytest](/docs/testing/pytest) |
 | **IronPython** | unittest (`TestCase`) | Name files `test_*_ipy.py`; pytest discovers them as IronPython tests | [unittest](/docs/testing/unittest) |
 
 ### IronPython notes
@@ -52,8 +52,8 @@ The package versions on these pages are the ones that work with the latest Revit
 
 **For .NET tests**
 
-- Add the [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.5.0) package. It runs NUnit, TUnit and MSTest inside the host through Microsoft Testing Platform `2.5.3`.
-- It needs the RevitDevTool add-in `4.0.0-beta.10` or later and the .NET 10 runtime on the machine that runs the tests. The add-in ships no test framework.
+- Add the [`RevitDevTool.TestAdapter`](https://www.nuget.org/packages/RevitDevTool.TestAdapter/0.6.0) package. It runs NUnit, TUnit and MSTest inside the host through Microsoft Testing Platform `2.5.3`.
+- It needs the RevitDevTool add-in `4.0.0-beta.12` or later and the .NET 10 runtime on the machine that runs the tests. The add-in ships no test framework.
 - NUnit is the default. Set `TestingFramework` to `tunit` or `mstest` to opt in.
 - Test bodies, setup, and cleanup run on the host API thread, so they can call the Revit or AutoCAD API directly.
 - Pin the framework package yourself; the adapter does not pull it. Use the version in the table above or later; an older one stops the build and names the version to update to. If a newer release changes an API the adapter uses, the run stops with one sentence that names the version found.

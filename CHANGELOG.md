@@ -1,5 +1,55 @@
 # Changelog
 
+## [4.0.0-beta.12]
+
+### Breaking
+
+- Host testing speaks `testing.runtime` 3 and needs `RevitDevTool.TestAdapter` 0.6.0 or later. An older adapter stops the
+  run with one sentence that names the update.
+
+### Added
+
+- `Outline` and the geometry of family instances from `get_Geometry` are drawn when you trace them.
+
+### Changed
+
+- In TUnit and MSTest every unfinished `await` in a test gives the host its thread back, so the host can draw a view, raise
+  events, or run an external event before the test goes on.
+- The add-in starts without waiting for the Python debugger, and the host closes without the long wait for Python. Revit
+  2027 closed in about 4 seconds instead of 24 in our measurement.
+- Python runs take turns. Modules, output streams, and the current folder are restored after each run, so two folders can
+  each have a `utils.py`.
+- `sys.exit()` and `sys.exit(0)` end a CPython script with success. Any other code is a failure.
+- When a host closes, AutoClean removes the logs of earlier sessions and keeps the log of the session that just closed.
+- The built-in IronPython is updated from 3.4.2 to 3.4.3. Folders without `__init__.py` can be imported. When pyRevit is
+  loaded, Revit still uses the engine of pyRevit.
+- uv is updated to 0.14.0.
+
+### Fixed
+
+- A debugger that disconnects or loses its connection while a script is stopped at a breakpoint no longer freezes the
+  host. The script runs on, in IronPython and in CPython.
+- `print()` in an IronPython test reaches the pytest output, also from imports and `setUpClass`, and the tests run in file
+  order.
+- A failed Python run shows the traceback with file and line, and a failed Python setup names its reason.
+- pixi, uv, or the debugger is downloaded again when its files were deleted. Two hosts that start together no longer break
+  the download or the Python environment of each other.
+- A script thread that never ends no longer keeps a closed host in memory.
+- The Command Execution tree keeps a DLL in its place while it is rebuilt, and shows every change when many files change at
+  once.
+- The DevTools pane exists when Revit 2024 starts by opening a file.
+- A log line written from a background thread no longer waits for the UI thread, which could freeze the host.
+- A list that contains itself is drawn once, and an empty visualization no longer raises an exception on every redraw.
+- The built-in IronPython starts on Revit and AutoCAD 2022 to 2024 when no other add-in loads the `System.Memory` it
+  needs. It failed with `Could not load file or assembly 'System.Memory'`.
+- An IronPython script that imports a module such as `xml.etree.ElementTree` no longer fails with `NotImplementedError`,
+  with the built-in engine or pyRevit's IronPython 3.
+- A starting host removes the temporary test copies of hosts that were killed.
+
+### Upgrade
+
+- Use `RevitDevTool.TestAdapter` 0.6.0 or later.
+
 ## [4.0.0-beta.11]
 
 ### Added

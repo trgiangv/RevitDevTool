@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.0-beta.11]
+
+### Changed
+
+- The `addin-development` skill sets up .NET test projects with `RevitDevTool.TestAdapter` 0.6.0, which the add-in
+  `4.0.0-beta.12` needs.
+- Jint, which runs `code_mode` scripts, is updated to 4.20.1.
+
 ## [4.0.0-beta.10]
 
 ### Added

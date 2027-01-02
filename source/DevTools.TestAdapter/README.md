@@ -56,7 +56,7 @@ NUnit is one copy per host process. To run another NUnit version, restart the ho
   <LaunchTimeout>180</LaunchTimeout>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.6.0" />
   <PackageReference Include="NUnit" Version="5.1.0" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
@@ -77,7 +77,7 @@ Reference the `TUnit` package, not only `TUnit.Core`.
   <TestingFramework>tunit</TestingFramework>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
+  <PackageReference Include="RevitDevTool.TestAdapter" Version="0.6.0" />
   <PackageReference Include="TUnit" Version="1.96.0" />
   <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
     IncludeAssets="build; compile" PrivateAssets="All" />
@@ -105,7 +105,7 @@ Set the SDK version either on the `Sdk` attribute or in `global.json`
     <TestingFramework>mstest</TestingFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.5.0" />
+    <PackageReference Include="RevitDevTool.TestAdapter" Version="0.6.0" />
     <PackageReference Include="Revit_All_Main_Versions_API_x64" Version="2025.0.*"
       IncludeAssets="build; compile" PrivateAssets="All" />
   </ItemGroup>
@@ -121,7 +121,7 @@ The host must start the run within `PerTestTimeout` seconds; otherwise the run f
 with a sentence that names a dialog open in the host as the likely cause. After the
 start, `PerTestTimeout` is the longest wait between two host events. Cancel closes
 the runner's pipe, which stops the run in the host; a test already running finishes.
-This package needs an add-in with `testing.runtime` 2.
+This package needs an add-in with `testing.runtime` 3.
 
 ### Targeting net48 (Revit / AutoCAD 2024 and older)
 

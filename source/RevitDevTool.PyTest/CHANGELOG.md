@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.6.3]
+
+### Changed
+
+- Startup dialogs are answered only until the host is connected.
+
+### Fixed
+
+- A lost connection, a host that stops answering, or a missing result fails the tests with the reason. A host that is
+  not connected no longer skips them.
+- A launched host that exits early ends the session at once with its exit code, not after the launch timeout.
+- Each result is reported once, also when only a part of the results arrived while the tests ran.
+- An unreadable or locked lease file gives a warning and no longer stops the session.
+
 ## [0.6.2]
 
 ### Changed
