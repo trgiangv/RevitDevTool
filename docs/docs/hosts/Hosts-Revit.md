@@ -45,7 +45,7 @@ Two utilities are available on Revit only:
 
 CPython runs through Python.NET with a Pixi-owned interpreter (Python 3.14 in `%APPDATA%\RevitDevTool\pixi-env`). Revit does not embed CPython, so there is no uv sidecar on this host.
 
-IronPython execution (`*_ipy_script.py`) and IronPython testing (`test_*_ipy.py`) both prefer the pyRevit engine when pyRevit is installed. Without pyRevit, RevitDevTool falls back to IronPython 3.4.2. See [Python Ecosystems](/docs/execution/python/Execution-PythonEcosystems) and [IronPython — pyRevit Folder Compatibility](/docs/execution/ironpython/Execution-VsPyRevit).
+IronPython execution (`*_ipy_script.py`) and IronPython testing (`test_*_ipy.py`) both prefer the pyRevit engine when pyRevit is installed. Without pyRevit, RevitDevTool falls back to IronPython 3.4.3. See [Python Ecosystems](/docs/execution/python/Execution-PythonEcosystems) and [IronPython — pyRevit Folder Compatibility](/docs/execution/ironpython/Execution-VsPyRevit).
 
 ## Revit API context
 

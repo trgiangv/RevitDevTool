@@ -27,8 +27,8 @@ What each runtime supports:
 
 | Host | Engine |
 | --- | --- |
-| **Revit** | pyRevit engine first when pyRevit is loaded; embedded **IronPython 3.4.2** fallback |
-| **AutoCAD-family** | Bundled **IronPython 3.4.2** (no pyRevit) |
+| **Revit** | pyRevit engine first when pyRevit is loaded; embedded **IronPython 3.4.3** fallback |
+| **AutoCAD-family** | Bundled **IronPython 3.4.3** (no pyRevit) |
 
 IronPython execution and IronPython pytest routing (`test_*_ipy.py`) share the same Revit engine preference.
 

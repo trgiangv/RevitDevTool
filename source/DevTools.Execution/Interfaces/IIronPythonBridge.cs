@@ -11,7 +11,7 @@ public interface IIronPythonBridge
 
     /// <summary>
     /// Host-owned DLR engine (pyRevit ScriptExecutor), or <see langword="null"/>
-    /// to create embedded 3.4.2. Must run on the CAD start thread.
+    /// to create the embedded engine. Must run on the CAD start thread.
     /// </summary>
     object? TryGetHostEngine();
 }

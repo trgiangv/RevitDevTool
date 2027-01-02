@@ -10,7 +10,7 @@ This page covers debugging for **CPython** and **IronPython** (attach from VS Co
 | Runtime | Attach method | Notes |
 | --- | --- | --- |
 | CPython `*script.py` | Attach to a localhost port (preferred **5678**) | Attach **before** running the script |
-| IronPython `*_ipy_script.py` | Attach to a localhost port (preferred **4567**) | Works on the pyRevit engine and on IronPython 3.4.2; attach **before** running |
+| IronPython `*_ipy_script.py` | Attach to a localhost port (preferred **4567**) | Works on the pyRevit engine and on IronPython 3.4.3; attach **before** running |
 | C# `*script.csx` | Attach to host process | Debug + portable PDB binds to original `.csx` |
 | F# `*script.fsx` | Attach to host process | FSI `--debug+` maps back to original `.fsx` |
 | .NET `.dll` | Attach to host process | Standard compiled command debugging |
@@ -181,7 +181,7 @@ element = doc.GetElement(ref)
 
 ## IronPython — attach
 
-IronPython scripts (`*_ipy_script.py`) can be debugged the same way as CPython, on the pyRevit engine and on IronPython 3.4.2. Use the same attach configuration as above, with the IronPython port: preferred **4567**.
+IronPython scripts (`*_ipy_script.py`) can be debugged the same way as CPython, on the pyRevit engine and on IronPython 3.4.3. Use the same attach configuration as above, with the IronPython port: preferred **4567**.
 
 The steps are the same as for CPython: start the attach configuration, set breakpoints, then run the script from RevitDevTool. This also covers IronPython tests (`test_*_ipy.py`): the debugger attaches to the port, so whichever engine runs your file stops at its breakpoints.
 
@@ -189,7 +189,7 @@ The steps are the same as for CPython: start the attach configuration, set break
 CPython prefers **5678** and IronPython **4567**. If the preferred port is taken, the OS assigns a free one, so use the port shown in the RevitDevTool panel.
 :::
 
-On **Revit**, IronPython execution prefers the pyRevit engine, else IronPython 3.4.2; **AutoCAD-family** hosts use bundled **IronPython 3.4.2**. A breakpoint on the very first line is missed unless your IDE is already attached. The first session downloads the debugger, so it needs the network once, like the Pixi and uv setup.
+On **Revit**, IronPython execution prefers the pyRevit engine, else IronPython 3.4.3; **AutoCAD-family** hosts use bundled **IronPython 3.4.3**. A breakpoint on the very first line is missed unless your IDE is already attached. The first session downloads the debugger, so it needs the network once, like the Pixi and uv setup.
 
 ---
 

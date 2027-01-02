@@ -30,6 +30,10 @@ adapterID is debugpy.
 Unhandled DAP commands in 2.8 print and return with no response. Reply
 success=False instead.
 
+pydevd reads ``co_lnotab`` behind ``hasattr``. IronPython throws
+NotImplementedError there, and the error surfaces in the traced script, for
+example in an ``import``. Answer as pydevd does without that attribute.
+
 Expanding CLR/Revit objects getattr-throws (FamilyCreate, worksets).
 pydevd 2.8 dumps that traceback to stderr; the host maps ``exception`` to
 ERR. Store a one-line value instead. Do not edit AppData pydevd.
@@ -55,7 +59,9 @@ class IpyDebugger:
 
         PydevdCustomization.DEFAULT_PROTOCOL = HTTP_JSON_PROTOCOL
 
-        __import__("pydevd")
+        pydevd = __import__("pydevd")
+        pydevd.collect_try_except_info = _no_bytecode_info
+        pydevd.collect_return_info = _no_bytecode_info
 
         orig_abspath = os.path.abspath
 
@@ -172,6 +178,10 @@ class IpyDebugger:
 
         pydevd_resolver.DefaultResolver._get_py_dictionary = _get_py_dictionary
         pydevd_resolver.DefaultResolver.resolve = resolve
+
+
+def _no_bytecode_info(*_args, **_kwargs):
+    return []
 
 
 class _NullWriter:

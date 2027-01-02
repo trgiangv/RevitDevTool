@@ -31,10 +31,10 @@ This allows existing pyRevit-style scripts to be used as RevitDevTool commands w
 ## Engine behavior
 
 :::info Which engine runs your script
-On Revit, RevitDevTool uses the installed pyRevit engine when pyRevit is available, and pyRevit controls which engine and version that is. If pyRevit is not installed, RevitDevTool uses its IronPython 3.4.2 fallback.
+On Revit, RevitDevTool uses the installed pyRevit engine when pyRevit is available, and pyRevit controls which engine and version that is. If pyRevit is not installed, RevitDevTool uses its IronPython 3.4.3 fallback.
 :::
 
-AutoCAD-family hosts use bundled **IronPython 3.4.2**, because pyRevit is a Revit-only engine. For that independent runtime, see [IronPython Standalone](/docs/execution/ironpython/Execution-IronPythonStandalone).
+AutoCAD-family hosts use bundled **IronPython 3.4.3**, because pyRevit is a Revit-only engine. For that independent runtime, see [IronPython Standalone](/docs/execution/ironpython/Execution-IronPythonStandalone).
 
 ## Example command
 

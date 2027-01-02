@@ -25,7 +25,7 @@ The package versions on these pages are the ones that work with the latest Revit
 ### IronPython notes
 
 - Name files `test_*_ipy.py` so the test client recognizes them as IronPython tests.
-- On **Revit**, engine preference matches IronPython execution: **pyRevit first** when installed, else IronPython 3.4.2. AutoCAD-family hosts use bundled IronPython 3.4.2.
+- On **Revit**, engine preference matches IronPython execution: **pyRevit first** when installed, else IronPython 3.4.3. AutoCAD-family hosts use bundled IronPython 3.4.3.
 - No pytest fixtures and no PEP 723. You can still debug IronPython tests: attach your IDE to the IronPython port before running ([Attach Debugger](/docs/execution/python/Execution-PythonDebugging)).
 - Mixed `test_*.py` + `test_*_ipy.py` under one `conftest.py` is fine; separate `conftest.py` trees require separate pytest invocations against the same host.
 

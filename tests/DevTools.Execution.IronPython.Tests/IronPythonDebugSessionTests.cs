@@ -54,6 +54,17 @@ public sealed class IronPythonDebugSessionTests : IronPythonSessionTestBase
         await AssertEndsAsync(again);
     }
 
+    [TestMethod]
+    public async Task Code_without_source_is_traced()
+    {
+        var script = await StartAsync();
+        File.WriteAllText(script, "import pydevd\ncode = compile('x = 1', 'no_such_file.py', 'exec')\ndb = pydevd.get_global_debugger()\nassert db.collect_try_except_info(code) == []\nassert db.collect_return_info(code) == []\n");
+
+        var result = IronPythonExecutor.Execute(script, _root, Mock.Of<IIronPythonBridge>(), Initializer);
+
+        Assert.IsTrue(result.Success, result.Message);
+    }
+
     private async Task<string> StartAsync()
     {
         Pydevd.EnsureInstalled();

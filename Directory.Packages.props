@@ -26,8 +26,8 @@
         <PackageVersion Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
         <!--Python-->
         <PackageVersion Include="pythonnet" Version="3.2.1" />
-        <PackageVersion Include="IronPython" Version="3.4.2" />
-        <PackageVersion Include="IronPython.StdLib" Version="3.4.2" />
+        <PackageVersion Include="IronPython" Version="3.4.3" />
+        <PackageVersion Include="IronPython.StdLib" Version="3.4.3" />
         <!--MCP-->
         <PackageVersion Include="ModelContextProtocol" Version="$(McpVersion)" />
         <PackageVersion Include="ModelContextProtocol.Extensions.Skills" Version="$(McpVersion)" />

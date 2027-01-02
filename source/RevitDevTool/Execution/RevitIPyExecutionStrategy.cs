@@ -11,7 +11,7 @@ namespace RevitDevTool.Execution;
 
 /// <summary>
 /// pyRevit loaded → ScriptExecutor / PyRevitLoader on that engine's
-/// <see cref="IronPythonDebugger"/>. Otherwise embedded IronPython 3.4.2.
+/// <see cref="IronPythonDebugger"/>. Otherwise embedded IronPython.
 /// </summary>
 public sealed class RevitIPyExecutionStrategy(
     string scriptPath,

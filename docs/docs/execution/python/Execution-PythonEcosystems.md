@@ -20,7 +20,7 @@ flowchart TD
 | Runtime | Best for | Strengths | Tradeoffs |
 | --- | --- | --- | --- |
 | RevitDevTool CPython | package-heavy development | modern Python, PEP 723 dependencies, `debugpy` debugging | uses Python.NET for .NET interop |
-| RevitDevTool IronPython | IronPython scripts and existing pyRevit or RevitPythonShell code | On Revit, uses the pyRevit engine when installed, else IronPython 3.4.2; AutoCAD family uses bundled 3.4.2 | IDE debugger attach (VS Code, PyCharm); no modern CPython packages |
+| RevitDevTool IronPython | IronPython scripts and existing pyRevit or RevitPythonShell code | On Revit, uses the pyRevit engine when installed, else IronPython 3.4.3; AutoCAD family uses bundled 3.4.3 | IDE debugger attach (VS Code, PyCharm); no modern CPython packages |
 | pyRevit IronPython | ribbon automation and team scripts | mature extension model, direct CLR style | older Python ecosystem |
 | pyRevit CPython | experimentation | CPython inside the pyRevit ecosystem | setup-dependent caveats |
 | Dynamo CPython | graph + Python workflows | visual programming, bundled packages | less suited to code-first debugging |
@@ -51,7 +51,7 @@ See [Modern Python Scripting](/docs/execution/python/Execution-Python) for how a
 
 Use IronPython when IronPython or .NET behavior matters more than modern CPython packages. Good fits: existing pyRevit or RevitPythonShell scripts, simple Revit API automation, and workflows that do not need NumPy, pandas, Polars, Shapely or similar packages.
 
-On Revit, IronPython **scripts** (`*_ipy_script.py`) and IronPython **tests** (`test_*_ipy.py`) both prefer the pyRevit engine when it is installed. pyRevit decides which engine and version it runs. Without pyRevit, RevitDevTool falls back to IronPython 3.4.2. AutoCAD-family hosts use bundled IronPython 3.4.2.
+On Revit, IronPython **scripts** (`*_ipy_script.py`) and IronPython **tests** (`test_*_ipy.py`) both prefer the pyRevit engine when it is installed. pyRevit decides which engine and version it runs. Without pyRevit, RevitDevTool falls back to IronPython 3.4.3. AutoCAD-family hosts use bundled IronPython 3.4.3.
 
 IronPython can be debugged from your IDE just like CPython, on its own port. See [Attach Debugger](/docs/execution/python/Execution-PythonDebugging).
 

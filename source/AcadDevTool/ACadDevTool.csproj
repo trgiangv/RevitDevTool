@@ -20,6 +20,13 @@
             Microsoft.Dynamic.dll;
             Microsoft.Scripting*.dll;
         </RepackBinariesExcludes>
+        <RepackBinariesExcludes Condition="$(TargetFramework.StartsWith('net4'))">
+            $(RepackBinariesExcludes)
+            System.Buffers.dll;
+            System.Memory.dll;
+            System.Numerics.Vectors.dll;
+            System.Runtime.CompilerServices.Unsafe.dll;
+        </RepackBinariesExcludes>
     </PropertyGroup>
 
     <ItemGroup>

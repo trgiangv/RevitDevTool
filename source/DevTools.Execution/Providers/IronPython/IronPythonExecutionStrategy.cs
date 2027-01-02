@@ -7,7 +7,7 @@ using ZLogger;
 
 namespace DevTools.Execution.Providers.IronPython;
 
-/// <summary>Embedded IronPython 3.4.2 (DevTools stdlib + Trace logging).</summary>
+/// <summary>Embedded IronPython (DevTools stdlib + Trace logging).</summary>
 public sealed class IronPythonExecutionStrategy(
     string scriptPath,
     string rootPath,

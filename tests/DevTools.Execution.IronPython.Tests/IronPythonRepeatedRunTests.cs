@@ -64,15 +64,30 @@ public sealed class IronPythonRepeatedRunTests : IronPythonSessionTestBase
     }
 
     [TestMethod]
-    public void Folder_without_init_is_named()
+    public void Folders_without_init_keep_their_own_modules()
     {
         Write("a/shared/name.py", "NAME = 'a'");
+        Write("b/shared/name.py", "NAME = 'b'");
+        var first = Write("a/run_ipy_script.py", "from shared import name\nassert name.NAME == 'a', name.NAME");
+        var second = Write("b/run_ipy_script.py", "from shared import name\nassert name.NAME == 'b', name.NAME");
 
-        var result = Run(Write("a/run_ipy_script.py", "from shared import name"));
-
-        Assert.IsFalse(result.Success);
-        Assert.Contains("shared", result.Message, StringComparison.Ordinal);
+        AssertSucceeds(first);
+        AssertSucceeds(second);
+        AssertSucceeds(first);
     }
+
+    [TestMethod]
+    public void New_helper_is_found()
+    {
+        var script = Write("a/run_ipy_script.py", "try:\n    import added\nexcept ImportError:\n    pass");
+        AssertSucceeds(script);
+
+        Write("a/added.py", "VALUE = 1");
+        Write("a/run_ipy_script.py", "import added\nassert added.VALUE == 1");
+
+        AssertSucceeds(script);
+    }
+
     [TestMethod]
     public void Broken_module_entry_keeps_reload()
     {

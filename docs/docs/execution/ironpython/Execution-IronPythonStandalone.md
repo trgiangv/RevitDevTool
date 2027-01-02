@@ -8,8 +8,8 @@ Standalone IronPython runs without pyRevit. Choose it when you need a self-conta
 
 | Host | Standalone runtime | Notes |
 | --- | --- | --- |
-| Revit | IronPython 3.4.2 fallback | RevitDevTool prefers the pyRevit engine when pyRevit is installed |
-| AutoCAD-family | Bundled IronPython 3.4.2 | pyRevit is not available in these hosts |
+| Revit | IronPython 3.4.3 fallback | RevitDevTool prefers the pyRevit engine when pyRevit is installed |
+| AutoCAD-family | Bundled IronPython 3.4.3 | pyRevit is not available in these hosts |
 
 Standalone IronPython executes inside the host process and uses the host's .NET API assemblies. It is suitable for direct API calls, but it does not provide the modern CPython package ecosystem.
 

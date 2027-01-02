@@ -76,7 +76,7 @@ Shared execution depends on interfaces:
 | `ICommandRunner` | Invoke discovered or compiled commands. |
 | `ICompiledScriptBridge` | Parent-bind host APIs, find the compiled command type, rewrite host-year `#r` paths. FSI compile refs are derived from parent `Location`s in Execution, not a fourth contract member. |
 | `IPythonBridge` | Configure CPython builtins/scope for the host. |
-| `IIronPythonBridge` | Configure IronPython builtins and host assemblies; `TryGetHostEngine` is pyRevit ScriptExecutor or null (embedded 3.4.2). |
+| `IIronPythonBridge` | Configure IronPython builtins and host assemblies; `TryGetHostEngine` is pyRevit ScriptExecutor or null (embedded engine). |
 | `DebugEndpoints` | Cached CPython/IronPython listen ports and attach flags for Execution UI. |
 
 Revit wiring lives in `RevitHostingExtensions`. AutoCAD wiring lives in `AcadHostingExtensions`. New hosts should add their own adapter project rather than leaking host APIs into `DevTools.Execution`.

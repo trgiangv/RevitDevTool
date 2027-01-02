@@ -86,7 +86,7 @@ internal static class IronPythonExecutor
 
     private static void UseNativePrint(ScriptEngine engine)
     {
-        dynamic devtool = engine.GetSysModule().GetVariable("__devtool__");
+        dynamic devtool = engine.GetSysModule().GetVariable("__devtool__")!;
         engine.GetBuiltinModule().SetVariable("print", devtool["print"]);
     }
 
@@ -94,15 +94,15 @@ internal static class IronPythonExecutor
     {
         private readonly ScriptEngine _engine;
         private readonly ScriptScope _builtins;
-        private readonly List<KeyValuePair<string, object>> _saved;
+        private readonly List<KeyValuePair<string, object?>> _saved;
         private readonly object _exit;
-        private readonly object _streams;
+        private readonly object? _streams;
 
         public RunState(ScriptEngine engine, IronPythonInitializer initializer)
         {
             _engine = engine;
             _builtins = engine.GetBuiltinModule();
-            _saved = _builtins.GetItems().Select(item => new KeyValuePair<string, object>(item.Key, item.Value)).ToList();
+            _saved = _builtins.GetItems().Select(item => new KeyValuePair<string, object?>(item.Key, item.Value)).ToList();
             _exit = initializer.ExitRun!;
             _streams = engine.Operations.Invoke(initializer.EnterRun!);
         }
@@ -111,7 +111,7 @@ internal static class IronPythonExecutor
         {
             foreach (var item in _saved)
             {
-                if (!_builtins.TryGetVariable(item.Key, out object current) || !ReferenceEquals(current, item.Value))
+                if (!_builtins.TryGetVariable(item.Key, out object? current) || !ReferenceEquals(current, item.Value))
                     _builtins.SetVariable(item.Key, item.Value);
             }
 
@@ -186,7 +186,7 @@ internal static class IronPythonExecutor
 
     private static string FormatUnreadableException(ScriptEngine engine, Exception exception, Exception unreadable)
     {
-        var lines = engine.GetService<ExceptionOperations>().GetStackFrames(exception)
+        var lines = engine.GetService<ExceptionOperations>()!.GetStackFrames(exception)
             .Select(frame => $"  File \"{frame.GetFileName()}\", line {frame.GetFileLineNumber()}, in {frame.GetMethodName()}");
         return string.Join(
             Environment.NewLine,
@@ -200,7 +200,7 @@ internal static class IronPythonExecutor
         var scope = engine.CreateScope();
         scope.SetVariable("error", exception);
         engine.Execute("try:\n    raise error\nexcept BaseException as caught:\n    name = type(caught).__name__", scope);
-        return scope.GetVariable<string>("name");
+        return scope.GetVariable<string>("name")!;
     }
 
     private static string FormatCompileErrors(CompileErrorListener errors)
@@ -214,7 +214,7 @@ internal static class IronPythonExecutor
     private static string FormatExecutionException(ScriptEngine engine, Exception exception)
     {
         var dotnet = string.Join("\n", "Script host traceback:", exception.ToString().Replace("\r\n", "\n"));
-        var ipy = engine.GetService<ExceptionOperations>().FormatException(exception);
+        var ipy = engine.GetService<ExceptionOperations>()!.FormatException(exception);
         ipy = string.Join("\n", "IronPython traceback:", ipy.Replace("\r\n", "\n"));
         return ipy + "\n\n" + dotnet;
     }

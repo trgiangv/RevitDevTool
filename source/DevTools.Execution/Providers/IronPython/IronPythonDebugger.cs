@@ -45,22 +45,20 @@ public static class IronPythonDebugger
     private const string DropUnknownModulesScript = $"""
                                                      import os
                                                      import sys
-                                                     sep = os.sep
-                                                     known = []
-                                                     for p in {PythonInstances.KnownRoots}:
-                                                         known.append(os.path.normcase(os.path.abspath(p)))
+                                                     known = [os.path.normcase(os.path.abspath(p)) for p in {PythonInstances.KnownRoots}]
                                                      def under(base, full):
-                                                         return full == base or full.startswith(base + sep)
+                                                         return full == base or full.startswith(base + os.sep)
                                                      dead = []
                                                      for name, mod in list(sys.modules.items()):
                                                          try:
                                                              path = getattr(mod, '{PythonInstances.File}', None)
-                                                             full = os.path.normcase(os.path.abspath(path)) if path else None
+                                                             paths = [path] if path else list(getattr(mod, '__path__', []))
+                                                             full = [os.path.normcase(os.path.abspath(p)) for p in paths]
                                                          except Exception:
                                                              continue
-                                                         if not full or any(under(base, full) for base in known):
+                                                         if any(under(base, p) for base in known for p in full):
                                                              continue
-                                                         if os.path.exists(full):
+                                                         if any(os.path.exists(p) for p in full):
                                                              dead.append(name)
                                                      for name in dead:
                                                          sys.modules.pop(name, None)
@@ -118,7 +116,7 @@ public static class IronPythonDebugger
     }
 
     /// <summary>
-    /// Drop imported modules whose <c>__file__</c> is a real file outside
+    /// Drop imported modules whose <c>__file__</c>, or package folder, is on disk outside
     /// <paramref name="knownRoots"/>. The engine stays; pydevd and pyRevit
     /// install modules stay when those directories are passed.
     /// </summary>

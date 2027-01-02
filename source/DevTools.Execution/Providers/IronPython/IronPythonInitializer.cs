@@ -85,7 +85,7 @@ public sealed class IronPythonInitializer(
                     return;
                 }
 
-                logger.ZLogInformation($"IronPython debug uses embedded 3.4.2.");
+                logger.ZLogInformation($"IronPython debug uses the embedded engine.");
                 GetOrCreateEngineNoLock(bridge);
             }
             catch (Exception ex)
@@ -120,7 +120,7 @@ public sealed class IronPythonInitializer(
     }
 
     /// <summary>
-    /// Embedded 3.4.2 with Frames. Do not call when a pyRevit engine is attached.
+    /// Embedded engine with Frames. Do not call when a pyRevit engine is attached.
     /// CAD start thread: before any await hop.
     /// </summary>
     public ScriptEngine GetOrCreateEngine(IIronPythonBridge engineBridge)
@@ -151,7 +151,7 @@ public sealed class IronPythonInitializer(
         Setup(created);
         IronPythonDebugger.AddPydevdSearchPath(created);
         BaseSearchPaths = created.GetSearchPaths().ToList();
-        dynamic devtool = created.GetSysModule().GetVariable("__devtool__");
+        dynamic devtool = created.GetSysModule().GetVariable("__devtool__")!;
         EnterRun = devtool["enter"];
         ExitRun = devtool["exit"];
         _engine = created;

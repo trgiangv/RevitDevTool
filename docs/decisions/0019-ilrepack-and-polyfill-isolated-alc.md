@@ -101,7 +101,9 @@ filename.
    host makes that assembly the add-in (`1.0.0+sha` / `3.1.0-alpha.*`) and
    `CreateEngine` throws `IndexOutOfRangeException`. Both `RevitDevTool` and
    `AcadDevTool` exclude `IronPython*.dll`, `Microsoft.Dynamic.dll`, and
-   `Microsoft.Scripting*.dll`.
+   `Microsoft.Scripting*.dll`. On net48 they also exclude `System.Memory.dll` and its
+   dependencies: the loose IronPython binds them by exact version, and the host ships an
+   older one.
 7. **MCP uses that rule, not a special ILRepack mode.** Copy-local MCP on the
    host merges into the host DLL (no siblings). That ILRepack step removes
    standalone `ModelContextProtocol*` assembly identities from the output

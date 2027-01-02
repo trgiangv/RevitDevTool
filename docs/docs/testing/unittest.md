@@ -40,7 +40,7 @@ The test client discovers `test_*_ipy.py` files separately from regular `test_*.
 
 ## Engine selection
 
-On Revit, RevitDevTool prefers the pyRevit IronPython engine when pyRevit is installed. Without pyRevit it falls back to IronPython 3.4.2. AutoCAD-family hosts use bundled IronPython 3.4.2.
+On Revit, RevitDevTool prefers the pyRevit IronPython engine when pyRevit is installed. Without pyRevit it falls back to IronPython 3.4.3. AutoCAD-family hosts use bundled IronPython 3.4.3.
 
 ## Debugging
 
